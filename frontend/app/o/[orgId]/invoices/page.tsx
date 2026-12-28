@@ -9,12 +9,15 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import { SortHeader } from "@/components/ui/SortHeader";
 import { CustomerFilter } from "@/features/customers/CustomerFilter";
-import { InvoiceStatusBadge, isOverdue } from "@/features/invoices/InvoiceStatusBadge";
+import { InvoiceStatusBadge } from "@/features/invoices/InvoiceStatusBadge";
+import { isOverdue } from "@/features/invoices/payment-labels";
 import { ReturnCell } from "@/features/invoices/ReturnCell";
 import type { Customer, InvoiceFilterOptions, InvoiceSummary, Organization } from "@/lib/api/types";
 import { requireCredential } from "@/lib/auth/credential";
 import { backendQuery, listHref, sortHref, pageOf, parseListParams, type ExtraSpec } from "@/lib/list-params";
 import { serverRead, serverReadOrNull } from "@/lib/server-api";
+import { orgLanguage } from "@/lib/i18n/server";
+import { INVOICES } from "@/lib/i18n/invoices";
 
 const SORTS = ["number", "customer", "invoice_date", "due_date", "status", "returns", "currency", "net", "vat", "gross", "paid", "outstanding", "credited", "refunded"] as const;
 
@@ -27,15 +30,15 @@ const FILTERS = ["state", "sent", "payment", "returns"] as const;
 const DATES: Record<string, ExtraSpec> = { date_from: "date", date_to: "date", paid_from: "date", paid_to: "date" };
 
 /** One drop-down of the filter row, its choices as the backend gave them (plus "All"). */
-function OptionFilter({ name, label, options, value }: { name: string; label: string; options: { value: string; label: string }[]; value: string | undefined }) {
+function OptionFilter({ name, label, all, words, options, value }: { name: string; label: string; all: string; words?: Record<string, string>; options: { value: string; label: string }[]; value: string | undefined }) {
   return (
     <label className={FILTER_LABEL}>
       {label}
       <select name={name} defaultValue={value ?? ""} className={CONTROL}>
-        <option value="">All</option>
+        <option value="">{all}</option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {words?.[option.value] ?? option.label}
           </option>
         ))}
       </select>
@@ -57,6 +60,8 @@ export default async function InvoicesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
+  const t = INVOICES[await orgLanguage(orgId)];
+  const choices = (name: (typeof FILTERS)[number]) => ({ label: t.filters[name], all: t.all, words: t.options[name], options: options[name] });
   const raw = await searchParams;
   const options = await serverRead<InvoiceFilterOptions>(orgId, "/api/invoices/filter-options");
   // What the address may carry is what the backend offers (an unknown word in the address is ignored, as before).
@@ -74,63 +79,62 @@ export default async function InvoicesPage({
   const base = `/o/${orgId}/invoices`;
   const filtered = list.q !== "" || Object.keys(list.refs).length > 0 || Object.keys(list.extra).length > 0;
   const initialCustomer =
-    customerId === undefined ? null : filterCustomer === null ? { id: customerId, label: "Unknown customer" } : { id: customerId, label: filterCustomer.name, inactive: !filterCustomer.active };
+    customerId === undefined ? null : filterCustomer === null ? { id: customerId, label: t.unknownCustomer } : { id: customerId, label: filterCustomer.name, inactive: !filterCustomer.active };
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Invoices" description="Issued and draft invoices, payments and credit notes." />
-      {first(raw.deleted) === "1" && <Notice testId="deleted">Draft deleted. Its orders can be invoiced again.</Notice>}
+      <PageHeader title={t.title} description={t.description} />
+      {first(raw.deleted) === "1" && <Notice testId="deleted">{t.deletedDraft}</Notice>}
 
       {(list.extra.paid_from || list.extra.paid_to) && (
         <Notice testId="paid-period">
-          Invoices with a payment {list.extra.paid_from ? `from ${list.extra.paid_from} ` : ""}
-          {list.extra.paid_to ? `to ${list.extra.paid_to}` : ""}.{" "}
+          {t.paidPeriod(list.extra.paid_from ?? null, list.extra.paid_to ?? null)}{" "}
           <Link href={base} className="underline">
-            Show all
+            {t.showAll}
           </Link>
         </Notice>
       )}
       <div className="panel flex flex-col gap-4">
         <ListFilters action={base} params={list} activeStatus={false}>
-          <OptionFilter name="state" label="Status" options={options.state} value={list.extra.state} />
-          <OptionFilter name="sent" label="Sent" options={options.sent} value={list.extra.sent} />
-          <OptionFilter name="payment" label="Payment" options={options.payment} value={list.extra.payment} />
-          <OptionFilter name="returns" label="Returns" options={options.returns} value={list.extra.returns} />
-          <CustomerFilter key={`customer-${customerId ?? ""}`} name="customer_id" label="Customer" initial={initialCustomer} />
+          <OptionFilter name="state" {...choices("state")} value={list.extra.state} />
+          <OptionFilter name="sent" {...choices("sent")} value={list.extra.sent} />
+          <OptionFilter name="payment" {...choices("payment")} value={list.extra.payment} />
+          <OptionFilter name="returns" {...choices("returns")} value={list.extra.returns} />
+          <CustomerFilter key={`customer-${customerId ?? ""}`} name="customer_id" label={t.filters.customer} initial={initialCustomer} />
           <label className={FILTER_LABEL}>
-            From
+            {t.filters.from}
             <input type="date" name="date_from" defaultValue={list.extra.date_from ?? ""} className={CONTROL} />
           </label>
           <label className={FILTER_LABEL}>
-            To
+            {t.filters.to}
             <input type="date" name="date_to" defaultValue={list.extra.date_to ?? ""} className={CONTROL} />
           </label>
         </ListFilters>
 
         {invoices.length === 0 ? (
           <EmptyState
-            title={filtered ? "No invoices match." : "No invoices yet."}
-            hint={filtered ? "Try a different search or clear the filters." : "Invoices are created from completed orders."}
+            title={filtered ? t.noneMatch : t.none}
+            hint={filtered ? t.noneMatchHint : t.noneHint}
           />
         ) : (
           <div className="overflow-x-auto">
             <table data-testid="invoices-table" className="w-full max-w-6xl text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <SortHeader label="Number" sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} />
-                  <SortHeader label="Customer" sortKey="customer" current={list.sort} dir={list.dir} href={sortHref(base, list, "customer")} />
-                  <SortHeader label="Invoice date" sortKey="invoice_date" current={list.sort} dir={list.dir} href={sortHref(base, list, "invoice_date")} />
-                  <SortHeader label="Due date" sortKey="due_date" current={list.sort} dir={list.dir} href={sortHref(base, list, "due_date")} />
-                  <SortHeader label="Status" sortKey="status" current={list.sort} dir={list.dir} href={sortHref(base, list, "status")} />
-                  <SortHeader label="Return" sortKey="returns" current={list.sort} dir={list.dir} href={sortHref(base, list, "returns")} title="An open return case and its follow-up date" />
-                  <SortHeader label="Currency" sortKey="currency" current={list.sort} dir={list.dir} href={sortHref(base, list, "currency")} />
-                  <SortHeader label="Net" sortKey="net" current={list.sort} dir={list.dir} href={sortHref(base, list, "net")} align="right" />
-                  <SortHeader label="VAT" sortKey="vat" current={list.sort} dir={list.dir} href={sortHref(base, list, "vat")} align="right" />
-                  <SortHeader label="Gross" sortKey="gross" current={list.sort} dir={list.dir} href={sortHref(base, list, "gross")} align="right" />
-                  <SortHeader label="Paid" sortKey="paid" current={list.sort} dir={list.dir} href={sortHref(base, list, "paid")} align="right" title="Payments received, less refunds" />
-                  <SortHeader label="Remaining" sortKey="outstanding" current={list.sort} dir={list.dir} href={sortHref(base, list, "outstanding")} align="right" title="Still to be paid, after credit notes" />
-                  <SortHeader label="Credited" sortKey="credited" current={list.sort} dir={list.dir} href={sortHref(base, list, "credited")} align="right" title="Credit notes, incl. VAT" />
-                  <SortHeader label="Refunded" sortKey="refunded" current={list.sort} dir={list.dir} href={sortHref(base, list, "refunded")} align="right" title="Money paid back to the customer" last />
+                  <SortHeader label={t.columns.number} sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} />
+                  <SortHeader label={t.columns.customer} sortKey="customer" current={list.sort} dir={list.dir} href={sortHref(base, list, "customer")} />
+                  <SortHeader label={t.columns.invoiceDate} sortKey="invoice_date" current={list.sort} dir={list.dir} href={sortHref(base, list, "invoice_date")} />
+                  <SortHeader label={t.columns.dueDate} sortKey="due_date" current={list.sort} dir={list.dir} href={sortHref(base, list, "due_date")} />
+                  <SortHeader label={t.columns.status} sortKey="status" current={list.sort} dir={list.dir} href={sortHref(base, list, "status")} />
+                  <SortHeader label={t.columns.return} sortKey="returns" current={list.sort} dir={list.dir} href={sortHref(base, list, "returns")} title={t.returnColumnTitle} />
+                  <SortHeader label={t.columns.currency} sortKey="currency" current={list.sort} dir={list.dir} href={sortHref(base, list, "currency")} />
+                  <SortHeader label={t.columns.net} sortKey="net" current={list.sort} dir={list.dir} href={sortHref(base, list, "net")} align="right" />
+                  <SortHeader label={t.columns.vat} sortKey="vat" current={list.sort} dir={list.dir} href={sortHref(base, list, "vat")} align="right" />
+                  <SortHeader label={t.columns.gross} sortKey="gross" current={list.sort} dir={list.dir} href={sortHref(base, list, "gross")} align="right" />
+                  <SortHeader label={t.columns.paid} sortKey="paid" current={list.sort} dir={list.dir} href={sortHref(base, list, "paid")} align="right" title={t.paidTitle} />
+                  <SortHeader label={t.columns.remaining} sortKey="outstanding" current={list.sort} dir={list.dir} href={sortHref(base, list, "outstanding")} align="right" title={t.remainingTitle} />
+                  <SortHeader label={t.columns.credited} sortKey="credited" current={list.sort} dir={list.dir} href={sortHref(base, list, "credited")} align="right" title={t.creditedTitle} />
+                  <SortHeader label={t.columns.refunded} sortKey="refunded" current={list.sort} dir={list.dir} href={sortHref(base, list, "refunded")} align="right" title={t.refundedTitle} last />
                 </tr>
               </thead>
               <tbody>
@@ -138,7 +142,7 @@ export default async function InvoicesPage({
                   <tr key={invoice.id} data-testid="invoice-row" data-status={invoice.status} className="border-b border-zinc-200 dark:border-zinc-800">
                     <td className="py-1 pr-4">
                       <Link href={`${base}/${invoice.id}`} className="underline" data-testid="invoice-link">
-                        <span data-testid="invoice-number">{invoice.number_text ?? "Draft"}</span>
+                        <span data-testid="invoice-number">{invoice.number_text ?? t.draft}</span>
                       </Link>
                     </td>
                     <td className="py-1 pr-4" data-testid="invoice-customer">
@@ -154,7 +158,7 @@ export default async function InvoicesPage({
                       <InvoiceStatusBadge status={invoice.status} paymentStatus={invoice.payment_status} creditStatus={invoice.credit_status} emailed={invoice.emailed} overdue={isOverdue(invoice, organization.today)} />
                       {invoice.refund_due_amount && invoice.refund_due_amount !== "0.00" && (
                         <span className="badge tone-warning ml-2" data-testid="refund-due">
-                          Refund due <DecimalText value={invoice.refund_due_amount} />
+                          {t.refundDueBadge} <DecimalText value={invoice.refund_due_amount} />
                         </span>
                       )}
                     </td>

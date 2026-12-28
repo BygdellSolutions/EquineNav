@@ -7,16 +7,17 @@ import { Button } from "@/components/ui/Button";
 import { ErrorSummary } from "@/components/ui/ErrorSummary";
 import { FieldShell } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
-import { classify, TEXT } from "@/features/invoices/failures";
+import { classify } from "@/features/invoices/failures";
 import { useInvoice, useRegisterEditor } from "@/features/invoices/invoice-context";
 import { apiFetch } from "@/lib/api/client";
 import type { FieldErrors } from "@/lib/api/errors";
 import type { Invoice, InvoiceUpdate } from "@/lib/api/types";
 import { isDateShape } from "@/lib/dates";
 import { blankToNull, NO_PROBLEMS, problemsFrom, type Problems } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { INVOICES } from "@/lib/i18n/invoices";
 
 const CONTROLS = ["invoice_date", "due_date", "description", "vat_exemption_reason", "vat_exchange_rate"] as const;
-const NOT_A_DATE = "Enter a date such as 2026-10-03.";
 const INPUT = "rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900 aria-[invalid=true]:border-(--danger)";
 
 /**
@@ -26,6 +27,7 @@ const INPUT = "rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc
  * refuses everything else regardless.
  */
 export function DraftHeader() {
+  const t = INVOICES[useLanguage()].draftHeader;
   const { invoice, editable, busy } = useInvoice();
   const [editing, setEditing] = useState(false);
 
@@ -39,13 +41,13 @@ export function DraftHeader() {
 
   if (!editable) return null;
   return (
-    <section aria-label="Edit details" data-testid="draft-header" className="panel flex flex-col gap-3">
+    <section aria-label={t.section} data-testid="draft-header" className="panel flex flex-col gap-3">
       {editing ? (
         <HeaderForm key={invoice.id} onClose={() => setEditing(false)} />
       ) : (
         <div>
           <Button type="button" disabled={busy} onClick={() => setEditing(true)} data-testid="edit-details">
-            Edit details
+            {t.edit}
           </Button>
         </div>
       )}
@@ -54,6 +56,8 @@ export function DraftHeader() {
 }
 
 function HeaderForm({ onClose }: { onClose: () => void }) {
+  const all = INVOICES[useLanguage()];
+  const t = all.draftHeader;
   useRegisterEditor();
   const orgId = useOrgId();
   const { invoice, busy, mutate, report, refresh, announce } = useInvoice();
@@ -88,12 +92,12 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
     const errors: FieldErrors = {};
     if (invoiceDate !== base.invoiceDate) {
       if (isDateShape(invoiceDate)) body.invoice_date = invoiceDate;
-      else errors.invoice_date = [NOT_A_DATE];
+      else errors.invoice_date = [all.create.enterDate];
     }
     if (dueDate !== base.dueDate) {
       if (dueDate === "") body.due_date = null;
       else if (isDateShape(dueDate)) body.due_date = dueDate;
-      else errors.due_date = [NOT_A_DATE];
+      else errors.due_date = [all.create.enterDate];
     }
     if (blankToNull(description) !== blankToNull(base.description)) body.description = blankToNull(description);
     if (blankToNull(vatExemptionReason) !== blankToNull(base.vatExemptionReason)) body.vat_exemption_reason = blankToNull(vatExemptionReason);
@@ -126,7 +130,7 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
 
   return (
     <form
-      aria-label="Edit invoice details"
+      aria-label={t.form}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -136,9 +140,9 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
     >
       {changedElsewhere && (
         <Notice tone="error" testId="header-conflict">
-          <p>{TEXT.headerChanged}</p>
+          <p>{all.texts.headerChanged}</p>
           <p className="mt-1">
-            Now on the server: invoice date {invoice.invoice_date}, due date {invoice.due_date ?? "none"}, description {invoice.description ?? "none"}.
+            {t.now(invoice.invoice_date, invoice.due_date, invoice.description)}
           </p>
           <Button
             type="button"
@@ -149,34 +153,34 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
             }}
             data-testid="discard-details"
           >
-            Discard my edits and load the latest
+            {t.discard}
           </Button>
         </Notice>
       )}
-      <FieldShell label="Invoice date" name="invoice_date" error={errorsFor("invoice_date")}>
+      <FieldShell label={all.create.invoiceDate} name="invoice_date" error={errorsFor("invoice_date")}>
         {(control) => <input type="date" {...control} value={invoiceDate} onChange={(event) => setInvoiceDate(event.target.value)} className={INPUT} />}
       </FieldShell>
-      <FieldShell label="Due date" name="due_date" error={errorsFor("due_date")}>
+      <FieldShell label={all.create.dueDate} name="due_date" error={errorsFor("due_date")}>
         {(control) => <input type="date" {...control} value={dueDate} onChange={(event) => setDueDate(event.target.value)} className={INPUT} />}
       </FieldShell>
-      <FieldShell label="Description" name="description" error={errorsFor("description")}>
+      <FieldShell label={all.create.description} name="description" error={errorsFor("description")}>
         {(control) => <textarea rows={3} {...control} value={description} onChange={(event) => setDescription(event.target.value)} className={INPUT} />}
       </FieldShell>
-      <FieldShell label="Why no VAT is charged" name="vat_exemption_reason" error={errorsFor("vat_exemption_reason")}>
-        {(control) => <input type="text" {...control} value={vatExemptionReason} onChange={(event) => setVatExemptionReason(event.target.value)} placeholder="Needed when a line has 0 % VAT, e.g. reverse charge or export" className={INPUT} />}
+      <FieldShell label={t.noVat} name="vat_exemption_reason" error={errorsFor("vat_exemption_reason")}>
+        {(control) => <input type="text" {...control} value={vatExemptionReason} onChange={(event) => setVatExemptionReason(event.target.value)} placeholder={t.noVatPlaceholder} className={INPUT} />}
       </FieldShell>
       {invoice.currency !== "SEK" && (
-        <FieldShell label={`Exchange rate for the VAT in SEK (SEK per 1 ${invoice.currency})`} name="vat_exchange_rate" error={errorsFor("vat_exchange_rate")}>
-          {(control) => <input type="text" inputMode="decimal" {...control} value={vatExchangeRate} onChange={(event) => setVatExchangeRate(event.target.value)} placeholder="e.g. 11.2345 (needed to issue an invoice with VAT)" className={INPUT} />}
+        <FieldShell label={t.rate(invoice.currency)} name="vat_exchange_rate" error={errorsFor("vat_exchange_rate")}>
+          {(control) => <input type="text" inputMode="decimal" {...control} value={vatExchangeRate} onChange={(event) => setVatExchangeRate(event.target.value)} placeholder={t.ratePlaceholder} className={INPUT} />}
         </FieldShell>
       )}
       <ErrorSummary messages={problems.general} />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy || changedElsewhere} data-testid="save-details">
-          {saving ? "Saving…" : "Save details"}
+          {saving ? t.saving : t.save}
         </Button>
         <Button type="button" disabled={saving} onClick={onClose} data-testid="cancel-details">
-          Cancel
+          {all.create.cancel}
         </Button>
       </div>
     </form>

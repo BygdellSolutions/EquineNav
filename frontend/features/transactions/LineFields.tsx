@@ -7,12 +7,15 @@ import { useEditor } from "@/features/transactions/editor-context";
 import { useFieldSaving } from "@/features/transactions/TransactionFields";
 import { formDefinitions } from "@/lib/custom-fields/model";
 import type { TransactionLine } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
 
 /**
  * The custom fields of ONE line, shown with that line. Rendered only if the organization has
  * custom fields for lines; it reads nothing but the definitions and values the page passed.
  */
 export function LineFields({ line, ordinal }: { line: TransactionLine; ordinal: number }) {
+  const t = ORDERS[useLanguage()];
   const { fields } = useEditor();
   const wiring = useFieldSaving("transaction_line", line.id);
   const record = useMemo(
@@ -25,7 +28,7 @@ export function LineFields({ line, ordinal }: { line: TransactionLine; ordinal: 
     <tr data-testid="line-fields-row" data-line-id={line.id} className="border-b border-zinc-200 dark:border-zinc-800">
       <td />
       <td colSpan={10} className="pb-3">
-        <CustomFieldsPanel fields={record} title={`Custom fields, line ${ordinal}`} anchorId={`line-${line.id}-fields`} {...wiring} />
+        <CustomFieldsPanel fields={record} title={t.lineCustomFields(ordinal)} anchorId={`line-${line.id}-fields`} {...wiring} />
       </td>
     </tr>
   );

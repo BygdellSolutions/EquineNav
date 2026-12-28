@@ -7,13 +7,15 @@ import { useOrgId } from "@/components/shell/org-context";
 import { Notice } from "@/components/ui/Notice";
 import { DownloadPdf } from "@/features/invoices/DownloadPdf";
 import { DraftHeader } from "@/features/invoices/DraftHeader";
-import { TEXT, type InvoiceFailure } from "@/features/invoices/failures";
+import type { InvoiceFailure } from "@/features/invoices/failures";
 import { InvoiceActions } from "@/features/invoices/InvoiceActions";
 import { InvoiceContext, type InvoiceApi, type ViewNotice } from "@/features/invoices/invoice-context";
 import { InvoiceDocument } from "@/features/invoices/InvoiceDocument";
 import { apiFetch } from "@/lib/api/client";
 import type { ApiResult } from "@/lib/api/errors";
 import type { Invoice } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { INVOICES } from "@/lib/i18n/invoices";
 
 /**
  * The invoice page's interactive part.
@@ -32,6 +34,7 @@ import type { Invoice } from "@/lib/api/types";
  * is running, so it cannot overwrite what the user is typing.
  */
 export function InvoiceView({ invoice, canMutate, timeZone = null, today = null, actions = null }: { invoice: Invoice; canMutate: boolean; timeZone?: string | null; today?: string | null; actions?: ReactNode }) {
+  const t = INVOICES[useLanguage()].texts;
   const orgId = useOrgId();
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
@@ -59,7 +62,7 @@ export function InvoiceView({ invoice, canMutate, timeZone = null, today = null,
   const [seenStatus, setSeenStatus] = useState(invoice.status);
   if (invoice.status !== seenStatus) {
     setSeenStatus(invoice.status);
-    if (seenStatus === "draft" && invoice.status === "issued" && editorsOpen > 0) setNotice({ tone: "error", text: TEXT.issuedElsewhere });
+    if (seenStatus === "draft" && invoice.status === "issued" && editorsOpen > 0) setNotice({ tone: "error", text: t.issuedElsewhere });
   }
 
   const refresh = useCallback(() => {
@@ -106,34 +109,34 @@ export function InvoiceView({ invoice, canMutate, timeZone = null, today = null,
         // The authoritative state is known. If it differs from the screen, the screen is refreshed.
         if (result.data.version !== shownVersion || result.data.status !== shownStatus) refresh();
         setUnverified(false);
-        setNotice({ tone: "info", text: result.data.status === "issued" && shownStatus === "draft" ? "The invoice was issued. The latest state is shown." : TEXT.verified });
+        setNotice({ tone: "info", text: result.data.status === "issued" && shownStatus === "draft" ? t.wasIssued : t.verified });
       } else if (result.error.kind === "not_found") {
         setUnverified(false);
-        setNotice({ tone: "error", text: TEXT.gone });
+        setNotice({ tone: "error", text: t.gone });
         refresh();
       } else {
         setUnverified(true); // still unknown: no new attempt is offered until a check succeeds
-        setNotice({ tone: "error", text: `${TEXT.unconfirmed} The check itself failed; try it again.` });
+        setNotice({ tone: "error", text: `${t.unconfirmed} ${t.checkFailed}` });
       }
     } finally {
       if (mounted.current) setVerifying(false);
     }
-  }, [orgId, refresh]);
+  }, [orgId, refresh, t]);
 
   const report = useCallback(
     (failure: InvoiceFailure) => {
       const error = (text: string): ViewNotice => ({ tone: "error", text });
       switch (failure.kind) {
         case "stale":
-          announce(error(TEXT.staleElsewhere));
+          announce(error(t.staleElsewhere));
           refresh();
           break;
         case "issued":
-          announce(error(TEXT.issuedElsewhere));
+          announce(error(t.issuedElsewhere));
           refresh();
           break;
         case "sourceChanged":
-          announce(error(TEXT.sourceChanged));
+          announce(error(t.sourceChanged));
           refresh();
           break;
         case "conflict":
@@ -142,14 +145,14 @@ export function InvoiceView({ invoice, canMutate, timeZone = null, today = null,
           refresh(); // the screen may be out of date: show the state FastAPI has
           break;
         case "gone":
-          announce(error(TEXT.gone));
+          announce(error(t.gone));
           refresh();
           break;
         case "validation":
-          announce(error([...failure.formErrors, ...Object.values(failure.fieldErrors).flat()].join(" ") || "Some values are not valid."));
+          announce(error([...failure.formErrors, ...Object.values(failure.fieldErrors).flat()].join(" ") || t.invalid));
           break;
         case "unconfirmed":
-          announce({ tone: "info", text: TEXT.unconfirmed });
+          announce({ tone: "info", text: t.unconfirmed });
           setUnverified(true);
           void verify();
           break;
@@ -158,7 +161,7 @@ export function InvoiceView({ invoice, canMutate, timeZone = null, today = null,
           break;
       }
     },
-    [announce, refresh, verify],
+    [announce, refresh, verify, t],
   );
 
   const onVisible = useEffectEvent(() => {
@@ -197,7 +200,7 @@ export function InvoiceView({ invoice, canMutate, timeZone = null, today = null,
       <div data-testid="invoice-view" data-status={invoice.status} data-busy={busy || undefined} className="flex flex-col gap-5">
         {invoice.status === "issued" && (
           <p data-testid="issued-note" className="text-sm">
-            Issued and numbered: this invoice is a permanent document and cannot be edited or deleted.
+            {t.issuedNote}
           </p>
         )}
         {notice && (

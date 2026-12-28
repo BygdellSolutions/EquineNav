@@ -1,19 +1,12 @@
-import type { InvoiceStateOfOrder, TransactionStatus } from "@/lib/api/types";
+"use client";
 
-const LOOK: Record<TransactionStatus, { label: string; className: string }> = {
-  draft: { label: "Draft", className: "tone-warning" },
-  completed: { label: "Completed", className: "tone-success" },
-  cancelled: { label: "Cancelled", className: "tone-neutral" },
-};
-const PAID = { label: "Paid", className: "tone-success" };
+import type { InvoiceStateOfOrder, TransactionStatus } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
+
+const LOOK: Record<TransactionStatus, string> = { draft: "tone-warning", completed: "tone-success", cancelled: "tone-neutral" };
 /** A completed order (not paid at the counter) read by where its invoicing stands (owner, 2026-10-11). */
-const INVOICING: Record<InvoiceStateOfOrder["state"], { label: string; className: string }> = {
-  none: { label: "Not invoiced", className: "tone-orange" },
-  waiting: { label: "Waiting for delivery", className: "tone-primary" },
-  draft: { label: "Invoice draft", className: "tone-warning" },
-  partly: { label: "Partly invoiced", className: "tone-purple" },
-  invoiced: { label: "Invoiced", className: "tone-primary" },
-};
+const INVOICING: Record<InvoiceStateOfOrder["state"], string> = { none: "tone-orange", waiting: "tone-primary", draft: "tone-warning", partly: "tone-purple", invoiced: "tone-primary" };
 
 /**
  * The lifecycle status of a transaction, as the server reports it. Presentation only. With `invoice` (where Invoicing
@@ -22,11 +15,13 @@ const INVOICING: Record<InvoiceStateOfOrder["state"], { label: string; className
  * The lifecycle status itself is unchanged (it is not an invoicing state).
  */
 export function TransactionStatusBadge({ status, paid = false, invoice }: { status: TransactionStatus; paid?: boolean; invoice?: InvoiceStateOfOrder["state"] }) {
+  const t = ORDERS[useLanguage()];
   // A completed order paid at the counter reads "Paid" (its status is still "completed").
-  const look = status !== "completed" ? LOOK[status] : paid ? PAID : invoice ? INVOICING[invoice] : LOOK.completed;
+  const [label, tone] =
+    status !== "completed" ? [t.statuses[status], LOOK[status]] : paid ? [t.paid, "tone-success"] : invoice ? [t.invoiceStates[invoice], INVOICING[invoice]] : [t.statuses.completed, LOOK.completed];
   return (
-    <span data-testid="tx-status" data-status={status} data-paid={paid ? "true" : undefined} data-invoice={invoice} className={`badge ${look.className}`}>
-      {look.label}
+    <span data-testid="tx-status" data-status={status} data-paid={paid ? "true" : undefined} data-invoice={invoice} className={`badge ${tone}`}>
+      {label}
     </span>
   );
 }

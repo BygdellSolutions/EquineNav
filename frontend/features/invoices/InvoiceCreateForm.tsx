@@ -10,7 +10,7 @@ import { DecimalText } from "@/components/ui/DecimalText";
 import { ErrorSummary } from "@/components/ui/ErrorSummary";
 import { FieldShell } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
-import { compatibility, createBody, REASON, toggle, without } from "@/features/invoices/eligibility";
+import { compatibility, createBody, toggle, without } from "@/features/invoices/eligibility";
 import { classify } from "@/features/invoices/failures";
 import { apiFetch } from "@/lib/api/client";
 import type { Invoice, Invoiceable } from "@/lib/api/types";
@@ -18,9 +18,10 @@ import { isDateShape } from "@/lib/dates";
 import { useMutation } from "@/lib/forms";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { TableSort } from "@/lib/table-sort";
+import { useLanguage } from "@/lib/i18n/language";
+import { INVOICES } from "@/lib/i18n/invoices";
 
 const INPUT = "rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900 aria-[invalid=true]:border-(--danger)";
-const NOT_A_DATE = "Enter a date such as 2026-10-03.";
 
 /**
  * Choose completed transactions and create a draft invoice from them.
@@ -55,6 +56,7 @@ export function InvoiceCreateForm({
   /** The list's order (the backend sorts; this is the headings' links). Without it the headings are plain. */
   sort?: TableSort;
 }) {
+  const t = INVOICES[useLanguage()].create;
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -91,15 +93,15 @@ export function InvoiceCreateForm({
 
   const first = selection[0];
   const dateErrors: string[] = [];
-  if (invoiceDate !== "" && !isDateShape(invoiceDate)) dateErrors.push(NOT_A_DATE);
+  if (invoiceDate !== "" && !isDateShape(invoiceDate)) dateErrors.push(t.enterDate);
   const dueErrors: string[] = [];
-  if (dueDate !== "" && !isDateShape(dueDate)) dueErrors.push(NOT_A_DATE);
+  if (dueDate !== "" && !isDateShape(dueDate)) dueErrors.push(t.enterDate);
   const serverErrors = error?.kind === "validation" ? error.fieldErrors : {};
   // Answers the form does not explain itself (the conflicts and unknown outcomes above have their own notices).
   const general = error?.kind === "validation" ? error.formErrors : error && ["forbidden", "client", "unauthorized"].includes(error.kind) ? [error.message] : [];
   const labelOf = (id: string) => {
     const row = selection.find((selected) => selected.id === id) ?? rows.find((candidate) => candidate.id === id);
-    return row ? `Order ${row.number} · ${row.transaction_date} · ${row.billing_customer.name}` : "A selected order";
+    return row ? [`${t.columns.number} ${row.number}`, row.transaction_date, row.billing_customer.name].join(" · ") : t.aSelected;
   };
 
   async function onSubmit(event: FormEvent) {
@@ -121,11 +123,11 @@ export function InvoiceCreateForm({
           setProblem(failure.message);
           refresh();
         } else if (failure.kind === "validation" && failure.fieldErrors.transaction_ids) {
-          setProblem("One or more of the selected orders could not be found. The eligible list was re-read.");
+          setProblem(t.missing);
           refresh();
         } else if (failure.kind === "unconfirmed") {
           // Unknown outcome: the draft may exist. Re-read eligibility (its transactions would be gone from it) and say so.
-          setProblem("We could not confirm whether the draft invoice was created. Check the invoice list before trying again.");
+          setProblem(t.unconfirmed);
           refresh();
         }
       }
@@ -141,36 +143,36 @@ export function InvoiceCreateForm({
   return (
     <div className="flex flex-col gap-4">
       {canMutate && (
-      <section aria-label="Selection" data-testid="selection" className="panel flex max-w-3xl flex-col gap-2 text-sm">
+      <section aria-label={t.selection} data-testid="selection" className="panel flex max-w-3xl flex-col gap-2 text-sm">
         {first === undefined ? (
-          <p data-testid="selection-empty">Select one or more completed orders. All of them must have the same billing customer and currency.</p>
+          <p data-testid="selection-empty">{t.selectionEmpty}</p>
         ) : (
           <>
             <p data-testid="selection-summary">
-              <span className="font-medium">Billing customer:</span> <span data-testid="selection-customer">{first.billing_customer.name}</span> · <span className="font-medium">Currency:</span>{" "}
-              <span data-testid="selection-currency">{first.currency}</span> · <span data-testid="selection-count">{selection.length}</span> selected
+              <span className="font-medium">{t.billingCustomer}</span> <span data-testid="selection-customer">{first.billing_customer.name}</span> · <span className="font-medium">{t.currency}</span>{" "}
+              <span data-testid="selection-currency">{first.currency}</span> · <span data-testid="selection-count">{selection.length}</span> {t.selected}
             </p>
             <ul className="flex flex-col gap-1">
               {selection.map((selected) => (
                 <li key={selected.id} data-testid="selected-row" className="flex flex-wrap items-center gap-3">
-                  <span>Order {selected.number}</span>
+                  <span>{t.columns.number} {selected.number}</span>
                   <span>{selected.transaction_date}</span>
                   <span>
-                    net <DecimalText value={selected.totals.net_amount} />, VAT <DecimalText value={selected.totals.vat_amount} />, gross <DecimalText value={selected.totals.gross_amount} />
+                    {t.net} <DecimalText value={selected.totals.net_amount} />, {t.vat} <DecimalText value={selected.totals.vat_amount} />, {t.gross} <DecimalText value={selected.totals.gross_amount} />
                   </span>
                   <button type="button" className="underline" onClick={() => setSelection((current) => toggle(current, selected))} data-testid="unselect">
-                    Remove
+                    {t.remove}
                   </button>
                 </li>
               ))}
             </ul>
             <div className="flex flex-wrap items-center gap-4">
               <button type="button" className="underline" onClick={() => setSelection([])} data-testid="clear-selection">
-                Clear selection
+                {t.clearSelection}
               </button>
               {customerFilter === null && (
                 <Link href={`${base}?customer_id=${first.billing_customer_id}`} className="underline" data-testid="only-this-customer">
-                  Show only this customer&apos;s orders
+                  {t.onlyThisCustomer}
                 </Link>
               )}
             </div>
@@ -189,7 +191,7 @@ export function InvoiceCreateForm({
               ))}
             </ul>
           )}
-          <p className="mt-1">Those were removed from your selection and the list below was refreshed.</p>
+          <p className="mt-1">{t.removedFromSelection}</p>
         </Notice>
       )}
       {problem && (
@@ -200,7 +202,7 @@ export function InvoiceCreateForm({
 
       <div aria-busy={refreshing} data-testid="eligible" className={refreshing ? "opacity-50" : ""}>
         {rows.length === 0 ? (
-          <p data-testid="empty">{customerFilter !== null ? "No invoiceable orders for this customer." : "No completed orders are waiting to be invoiced."}</p>
+          <p data-testid="empty">{customerFilter !== null ? t.noneForCustomer : t.noneWaiting}</p>
         ) : (
           <div className="overflow-x-auto">
             <table data-testid="eligible-table" className="w-full max-w-5xl text-left text-sm">
@@ -208,24 +210,24 @@ export function InvoiceCreateForm({
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
                   {canMutate && (
                     <th className="py-1 pr-3">
-                      <span className="sr-only">Select</span>
+                      <span className="sr-only">{t.select}</span>
                     </th>
                   )}
-                  <SortHeader label="Order no." sortKey="number" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.number} align="right" />
-                  <SortHeader label="Date" sortKey="date" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.date} />
-                  <SortHeader label="Billing customer" sortKey="customer" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.customer} />
-                  <SortHeader label="Currency" sortKey="currency" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.currency} />
-                  <SortHeader label="Lines" sortKey="lines" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.lines} align="right" />
-                  <SortHeader label="Net" sortKey="net" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.net} align="right" />
-                  <SortHeader label="VAT" sortKey="vat" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.vat} align="right" />
-                  <SortHeader label="Gross" sortKey="gross" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.gross} align="right" last />
+                  <SortHeader label={t.columns.number} sortKey="number" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.number} align="right" />
+                  <SortHeader label={t.columns.date} sortKey="date" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.date} />
+                  <SortHeader label={t.columns.customer} sortKey="customer" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.customer} />
+                  <SortHeader label={t.columns.currency} sortKey="currency" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.currency} />
+                  <SortHeader label={t.columns.lines} sortKey="lines" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.lines} align="right" />
+                  <SortHeader label={t.columns.net} sortKey="net" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.net} align="right" />
+                  <SortHeader label={t.columns.vat} sortKey="vat" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.vat} align="right" />
+                  <SortHeader label={t.columns.gross} sortKey="gross" current={sort?.sort ?? ""} dir={sort?.dir ?? "asc"} href={sort?.hrefs.gross} align="right" last />
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => {
                   const chosen = selection.some((selected) => selected.id === row.id);
                   const fit = chosen ? "ok" : compatibility(selection, row);
-                  const label = `Select order of ${row.transaction_date}, ${row.billing_customer.name}`;
+                  const label = t.selectOrder(row.transaction_date, row.billing_customer.name);
                   return (
                     <tr key={row.id} data-testid="eligible-row" data-compat={fit} className={`border-b border-zinc-200 dark:border-zinc-800 ${fit === "ok" ? "" : "text-zinc-400"}`}>
                       {canMutate && (
@@ -245,7 +247,7 @@ export function InvoiceCreateForm({
                         {row.billing_customer.name}
                         {canMutate && fit !== "ok" && (
                           <span className="ml-2 text-xs" data-testid="incompatible-reason">
-                            {REASON[fit]}
+                            {t.incompatible[fit]}
                           </span>
                         )}
                       </td>
@@ -269,43 +271,43 @@ export function InvoiceCreateForm({
             </table>
           </div>
         )}
-        <nav aria-label="Pages" className="mt-2 flex gap-4 text-sm">
+        <nav aria-label={t.pages} className="mt-2 flex gap-4 text-sm">
           {page > 1 && (
             <Link href={pageHref(base, customerFilter, page - 1, sort)} className="underline" data-testid="prev-page">
-              Previous
+              {t.previous}
             </Link>
           )}
           {hasNext && (
             <Link href={pageHref(base, customerFilter, page + 1, sort)} className="underline" data-testid="next-page">
-              Next
+              {t.next}
             </Link>
           )}
           {customerFilter !== null && (
             <Link href={base} className="underline" data-testid="clear-customer-filter">
-              Show all customers
+              {t.showAllCustomers}
             </Link>
           )}
         </nav>
       </div>
 
       {canMutate && (
-      <form onSubmit={onSubmit} noValidate aria-label="New invoice" className="flex max-w-xl flex-col gap-4">
-        <FieldShell label="Invoice date" name="invoice_date" hint="Leave empty for today." error={[...dateErrors, ...(serverErrors.invoice_date ?? [])]}>
+      <form onSubmit={onSubmit} noValidate aria-label={t.form} className="flex max-w-xl flex-col gap-4">
+        <FieldShell label={t.invoiceDate} name="invoice_date" hint={t.invoiceDateHint} error={[...dateErrors, ...(serverErrors.invoice_date ?? [])]}>
           {(control) => <input type="date" {...control} value={invoiceDate} onChange={(event) => setInvoiceDate(event.target.value)} className={INPUT} />}
         </FieldShell>
-        <FieldShell label="Due date" name="due_date" error={[...dueErrors, ...(serverErrors.due_date ?? [])]}>
+        <FieldShell label={t.dueDate} name="due_date" error={[...dueErrors, ...(serverErrors.due_date ?? [])]}>
           {(control) => <input type="date" {...control} value={dueDate} onChange={(event) => setDueDate(event.target.value)} className={INPUT} />}
         </FieldShell>
-        <FieldShell label="Description" name="description" error={serverErrors.description}>
+        <FieldShell label={t.description} name="description" error={serverErrors.description}>
           {(control) => <textarea rows={3} {...control} value={description} onChange={(event) => setDescription(event.target.value)} className={INPUT} />}
         </FieldShell>
         <ErrorSummary messages={general} />
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={pending || selection.length === 0 || dateErrors.length > 0 || dueErrors.length > 0} data-testid="submit">
-            {pending ? "Creating…" : "Create draft invoice"}
+            {pending ? t.creating : t.submit}
           </Button>
           <Link href={`/o/${orgId}/invoices`} className={SECONDARY_LINK}>
-            Cancel
+            {t.cancel}
           </Link>
         </div>
       </form>

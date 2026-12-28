@@ -7,6 +7,8 @@ import { getMemberships } from "@/lib/orgs";
 import { canMutateInvoices } from "@/lib/roles";
 import { serverRead } from "@/lib/server-api";
 import { Notice } from "@/components/ui/Notice";
+import { orgLanguage } from "@/lib/i18n/server";
+import { INVOICES } from "@/lib/i18n/invoices";
 
 const SORTS = ["number", "date", "customer", "currency", "lines", "net", "vat", "gross"] as const;
 
@@ -23,6 +25,7 @@ export default async function NewInvoicePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
+  const t = INVOICES[await orgLanguage(orgId)].page;
   const list = parseListParams(await searchParams, [], ["customer_id"], {}, SORTS);
   const base = `/o/${orgId}/invoices/new`;
   // Sorted by the backend (the list is paged); the form gets the heading links.
@@ -38,11 +41,11 @@ export default async function NewInvoicePage({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">New invoice</h1>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.newTitle}</h1>
       {canMutate ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">Choose completed orders of one billing customer and one currency. Only what is delivered is invoiced: the amounts are what goes on the invoice now, and the rest is invoiced when it is delivered. The draft reserves them; deleting the draft releases them.</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.choose}</p>
       ) : (
-        <Notice testId="read-only">Only owners, admins and accountants can create invoices. You can see what is waiting to be invoiced.</Notice>
+        <Notice testId="read-only">{t.readOnly}</Notice>
       )}
       <InvoiceCreateForm key={orgId} rows={eligible} hasNext={hasNext} base={base} page={list.page} sort={sort} customerFilter={list.refs.customer_id ?? null} canMutate={canMutate} />
     </div>

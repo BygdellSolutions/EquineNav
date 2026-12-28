@@ -22,6 +22,8 @@ import {
 } from "@/lib/custom-fields/model";
 import type { RecordFields } from "@/lib/custom-fields/types";
 import { problemsFrom } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { FIELDS } from "@/lib/i18n/fields";
 
 export interface CustomFieldsPanelProps {
   /** The record, its field definitions (metadata) and its saved values. */
@@ -57,7 +59,9 @@ export interface CustomFieldsPanelProps {
  * beside the old child would be refused.
  */
 export function CustomFieldsPanel(props: CustomFieldsPanelProps) {
-  const { fields, readOnly, busy = false, externalErrors = {}, title = "Custom fields", anchorId, className = "" } = props;
+  const { fields, readOnly, busy = false, externalErrors = {}, title: given, anchorId, className = "" } = props;
+  const t = FIELDS[useLanguage()];
+  const title = given ?? t.title;
   const [editing, setEditing] = useState(false);
 
   // If the record stops being editable while the form is open, the form goes away (and does not
@@ -100,7 +104,7 @@ export function CustomFieldsPanel(props: CustomFieldsPanelProps) {
           {!readOnly && (
             <div>
               <Button type="button" disabled={busy} onClick={() => setEditing(true)} data-testid="edit-fields">
-                Edit fields
+                {t.edit}
               </Button>
             </div>
           )}
@@ -111,6 +115,7 @@ export function CustomFieldsPanel(props: CustomFieldsPanelProps) {
 }
 
 function FieldsForm({ fields, busy = false, externalErrors = {}, save, onFailure, registerEditor, onClose }: CustomFieldsPanelProps & { onClose: () => void }) {
+  const t = FIELDS[useLanguage()];
   const orgId = useOrgId();
   useEffect(() => registerEditor?.(), [registerEditor]);
 
@@ -155,7 +160,7 @@ function FieldsForm({ fields, busy = false, externalErrors = {}, save, onFailure
 
   return (
     <form
-      aria-label="Edit custom fields"
+      aria-label={t.form}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -170,10 +175,10 @@ function FieldsForm({ fields, busy = false, externalErrors = {}, save, onFailure
       <ErrorSummary messages={serverErrors.general} />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy || saving} data-testid="save-fields">
-          {saving ? "Saving…" : "Save fields"}
+          {saving ? t.saving : t.save}
         </Button>
         <Button type="button" disabled={saving} onClick={onClose} data-testid="cancel-fields">
-          Cancel
+          {t.cancel}
         </Button>
       </div>
     </form>
@@ -195,6 +200,7 @@ function FieldRow({
   error?: string[];
   onChange: (next: Draft) => void;
 }) {
+  const t = FIELDS[useLanguage()];
   const parent = parentOf(definitions, definition);
   const parentId = parentValueId(definitions, drafts, definition);
   // A NEW search function whenever the parent's value changes: the picker then drops every
@@ -210,7 +216,7 @@ function FieldRow({
       error={error}
       search={search}
       disabled={waitingForParent}
-      hint={waitingForParent ? `Choose ${parent.label} first.` : undefined}
+      hint={waitingForParent ? t.chooseFirst(parent.label) : undefined}
     />
   );
 }

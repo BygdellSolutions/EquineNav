@@ -10,7 +10,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { YesNo } from "@/components/ui/YesNo";
 import { SortHeader } from "@/components/ui/SortHeader";
-import { ITEM_TYPES, ITEM_TYPE_LABELS } from "@/features/catalog/item-types";
+import { ITEM_TYPES } from "@/features/catalog/item-types";
 import { readActiveRole } from "@/lib/active-role";
 import type { Item } from "@/lib/api/types";
 import {
@@ -23,6 +23,8 @@ import { canWriteRecords } from "@/lib/roles";
 import { serverRead } from "@/lib/server-api";
 import { trimQuantity } from "@/lib/decimal";
 import { formatShortDate } from "@/lib/dates";
+import { orgLanguage } from "@/lib/i18n/server";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 const SORTS = ["number", "name", "sku", "type", "price", "promotion", "promotion_ends", "current_price", "price_inc_vat", "vat_rate", "active"] as const;
 
@@ -36,6 +38,7 @@ export default async function CatalogPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
+  const t = CATALOG[await orgLanguage(orgId)];
   const canWrite = canWriteRecords(await readActiveRole(orgId));
   const list = parseListParams(await searchParams, TYPES, [], {}, SORTS);
   const { rows: items, hasNext } = pageOf(
@@ -47,8 +50,8 @@ export default async function CatalogPage({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Catalog"
-        description="The products and services you sell, with price and VAT."
+        title={t.title}
+        description={t.description}
         actions={
         canWrite && (
           <Link
@@ -56,7 +59,7 @@ export default async function CatalogPage({
             className={PRIMARY_LINK}
             data-testid="new-item"
           >
-            New item
+            {t.new}
           </Link>
         )
         }
@@ -65,16 +68,16 @@ export default async function CatalogPage({
       <div className="panel flex flex-col gap-4">
         <ListFilters action={base} params={list}>
           <label className={FILTER_LABEL}>
-            Type
+            {t.type}
             <select
               name="type"
               defaultValue={list.type}
               className="rounded border border-zinc-400 px-2 py-1 text-sm dark:bg-zinc-900"
             >
-              <option value="">All</option>
+              <option value="">{t.all}</option>
               {ITEM_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {ITEM_TYPE_LABELS[type]}
+                  {t.types[type]}
                 </option>
               ))}
             </select>
@@ -83,9 +86,9 @@ export default async function CatalogPage({
 
         {items.length === 0 ? (
           <EmptyState
-            title={filtered ? "No items match." : "No items yet."}
-            hint={filtered ? "Try a different search or clear the filters." : "Items are the products and services you sell, with price and VAT."}
-            action={!filtered && canWrite ? <Link href={`${base}/new`} className={PRIMARY_LINK}>Add your first item</Link> : undefined}
+            title={filtered ? t.noneMatch : t.none}
+            hint={filtered ? t.noneMatchHint : t.noneHint}
+            action={!filtered && canWrite ? <Link href={`${base}/new`} className={PRIMARY_LINK}>{t.addFirst}</Link> : undefined}
           />
         ) : (
           // Wide on purpose (many price columns side by side): the table scrolls sideways instead of squeezing cells.
@@ -96,18 +99,18 @@ export default async function CatalogPage({
             >
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <SortHeader label="No." sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} align="right" />
-                  <SortHeader label="Product" sortKey="name" current={list.sort} dir={list.dir} href={sortHref(base, list, "name")} />
-                  <SortHeader label="SKU" sortKey="sku" current={list.sort} dir={list.dir} href={sortHref(base, list, "sku")} />
-                  <SortHeader label="Type" sortKey="type" current={list.sort} dir={list.dir} href={sortHref(base, list, "type")} />
-                  <SortHeader label="Base price" sortKey="price" current={list.sort} dir={list.dir} href={sortHref(base, list, "price")} align="right" title="The normal price, excl. VAT (a promotion never changes it)" />
-                  <SortHeader label="Promotion" sortKey="promotion" current={list.sort} dir={list.dir} href={sortHref(base, list, "promotion")} />
-                  <SortHeader label="Promotion duration" sortKey="promotion_ends" current={list.sort} dir={list.dir} href={sortHref(base, list, "promotion_ends")} />
-                  <SortHeader label="Current price" sortKey="current_price" current={list.sort} dir={list.dir} href={sortHref(base, list, "current_price")} align="right" title="What is charged today, excl. VAT (customer discounts not included)" />
-                  <SortHeader label="VAT" sortKey="vat_rate" current={list.sort} dir={list.dir} href={sortHref(base, list, "vat_rate")} align="right" />
-                  <SortHeader label="Incl. VAT" sortKey="price_inc_vat" current={list.sort} dir={list.dir} href={sortHref(base, list, "price_inc_vat")} align="right" title="The current price incl. VAT: what a customer pays today" />
-                  <th className="py-1 pr-4">Tracks stock</th>
-                  <SortHeader label="Status" sortKey="active" current={list.sort} dir={list.dir} href={sortHref(base, list, "active")} last />
+                  <SortHeader label={t.columns.number} sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} align="right" />
+                  <SortHeader label={t.columns.product} sortKey="name" current={list.sort} dir={list.dir} href={sortHref(base, list, "name")} />
+                  <SortHeader label={t.columns.sku} sortKey="sku" current={list.sort} dir={list.dir} href={sortHref(base, list, "sku")} />
+                  <SortHeader label={t.columns.type} sortKey="type" current={list.sort} dir={list.dir} href={sortHref(base, list, "type")} />
+                  <SortHeader label={t.columns.basePrice} sortKey="price" current={list.sort} dir={list.dir} href={sortHref(base, list, "price")} align="right" title={t.basePriceTitle} />
+                  <SortHeader label={t.columns.promotion} sortKey="promotion" current={list.sort} dir={list.dir} href={sortHref(base, list, "promotion")} />
+                  <SortHeader label={t.columns.duration} sortKey="promotion_ends" current={list.sort} dir={list.dir} href={sortHref(base, list, "promotion_ends")} />
+                  <SortHeader label={t.columns.currentPrice} sortKey="current_price" current={list.sort} dir={list.dir} href={sortHref(base, list, "current_price")} align="right" title={t.currentPriceTitle} />
+                  <SortHeader label={t.columns.vat} sortKey="vat_rate" current={list.sort} dir={list.dir} href={sortHref(base, list, "vat_rate")} align="right" />
+                  <SortHeader label={t.columns.incVat} sortKey="price_inc_vat" current={list.sort} dir={list.dir} href={sortHref(base, list, "price_inc_vat")} align="right" title={t.incVatTitle} />
+                  <th className="py-1 pr-4">{t.columns.tracksStock}</th>
+                  <SortHeader label={t.columns.status} sortKey="active" current={list.sort} dir={list.dir} href={sortHref(base, list, "active")} last />
                 </tr>
               </thead>
               <tbody>
@@ -128,7 +131,7 @@ export default async function CatalogPage({
                     <td className="py-1 pr-4" data-testid="item-sku">
                       {item.sku}
                     </td>
-                    <td className="py-1 pr-4">{ITEM_TYPE_LABELS[item.type]}</td>
+                    <td className="py-1 pr-4">{t.types[item.type]}</td>
                     {/* Every amount is exactly the string the backend sent: no parsing, rounding or arithmetic here. */}
                     <td className="py-1 pr-4 text-right" data-testid="item-price">
                       <DecimalText value={item.price_ex_vat} />
@@ -142,7 +145,7 @@ export default async function CatalogPage({
                     </td>
                     <td className="py-1 pr-4" data-testid="promotion-duration">
                       {item.current_discount
-                        ? `${formatShortDate(item.current_discount.starts_on)} – ${item.current_discount.ends_on ? formatShortDate(item.current_discount.ends_on) : "no end date"}`
+                        ? `${formatShortDate(item.current_discount.starts_on)} – ${item.current_discount.ends_on ? formatShortDate(item.current_discount.ends_on) : t.noEndDate}`
                         : "—"}
                     </td>
                     <td className="py-1 pr-4 text-right" data-testid="item-current-price">

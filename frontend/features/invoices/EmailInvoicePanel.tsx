@@ -17,6 +17,8 @@ import { formatDay } from "@/lib/timestamps";
 import { DownloadPdf } from "./DownloadPdf";
 import { COMMON } from "@/lib/i18n/common";
 import type { Language } from "@/lib/i18n/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { INVOICES } from "@/lib/i18n/invoices";
 
 const CONTROLS = ["to", "subject", "note", "reminder_due_date", "reminder_fee"] as const;
 const DATE = "rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900";
@@ -34,10 +36,6 @@ export function failureText(code: string | null, language: Language = "en"): str
       return t.broken;
   }
 }
-
-// "queued" is the mail service accepting the email to deliver it; the app never hears the final delivery, so for the person it is simply Sent.
-// "sending" left in the log means the request died before the mail service answered, so nobody knows.
-const STATUS_TEXT: Record<string, string> = { sending: "Unknown: may have been sent", sent: "Sent", queued: "Sent", failed: "Not sent" };
 
 /**
  * Email an ISSUED invoice to the customer: the invoice's own PDF is attached, the email comes from the organization's name and replies go
@@ -71,6 +69,8 @@ export function EmailInvoicePanel({
   currency?: string;
   today?: string;
 }) {
+  const language = useLanguage();
+  const t = INVOICES[language].email;
   const orgId = useOrgId();
   const router = useRouter();
   const receipt = kind === "receipt";
@@ -109,25 +109,25 @@ export function EmailInvoicePanel({
   }
 
   return (
-    <section aria-label={`Email the ${noun}`} data-testid={`email-${noun}`} className={bare ? "flex flex-col gap-3" : "panel flex max-w-3xl flex-col gap-3"}>
-      {!bare && <h2 className="text-lg font-semibold">Email the invoice</h2>}
+    <section aria-label={t.section[noun]} data-testid={`email-${noun}`} className={bare ? "flex flex-col gap-3" : "panel flex max-w-3xl flex-col gap-3"}>
+      {!bare && <h2 className="text-lg font-semibold">{t.heading}</h2>}
       {canSend ? (
-        <form onSubmit={submit} noValidate aria-label={`Send ${noun} by email`} className="flex flex-col gap-3">
-          <TextField label="Send to" name="to" value={to} onChange={setTo} inputMode="email" autoComplete="off" error={problems.byField.to} />
+        <form onSubmit={submit} noValidate aria-label={t.form[noun]} className="flex flex-col gap-3">
+          <TextField label={t.to} name="to" value={to} onChange={setTo} inputMode="email" autoComplete="off" error={problems.byField.to} />
           {draft.to === "" && (
             <p className="text-xs text-secondary" data-testid="no-customer-email">
-              This customer has no email address on the invoice. Type one above.
+              {t.noAddress}
             </p>
           )}
-          <TextField label="Subject" name="subject" value={subject} onChange={setSubject} autoComplete="off" error={problems.byField.subject} />
+          <TextField label={t.subject} name="subject" value={subject} onChange={setSubject} autoComplete="off" error={problems.byField.subject} />
           {isReminder && reminder && (
             <div className="flex flex-col gap-3" data-testid="reminder-fields">
               <p className="text-sm" data-testid="reminder-owed">
-                Still owed: <strong>{reminder.outstanding} {currency}</strong>
-                {reminder.original_due_date ? ` (was due ${reminder.original_due_date})` : ""}. A reminder PDF with the invoice&apos;s own details is attached.
+                {t.owed} <strong>{reminder.outstanding} {currency}</strong>
+                {reminder.original_due_date ? ` ${t.wasDue(reminder.original_due_date)}` : ""}. {t.reminderAttached}
               </p>
               <label className="flex flex-col gap-1 text-sm font-medium">
-                New date to pay by
+                {t.newDate}
                 <input type="date" name="reminder_due_date" value={dueDate} min={today} onChange={(event) => setDueDate(event.target.value)} className={DATE} />
                 {problems.byField.reminder_due_date && (
                   <span className="text-sm font-normal tone-danger tone-text" data-testid="error-reminder_due_date">
@@ -135,57 +135,52 @@ export function EmailInvoicePanel({
                   </span>
                 )}
               </label>
-              <DecimalField label={`Reminder fee (${currency}, 0 – ${reminder.max_fee.replace(/\.00$/, "")})`} name="reminder_fee" value={fee} onChange={setFee} error={problems.byField.reminder_fee} />
+              <DecimalField label={t.fee(currency, reminder.max_fee.replace(/\.00$/, ""))} name="reminder_fee" value={fee} onChange={setFee} error={problems.byField.reminder_fee} />
             </div>
           )}
-          <TextAreaField label="Message (optional)" name="note" value={note} onChange={setNote} rows={6} error={problems.byField.note} />
+          <TextAreaField label={t.message} name="note" value={note} onChange={setNote} rows={6} error={problems.byField.note} />
           <p className="text-xs text-secondary">
-            {receipt
-              ? "The receipt is attached as a PDF, after what was paid and how. "
-              : isReminder
-                ? "A reminder PDF is attached: the invoice again, with what is still owed, the fee and the new date to pay by. "
-                : "The invoice is attached as a PDF, after the invoice number, amount, due date and payment details. "}
-            The email comes from your organization&apos;s name and replies go to your organization.
+            {receipt ? t.attachedReceipt : isReminder ? t.attachedReminder : t.attachedInvoice} {t.from}
           </p>
           <ErrorSummary messages={general} />
           {result !== null &&
             (result.status === "failed" ? (
               <Notice tone="warning" testId="email-failed">
-                {failureText(result.error)}
+                {failureText(result.error, language)}
               </Notice>
             ) : (
-              <Notice testId="email-sent">{receipt ? "Receipt" : isReminder ? "Reminder" : "Invoice"} sent to {result.to_email}.</Notice>
+              <Notice testId="email-sent">{t.sent(t.sentTo[receipt ? "receipt" : isReminder ? "reminder" : "invoice"], result.to_email)}</Notice>
             ))}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={pending || to.trim() === ""} data-testid="send-invoice-email">
-              {pending ? "Sending…" : isReminder ? "Send reminder" : receipt ? "Send receipt by email" : "Send email"}
+              {pending ? t.sending : isReminder ? t.sendReminder : receipt ? t.sendReceipt : t.send}
             </Button>
             {reminder && (
               <Button type="button" variant="tonal" disabled={pending} onClick={() => switchMode(!asReminder)} data-testid="toggle-reminder">
-                {asReminder ? "Back to the invoice email" : "Send reminder"}
+                {asReminder ? t.back : t.sendReminder}
               </Button>
             )}
           </div>
         </form>
       ) : (
-        <p className="text-sm text-secondary">{receipt ? "Only people who can change records can email receipts." : "Only owners, admins and accountants can email invoices."}</p>
+        <p className="text-sm text-secondary">{receipt ? t.cannotReceipt : t.cannotInvoice}</p>
       )}
       {emails.length === 0 ? (
         <p className="text-sm text-secondary" data-testid="no-invoice-emails">
-          Not emailed yet.
+          {t.notYet}
         </p>
       ) : (
         <ul className="flex flex-col gap-1 text-sm" data-testid="invoice-emails">
           {emails.map((email) => (
             <li key={email.id} data-testid="invoice-email" className="flex flex-wrap gap-x-3">
-              <span className={email.status === "sending" ? `font-medium tone-text ${TONE.warning}` : "font-medium"}>{email.reminder_due_date ? "Reminder · " : ""}{STATUS_TEXT[email.status] ?? email.status}</span>
+              <span className={email.status === "sending" ? `font-medium tone-text ${TONE.warning}` : "font-medium"}>{email.reminder_due_date ? t.reminderPrefix : ""}{t.status[email.status] ?? email.status}</span>
               <span>{email.to_email}</span>
               <span className="text-secondary">
-                {formatDay(email.created_at, timeZone)} · {email.sent_by_name ?? "not recorded"}
-                {email.reminder_due_date ? ` · pay by ${email.reminder_due_date}${email.reminder_fee && email.reminder_fee !== "0.00" ? `, fee ${email.reminder_fee}` : ""}` : ""}
+                {formatDay(email.created_at, timeZone)} · {email.sent_by_name ?? t.notRecorded}
+                {email.reminder_due_date ? t.payBy(email.reminder_due_date, email.reminder_fee && email.reminder_fee !== "0.00" ? email.reminder_fee : null) : ""}
               </span>
               {email.has_pdf && email.status !== "failed" && (
-                <DownloadPdf invoice={{ id: invoiceId, status: "issued" }} path={`/invoices/${invoiceId}/emails/${email.id}/pdf`} label="Download PDF" />
+                <DownloadPdf invoice={{ id: invoiceId, status: "issued" }} path={`/invoices/${invoiceId}/emails/${email.id}/pdf`} label={t.pdf} />
               )}
             </li>
           ))}

@@ -16,15 +16,13 @@ import { apiFetch } from "@/lib/api/client";
 import type { DeliveryLine } from "@/lib/api/errors";
 import type { Invoice, InvoiceEmailDraft, InvoiceEmailLog, InvoiceStateOfOrder, PaymentMethod, Transaction } from "@/lib/api/types";
 import { trimQuantity } from "@/lib/decimal";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
+import { COMMON } from "@/lib/i18n/common";
 
 type Action = "invoice" | "pay" | "reopen" | "cancel" | "wait";
 
-const PROGRESS: Record<Action, string> = { invoice: "Invoicing…", pay: "Recording payment…", reopen: "Reopening…", cancel: "Cancelling…", wait: "Saving…" };
-export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: "swish", label: "Swish" },
-  { value: "card", label: "Card" },
-  { value: "cash", label: "Cash" },
-];
+const PAYMENT_METHODS: PaymentMethod[] = ["swish", "card", "cash"];
 
 /**
  * What a draft order becomes (decided by the owner 2026-10-10): either PAID NOW at the counter (completed and paid in
@@ -53,6 +51,10 @@ export function LifecycleBar({
   /** What the "Send receipt by email" window needs for an order paid at the counter (read on the server). */
   receiptEmail?: ReceiptEmail | null;
 }) {
+  const language = useLanguage();
+  const t = ORDERS[language].actions;
+  const methods = COMMON[language].paymentMethods;
+  const PROGRESS: Record<Action, string> = { invoice: t.invoicing, pay: t.paying, reopen: t.reopening, cancel: t.cancelling, wait: t.saving };
   const orgId = useOrgId();
   const { transaction, stock, busy, editorsOpen, mutate, report, announce } = useEditor();
   const [running, setRunning] = useState<Action | null>(null);
@@ -139,36 +141,36 @@ export function LifecycleBar({
   const { status } = transaction;
   const paid = transaction.paid_at !== null;
   return (
-    <section aria-label="Actions" data-testid="lifecycle" className="flex flex-col gap-2">
+    <section aria-label={t.section} data-testid="lifecycle" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         {status === "draft" && (
           <Button type="button" variant="tonal" disabled={blocked} onClick={() => setChoosingMethod(true)} data-testid="pay-now">
             <ButtonIcon path={ICONS.payment} />
-            {running === "pay" ? PROGRESS.pay : "Paid now"}
+            {running === "pay" ? PROGRESS.pay : t.paidNow}
           </Button>
         )}
         {status === "draft" && !walkIn && (
           <Button type="button" variant="tonal" disabled={blocked} onClick={() => void invoice()} data-testid="invoice-order">
             <ButtonIcon path={ICONS.invoice} />
-            {running === "invoice" ? PROGRESS.invoice : canInvoice ? "Invoice" : "Complete for invoicing"}
+            {running === "invoice" ? PROGRESS.invoice : canInvoice ? t.invoice : t.completeForInvoicing}
           </Button>
         )}
         {status === "completed" && !paid && canInvoice && !walkIn && choice === null && invoiced === null && (invoiceState === "none" || invoiceState === "waiting" || invoiceState === "partly") && (
           <Button type="button" variant="primary" disabled={blocked} onClick={() => void putOnInvoice(invoiceState === "waiting")} data-testid="invoice-completed-order">
-            {running === "invoice" ? PROGRESS.invoice : invoiceState === "waiting" ? "Invoice what is delivered now" : "Invoice"}
+            {running === "invoice" ? PROGRESS.invoice : invoiceState === "waiting" ? t.invoiceDelivered : t.invoice}
           </Button>
         )}
         {status === "completed" && !paid && (
           <Button type="button" variant="tonal" disabled={blocked} onClick={() => void step("reopen")} data-testid="reopen">
             <ButtonIcon path={ICONS.reopen} />
-            {running === "reopen" ? PROGRESS.reopen : "Reopen"}
+            {running === "reopen" ? PROGRESS.reopen : t.reopen}
           </Button>
         )}
         {(status === "draft" || (status === "completed" && !paid)) && (
           <ConfirmButton
-            label={running === "cancel" ? PROGRESS.cancel : "Cancel order"}
-            question="Cancel this order? This is final."
-            confirmLabel="Yes, cancel it"
+            label={running === "cancel" ? PROGRESS.cancel : t.cancelOrder}
+            question={t.cancelQuestion}
+            confirmLabel={t.cancelConfirm}
             disabled={blocked}
             onConfirm={() => void step("cancel")}
             testId="cancel"
@@ -176,42 +178,39 @@ export function LifecycleBar({
         )}
         {paid && (
           <span className="flex flex-wrap items-center gap-3 text-sm" data-testid="paid-at-counter">
-            Paid by {PAYMENT_METHODS.find((method) => method.value === transaction.payment_method)?.label ?? transaction.payment_method} · Receipt{" "}
-            {transaction.receipt_number_text}
-            <DownloadPdf invoice={{ id: transaction.id, status: "issued" }} path={`/invoices/receipts/${transaction.id}/pdf`} label="Download receipt" tonal />
+            {t.paidBy(methods[transaction.payment_method ?? ""] ?? transaction.payment_method ?? "", transaction.receipt_number_text ?? "")}
+            <DownloadPdf invoice={{ id: transaction.id, status: "issued" }} path={`/invoices/receipts/${transaction.id}/pdf`} label={t.downloadReceipt} tonal />
             {receiptEmail !== null && (
               <Button type="button" variant="tonal" onClick={() => setEmailingReceipt(true)} data-testid="open-receipt-email">
                 <ButtonIcon path={ICONS.mail} />
-                {receiptEmail.canSend ? "Send receipt by email" : "Emails sent"}
+                {receiptEmail.canSend ? t.sendReceipt : t.emailsSent}
               </Button>
             )}
           </span>
         )}
-        {status === "cancelled" && <span className="text-sm text-zinc-500">No further actions.</span>}
+        {status === "cancelled" && <span className="text-sm text-zinc-500">{t.noFurther}</span>}
       </div>
       {/* "Paid now" asks how it was paid in a pop-up window (like Record payment on an invoice); the content is only there while it is open. */}
       {status === "draft" && (
-        <Modal open={choosingMethod} onClose={() => setChoosingMethod(false)} title="Paid now: how was it paid?" testId="pay-now-dialog">
+        <Modal open={choosingMethod} onClose={() => setChoosingMethod(false)} title={t.howPaidTitle} testId="pay-now-dialog">
           {choosingMethod && (
             <div className="flex flex-col gap-3">
-              <span className="flex flex-wrap items-center gap-2" role="group" aria-label="How was it paid?" data-testid="payment-methods">
-                <span className="text-sm">Paid by</span>
+              <span className="flex flex-wrap items-center gap-2" role="group" aria-label={t.howPaid} data-testid="payment-methods">
+                <span className="text-sm">{t.paidByLabel}</span>
                 {PAYMENT_METHODS.map((method) => (
-                  <Button key={method.value} type="button" variant="tonal" disabled={blocked || running !== null} onClick={() => void payNow(method.value)} data-testid={`pay-${method.value}`}>
-                    {method.label}
+                  <Button key={method} type="button" variant="tonal" disabled={blocked || running !== null} onClick={() => void payNow(method)} data-testid={`pay-${method}`}>
+                    {methods[method]}
                   </Button>
                 ))}
               </span>
               {short.length > 0 && (
                 <Notice tone="warning" testId="pay-now-shortage">
-                  <p className="font-medium">Not everything is in stock.</p>
+                  <p className="font-medium">{t.notAllInStock}</p>
                   {short.map((demand) => {
                     const line = transaction.lines.find((entry) => entry.item_id === demand.item_id);
                     return (
                       <p key={demand.item_id}>
-                        {line?.description}: {trimQuantity(demand.available)} of {trimQuantity(demand.requested)} in stock. The customer
-                        pays for all {trimQuantity(demand.requested)} now, takes {trimQuantity(demand.available)} today and gets {trimQuantity(demand.shortage)}{" "}
-                        when they arrive.
+                        {t.shortLine(line?.description, trimQuantity(demand.available), trimQuantity(demand.requested), trimQuantity(demand.shortage))}
                       </p>
                     );
                   })}
@@ -222,7 +221,7 @@ export function LifecycleBar({
         </Modal>
       )}
       {paid && receiptEmail !== null && (
-        <Modal open={emailingReceipt} onClose={() => setEmailingReceipt(false)} title="Send receipt by email" testId="receipt-email-dialog">
+        <Modal open={emailingReceipt} onClose={() => setEmailingReceipt(false)} title={t.sendReceipt} testId="receipt-email-dialog">
           <EmailInvoicePanel
             key={`receipt-${transaction.id}`}
             kind="receipt"
@@ -237,46 +236,46 @@ export function LifecycleBar({
       )}
       {status === "draft" && walkIn && (
         <p className="text-sm text-zinc-500" data-testid="walk-in-hint">
-          A walk-in customer pays at the counter; choose a named customer to invoice instead.
+          {t.walkInOnly}
         </p>
       )}
       {choice !== null && status === "completed" && (
         <Notice tone="warning" testId="partial-delivery-choice">
-          <p className="font-medium">Not everything on this order has been delivered.</p>
+          <p className="font-medium">{t.notAllDelivered}</p>
           <ul className="my-1 list-disc pl-5">
             {choice.map((line, index) => (
               <li key={index}>
-                {line.description}: {trimQuantity(line.delivered)} of {trimQuantity(line.ordered)} delivered, {trimQuantity(line.backordered)} backordered
+                {t.deliveredLine(line.description, trimQuantity(line.delivered), trimQuantity(line.ordered), trimQuantity(line.backordered))}
               </li>
             ))}
           </ul>
-          <p>Invoice what is delivered now (the rest is invoiced when it is delivered), or wait and invoice the whole order when everything is delivered?</p>
+          <p>{t.choose}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button type="button" variant="primary" disabled={blocked || running !== null} onClick={() => void putOnInvoice(true)} data-testid="invoice-delivered-now">
-              {running === "invoice" ? PROGRESS.invoice : "Invoice what is delivered now"}
+              {running === "invoice" ? PROGRESS.invoice : t.invoiceDelivered}
             </Button>
             <Button type="button" disabled={blocked || running !== null} onClick={() => void waitForDelivery()} data-testid="wait-for-delivery">
-              {running === "wait" ? PROGRESS.wait : "Wait until everything is delivered"}
+              {running === "wait" ? PROGRESS.wait : t.wait}
             </Button>
           </div>
         </Notice>
       )}
       {invoiceState === "waiting" && invoiced === null && choice === null && status === "completed" && (
         <p className="text-sm text-secondary" data-testid="waiting-notice">
-          Waiting until everything is delivered: the whole order goes onto a draft invoice when the last units are delivered.
+          {t.waiting}
         </p>
       )}
       {invoiced !== null && status === "completed" && (
         <p className="text-sm" data-testid="invoiced-notice">
           {invoiced === "later" ? (
-            "Completed. An owner, admin or accountant puts it on an invoice."
+            t.completedLater
           ) : invoiced === "waiting" ? (
-            "Waiting until everything is delivered: the whole order goes onto a draft invoice when the last units are delivered."
+            t.waiting
           ) : (
             <>
-              Added to a draft invoice.{" "}
+              {t.added}{" "}
               <Link href={`/o/${orgId}/invoices/${invoiced.id}`} className={SECONDARY_LINK} data-testid="open-draft-invoice">
-                Open the draft invoice
+                {t.openDraft}
               </Link>
             </>
           )}
@@ -284,7 +283,7 @@ export function LifecycleBar({
       )}
       {editorsOpen > 0 && status !== "cancelled" && (
         <p data-testid="lifecycle-hint" className="text-sm text-zinc-500">
-          Save or cancel your open edit first.
+          {t.saveFirst}
         </p>
       )}
     </section>

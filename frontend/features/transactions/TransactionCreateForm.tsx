@@ -13,6 +13,8 @@ import { apiFetch } from "@/lib/api/client";
 import type { Customer, Transaction, TransactionCreate } from "@/lib/api/types";
 import { isDateShape } from "@/lib/dates";
 import { problemsFrom, useMutation } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
 
 const CONTROLS = ["billing_customer_id", "transaction_date"] as const;
 
@@ -24,6 +26,8 @@ const CONTROLS = ["billing_customer_id", "transaction_date"] as const;
  * required, on the picker.
  */
 export function TransactionCreateForm({ today }: { today: string }) {
+  const language = useLanguage();
+  const t = ORDERS[language];
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -31,9 +35,9 @@ export function TransactionCreateForm({ today }: { today: string }) {
   const [typedDate, setTypedDate] = useState<string | null>(null);
   const date = typedDate ?? today;
 
-  const search = useMemo(() => customerSearch(orgId, { activeOnly: true }), [orgId]);
+  const search = useMemo(() => customerSearch(orgId, { activeOnly: true, language }), [orgId, language]);
   const problems = problemsFrom(error, CONTROLS);
-  const dateError = problems.byField.transaction_date ?? (date !== "" && !isDateShape(date) ? ["Enter a date such as 2026-10-03."] : undefined);
+  const dateError = problems.byField.transaction_date ?? (date !== "" && !isDateShape(date) ? [t.enterDate] : undefined);
 
   async function walkIn() {
     // The organization's one Walk-in customer, created by FastAPI the first time it is asked for.
@@ -54,16 +58,16 @@ export function TransactionCreateForm({ today }: { today: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-label="New order" className="panel flex max-w-xl flex-col gap-4">
-      <EntityPicker label="Billing customer" name="billing_customer_id" value={customer} onChange={setCustomer} search={search} error={problems.byField.billing_customer_id} />
+    <form onSubmit={onSubmit} noValidate aria-label={t.new} className="panel flex max-w-xl flex-col gap-4">
+      <EntityPicker label={t.billingCustomer} name="billing_customer_id" value={customer} onChange={setCustomer} search={search} error={problems.byField.billing_customer_id} />
       <div className="-mt-2 text-sm">
         <button type="button" className="underline" disabled={pending} onClick={() => void walkIn()} data-testid="walk-in-customer">
-          Walk-in customer
+          {t.walkIn}
         </button>{" "}
-        <span className="text-zinc-500">for a counter sale to someone who is not registered (paid now, never invoiced).</span>
+        <span className="text-zinc-500">{t.walkInHint}</span>
       </div>
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Date
+        {t.date}
         <input
           type="date"
           name="transaction_date"
@@ -81,10 +85,10 @@ export function TransactionCreateForm({ today }: { today: string }) {
       <ErrorSummary messages={problems.general} />
       <div className="flex items-center gap-4">
         <Button type="submit" disabled={pending || (date !== "" && !isDateShape(date))} data-testid="submit">
-          {pending ? "Creating…" : "Create order"}
+          {pending ? t.creating : t.create}
         </Button>
         <Link href={`/o/${orgId}/transactions`} className={SECONDARY_LINK}>
-          Cancel
+          {t.cancel}
         </Link>
       </div>
     </form>

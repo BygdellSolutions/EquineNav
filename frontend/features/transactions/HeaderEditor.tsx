@@ -10,18 +10,22 @@ import { ErrorSummary } from "@/components/ui/ErrorSummary";
 import { Notice } from "@/components/ui/Notice";
 import { customerEntity, customerSearch } from "@/features/customers/customer-picker";
 import { useEditor, useRegisterEditor } from "@/features/transactions/editor-context";
-import { classify, TEXT } from "@/features/transactions/failures";
+import { classify } from "@/features/transactions/failures";
 import { apiFetch } from "@/lib/api/client";
 import type { FieldErrors } from "@/lib/api/errors";
 import type { Transaction, TransactionHeaderUpdate } from "@/lib/api/types";
 import { isDateShape } from "@/lib/dates";
 import { NO_PROBLEMS, problemsFrom, type Problems } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
+import { COMMON } from "@/lib/i18n/common";
 
 const CONTROLS = ["billing_customer_id", "transaction_date"] as const;
-const NOT_A_DATE = "Enter a date such as 2026-10-03.";
 
 /** Billing customer and date. Editable only while the server says the transaction is a draft. */
 export function HeaderEditor() {
+  const language = useLanguage();
+  const t = ORDERS[language];
   const orgId = useOrgId();
   const { transaction, readOnly, busy, refreshing } = useEditor();
   const [editing, setEditing] = useState(false);
@@ -35,27 +39,27 @@ export function HeaderEditor() {
   }
 
   return (
-    <section aria-label="Details" aria-busy={refreshing} data-testid="header" data-updating={refreshing || undefined} className={`panel flex flex-col gap-3 ${refreshing ? "opacity-50" : ""}`}>
-      <h2 className="text-lg font-medium">Details</h2>
+    <section aria-label={t.header.section} aria-busy={refreshing} data-testid="header" data-updating={refreshing || undefined} className={`panel flex flex-col gap-3 ${refreshing ? "opacity-50" : ""}`}>
+      <h2 className="text-lg font-medium">{t.header.section}</h2>
       {editing && !readOnly ? (
         <HeaderForm onClose={() => setEditing(false)} />
       ) : (
         <>
           <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-            <dt>Billing customer</dt>
+            <dt>{t.billingCustomer}</dt>
             <dd data-testid="header-customer">
               <Link href={`/o/${orgId}/customers/${transaction.billing_customer_id}`} className="underline">
                 {transaction.billing_customer.name}
               </Link>
-              {!transaction.billing_customer.active && <span className="ml-1 text-xs text-zinc-500">(inactive)</span>}
+              {!transaction.billing_customer.active && <span className="ml-1 text-xs text-zinc-500">{COMMON[language].inactiveSuffix}</span>}
             </dd>
-            <dt>Date</dt>
+            <dt>{t.date}</dt>
             <dd data-testid="header-date">{transaction.transaction_date}</dd>
           </dl>
           {!readOnly && (
             <div>
               <Button type="button" disabled={busy} onClick={() => setEditing(true)} data-testid="edit-header">
-                Edit header
+                {t.header.edit}
               </Button>
             </div>
           )}
@@ -66,6 +70,8 @@ export function HeaderEditor() {
 }
 
 function HeaderForm({ onClose }: { onClose: () => void }) {
+  const language = useLanguage();
+  const t = ORDERS[language];
   useRegisterEditor();
   const orgId = useOrgId();
   const { transaction, busy, mutate, report, refresh } = useEditor();
@@ -84,7 +90,7 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
   const [refused, setRefused] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const search = useMemo(() => customerSearch(orgId, { activeOnly: true }), [orgId]);
+  const search = useMemo(() => customerSearch(orgId, { activeOnly: true, language }), [orgId, language]);
   const changedElsewhere = refused || transaction.header_version !== base.headerVersion;
   const errorsFor = (name: string) => local[name] ?? problems.byField[name];
 
@@ -95,7 +101,7 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
     if (customer && customer.id !== base.customerId) body.billing_customer_id = customer.id;
     if (date !== base.date) {
       if (!isDateShape(date)) {
-        setLocal({ transaction_date: [NOT_A_DATE] });
+        setLocal({ transaction_date: [t.enterDate] });
         return;
       }
       body.transaction_date = date;
@@ -123,7 +129,7 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
 
   return (
     <form
-      aria-label="Edit header"
+      aria-label={t.header.edit}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -133,8 +139,8 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
     >
       {changedElsewhere && (
         <Notice tone="error" testId="header-conflict">
-          <p>{TEXT.headerChanged}</p>
-          <p className="mt-1">Now on the server: {transaction.billing_customer.name}, {transaction.transaction_date}.</p>
+          <p>{t.texts.headerChanged}</p>
+          <p className="mt-1">{t.header.now(transaction.billing_customer.name, transaction.transaction_date)}</p>
           <Button
             type="button"
             className="mt-2"
@@ -144,13 +150,13 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
             }}
             data-testid="discard-header"
           >
-            Discard my edits and load the latest
+            {t.header.discard}
           </Button>
         </Notice>
       )}
-      <EntityPicker label="Billing customer" name="billing_customer_id" value={customer} onChange={setCustomer} search={search} error={errorsFor("billing_customer_id")} />
+      <EntityPicker label={t.billingCustomer} name="billing_customer_id" value={customer} onChange={setCustomer} search={search} error={errorsFor("billing_customer_id")} />
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Date
+        {t.date}
         <input
           type="date"
           name="transaction_date"
@@ -168,10 +174,10 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
       <ErrorSummary messages={problems.general} />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy || changedElsewhere} data-testid="save-header">
-          {saving ? "Saving…" : "Save header"}
+          {saving ? t.header.saving : t.header.save}
         </Button>
         <Button type="button" disabled={saving} onClick={onClose} data-testid="cancel-header">
-          Cancel
+          {t.cancel}
         </Button>
       </div>
     </form>

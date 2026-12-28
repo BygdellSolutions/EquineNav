@@ -49,14 +49,3 @@ export function classify(error: ApiError): InvoiceFailure {
       return { kind: "other", message: error.message };
   }
 }
-
-/** Plain-language texts for the situations the screens explain, in one place. */
-export const TEXT = {
-  staleElsewhere: "This invoice was changed elsewhere, so nothing was changed. The latest version is shown.",
-  issuedElsewhere: "This invoice is no longer a draft, so your change could not be saved. The latest version is shown.",
-  gone: "This invoice no longer exists, or you do not have access to it.",
-  unconfirmed: "We could not confirm whether that worked. The latest state is being checked; nothing is assumed.",
-  verified: "Checked: the invoice is as shown below.",
-  headerChanged: "The invoice was changed elsewhere. Your edits were not saved.",
-  sourceChanged: "A source order no longer matches this draft, so it cannot be issued. Delete the draft and create a new invoice.",
-} as const;

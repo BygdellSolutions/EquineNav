@@ -14,24 +14,20 @@ import { classify } from "@/features/transactions/failures";
 import { LineEditor } from "@/features/transactions/LineEditor";
 import { LineFields } from "@/features/transactions/LineFields";
 import { apiFetch } from "@/lib/api/client";
-import type { LineFulfillment, TransactionLine } from "@/lib/api/types";
+import type { TransactionLine } from "@/lib/api/types";
 import { formatDay } from "@/lib/timestamps";
 import { trimQuantity } from "@/lib/decimal";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
 
 /**
  * One line, shown exactly as stored: its own description, unit, quantity, price and VAT (the
  * snapshot taken when it was added or last edited) and the amounts FastAPI calculated. Nothing
  * here looks up the catalog item; `item_id` is only a link.
  */
-const FULFILLMENT_STATES: Record<LineFulfillment["state"], string> = {
-  waiting_for_stock: "waiting for stock",
-  partially_fulfilled: "partially fulfilled",
-  ready_to_fulfill: "ready to fulfill",
-  fulfilled: "fulfilled",
-  cancelled: "cancelled",
-};
-
 export function LineRow({ line, ordinal }: { line: TransactionLine; ordinal: number }) {
+  const all = ORDERS[useLanguage()];
+  const t = all.line;
   const orgId = useOrgId();
   const { transaction, timeZone, stock, fulfillment, readOnly, busy, mutate, report } = useEditor();
   const fulfilled = transaction.status === "completed" ? fulfillment.find((entry) => entry.transaction_line_id === line.id) : undefined;
@@ -79,22 +75,24 @@ export function LineRow({ line, ordinal }: { line: TransactionLine; ordinal: num
         )}
         {fulfilled && (
           <span className="block text-xs text-zinc-600 dark:text-zinc-400" data-testid="line-fulfillment">
-            Delivered {trimQuantity(fulfilled.delivered)}
+            {t.delivered(trimQuantity(fulfilled.delivered))}
             {fulfilled.backordered !== "0.000" && (
               <>
                 {" "}
-                · Backordered {trimQuantity(fulfilled.backordered)} ({FULFILLMENT_STATES[fulfilled.state]}
-                {fulfilled.fulfilled_later !== "0.000" ? `, ${trimQuantity(fulfilled.fulfilled_later)} delivered since` : ""})
+                · {t.backordered(trimQuantity(fulfilled.backordered), t.fulfillment[fulfilled.state], fulfilled.fulfilled_later !== "0.000" ? trimQuantity(fulfilled.fulfilled_later) : null)}
               </>
             )}
           </span>
         )}
         {shortage && (
           <span className="block text-xs tone-warning tone-text" data-testid="stock-warning">
-            In stock for this line: {trimQuantity(shortage.available)} of {trimQuantity(shortage.requested)}
-            {shortage.allocated !== "0.000" && ` (${trimQuantity(shortage.allocated)} on other drafts)`}. {trimQuantity(shortage.shortage)} will be backordered at
-            completion.
-            {shortage.incoming !== "0.000" && ` ${trimQuantity(shortage.incoming)} on its way.`}
+            {t.shortage(
+              trimQuantity(shortage.available),
+              trimQuantity(shortage.requested),
+              shortage.allocated !== "0.000" ? trimQuantity(shortage.allocated) : null,
+              trimQuantity(shortage.shortage),
+              shortage.incoming !== "0.000" ? trimQuantity(shortage.incoming) : null,
+            )}
           </span>
         )}
       </td>
@@ -110,22 +108,22 @@ export function LineRow({ line, ordinal }: { line: TransactionLine; ordinal: num
       <td className="py-1 pr-3" data-testid="line-item">
         {line.item_id ? (
           <Link href={`/o/${orgId}/catalog/${line.item_id}`} className="underline">
-            Catalog item
+            {t.catalogItem}
           </Link>
         ) : (
-          <span className="text-zinc-500">Ad-hoc</span>
+          <span className="text-zinc-500">{t.adhoc}</span>
         )}
       </td>
       <td className="py-1">
         {!readOnly && (
           <span className="flex flex-wrap items-center gap-2">
             <Button type="button" disabled={busy} onClick={() => setEditing(true)} data-testid="edit-line">
-              Edit
+              {t.edit}
             </Button>
             <ConfirmButton
-              label={deleting ? "Deleting…" : "Delete"}
-              question="Delete this line?"
-              confirmLabel="Yes, delete"
+              label={deleting ? t.deleting : t.delete}
+              question={t.deleteQuestion}
+              confirmLabel={t.deleteConfirm}
               disabled={busy}
               onConfirm={() => void remove()}
               testId="delete-line"

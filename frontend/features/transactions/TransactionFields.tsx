@@ -8,6 +8,8 @@ import { useEditor } from "@/features/transactions/editor-context";
 import { classify } from "@/features/transactions/failures";
 import type { ApiError } from "@/lib/api/errors";
 import { writeValues } from "@/lib/custom-fields/api";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
 
 /**
  * Connects the generic Custom Fields panel to the transaction editor. This is the only place
@@ -38,11 +40,12 @@ export function useFieldSaving(entityType: string, entityId: string) {
 
 /** The custom fields of the transaction itself. */
 export function TransactionFields() {
+  const t = ORDERS[useLanguage()];
   const { transaction, fields } = useEditor();
   const wiring = useFieldSaving("transaction", transaction.id);
   const record = useMemo(
     () => ({ entityType: "transaction", entityId: transaction.id, definitions: fields.transaction.definitions, values: fields.transaction.values }),
     [transaction.id, fields.transaction],
   );
-  return <CustomFieldsPanel fields={record} title="Custom fields" anchorId="transaction-fields" className="panel" {...wiring} />;
+  return <CustomFieldsPanel fields={record} title={t.customFields} anchorId="transaction-fields" className="panel" {...wiring} />;
 }

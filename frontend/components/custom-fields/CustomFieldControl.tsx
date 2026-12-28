@@ -4,9 +4,11 @@ import { EntityPicker, type PickerSearch } from "@/components/ui/EntityPicker";
 import { DecimalField, FieldShell, SelectField, TextField } from "@/components/ui/Field";
 import type { Draft, RefDraft } from "@/lib/custom-fields/model";
 import type { Definition } from "@/lib/custom-fields/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { COMMON } from "@/lib/i18n/common";
+import { FIELDS } from "@/lib/i18n/fields";
 
 const CONTROL = "rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900 aria-[invalid=true]:border-(--danger)";
-const NOT_SET = { value: "", label: "Not set" };
 
 /**
  * The input for ONE custom field, chosen from its metadata type alone. It knows nothing about
@@ -39,6 +41,10 @@ export function CustomFieldControl({
 }) {
   const common = { label: definition.label, name: definition.key, required: definition.required, error, disabled, hint };
 
+  const language = useLanguage();
+  const words = COMMON[language];
+  const NOT_SET = { value: "", label: words.notSet };
+
   switch (draft.type) {
     case "text":
       return <TextField {...common} value={draft.value} onChange={(value) => onChange({ type: "text", value })} autoComplete="off" />;
@@ -61,7 +67,7 @@ export function CustomFieldControl({
           {...common}
           value={draft.value === null ? "" : draft.value ? "true" : "false"}
           onChange={(value) => onChange({ type: "boolean", value: value === "" ? null : value === "true" })}
-          options={[NOT_SET, { value: "true", label: "Yes" }, { value: "false", label: "No" }]}
+          options={[NOT_SET, { value: "true", label: words.yes }, { value: "false", label: words.no }]}
         />
       );
 
@@ -69,7 +75,7 @@ export function CustomFieldControl({
       const options = (definition.options ?? []).filter((option) => option.enabled).map((option) => ({ value: option.id, label: option.label }));
       const current: RefDraft | null = draft.value;
       // A chosen option that was disabled since still has to be shown, or the control would lie.
-      if (current && !options.some((option) => option.value === current.id)) options.push({ value: current.id, label: `${current.label} (disabled)` });
+      if (current && !options.some((option) => option.value === current.id)) options.push({ value: current.id, label: `${current.label} ${FIELDS[language].disabled}` });
       return (
         <SelectField
           {...common}

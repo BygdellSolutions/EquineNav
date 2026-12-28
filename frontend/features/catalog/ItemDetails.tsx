@@ -1,59 +1,63 @@
+"use client";
+
 import { DecimalText } from "@/components/ui/DecimalText";
 import { DetailList } from "@/components/ui/DetailList";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { Item } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/dates";
 import { trimQuantity } from "@/lib/decimal";
-
-import { ITEM_TYPE_LABELS } from "./item-types";
+import { useLanguage } from "@/lib/i18n/language";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 /** A catalog item for someone who may read it but not change it. Amounts are the backend's strings. */
 export function ItemDetails({ item }: { item: Item }) {
+  const all = CATALOG[useLanguage()];
+  const t = all.details;
   return (
     <DetailList
       testId="record-details"
       details={[
-        { label: "Type", value: ITEM_TYPE_LABELS[item.type] },
-        { label: "Article number", value: item.sku },
-        { label: "Name", value: item.name },
-        { label: "Description", value: item.description },
+        { label: all.type, value: all.types[item.type] },
+        { label: t.articleNumber, value: item.sku },
+        { label: t.name, value: item.name },
+        { label: t.description, value: item.description },
         // The same order and meaning as the catalog's price columns: every price excl. VAT except "Incl. VAT".
-        { label: "Base price", value: <DecimalText value={item.price_ex_vat} />, testId: "detail-price" },
+        { label: all.columns.basePrice, value: <DecimalText value={item.price_ex_vat} />, testId: "detail-price" },
         {
-          label: "Promotion",
+          label: all.columns.promotion,
           value: item.current_discount ? `−${trimQuantity(item.current_discount.percent)}%` : "—",
           testId: "detail-current-discount",
         },
         {
-          label: "Promotion duration",
+          label: all.columns.duration,
           value: item.current_discount
-            ? `${formatShortDate(item.current_discount.starts_on)} – ${item.current_discount.ends_on ? formatShortDate(item.current_discount.ends_on) : "no end date"}`
+            ? `${formatShortDate(item.current_discount.starts_on)} – ${item.current_discount.ends_on ? formatShortDate(item.current_discount.ends_on) : all.noEndDate}`
             : "—",
           testId: "detail-promotion-duration",
         },
         {
-          label: "Current price",
+          label: all.columns.currentPrice,
           value: item.current_price_ex_vat !== null ? <DecimalText value={item.current_price_ex_vat} /> : null,
           testId: "detail-current-price",
         },
-        { label: "VAT", value: `${trimQuantity(item.vat_rate)}%` },
+        { label: all.columns.vat, value: `${trimQuantity(item.vat_rate)}%` },
         {
-          label: "Incl. VAT",
+          label: all.columns.incVat,
           value: item.current_price_inc_vat !== null ? <DecimalText value={item.current_price_inc_vat} /> : null,
           testId: "detail-price-inc-vat",
         },
         ...(item.type === "product"
           ? [
               {
-                label: "Stock",
-                value: item.track_stock ? "Tracked" : "Not tracked",
+                label: t.stock,
+                value: item.track_stock ? t.tracked : t.untracked,
               },
             ]
           : []),
         ...(item.track_stock
-          ? [{ label: "Low-stock threshold", value: item.low_stock_threshold }]
+          ? [{ label: t.threshold, value: item.low_stock_threshold }]
           : []),
-        { label: "Status", value: <StatusBadge active={item.active} /> },
+        { label: all.columns.status, value: <StatusBadge active={item.active} /> },
       ]}
     />
   );

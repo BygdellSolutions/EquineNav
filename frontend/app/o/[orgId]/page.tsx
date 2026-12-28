@@ -10,6 +10,9 @@ import { getCredential } from "@/lib/auth/credential";
 import { getMemberships } from "@/lib/orgs";
 import { canUseJournal, canWriteRecords } from "@/lib/roles";
 import { serverRead } from "@/lib/server-api";
+import { orgLanguage } from "@/lib/i18n/server";
+import { DASHBOARD } from "@/lib/i18n/dashboard";
+import { SHELL } from "@/lib/i18n/shell";
 
 /**
  * The organization at a glance: what needs doing (draft orders and invoices, invoices past their due date, returns, stock
@@ -26,6 +29,8 @@ export default async function Dashboard({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
+  const language = await orgLanguage(orgId);
+  const t = DASHBOARD[language];
   const requested = (await searchParams).month;
   // Only a well-formed month up to the organization's current one is passed on (the backend refuses a future month);
   // anything else shows the current month.
@@ -52,19 +57,19 @@ export default async function Dashboard({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div>
-          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Dashboard</h1>
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.title}</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            You are working in <strong data-testid="dashboard-org">{organization?.name}</strong> as <strong>{role}</strong> · {sales.today}
+            {t.workingIn} <strong data-testid="dashboard-org">{organization?.name}</strong> {t.as} <strong>{role && SHELL[language].roles[role]}</strong> · {sales.today}
           </p>
         </div>
         <div className="flex flex-wrap gap-3 text-sm" data-testid="quick-actions">
           {canWriteRecords(role) && (
             <>
               <Link href={`${base}/transactions/new`} className={PRIMARY_LINK}>
-                New order
+                {t.newOrder}
               </Link>
               <Link href={`${base}/customers/new`} className={BUTTON_VARIANTS.secondary}>
-                New customer
+                {t.newCustomer}
               </Link>
             </>
           )}
@@ -73,85 +78,85 @@ export default async function Dashboard({
 
       <AttentionStrip
         items={[
-          { label: "past due date", count: invoicing.past_due.count, href: `${base}/invoices?payment=overdue` },
-          { label: "ready to invoice", count: invoicing.ready_to_invoice.count, href: `${base}/invoices/new` },
-          { label: "refunds due", count: invoicing.refund_due.count, href: `${base}/invoices?payment=refund_due` },
-          { label: "returns to follow up", count: invoicing.returns_follow_up_due, href: `${base}/invoices?returns=follow_up_due` },
-          { label: "horses to follow up", count: journal?.follow_ups_due ?? 0, href: `${base}/follow-ups` },
-          { label: "out of stock", count: inventory.out_of_stock, href: `${base}/inventory?state=out_of_stock` },
-          { label: "low on stock", count: inventory.low_stock, href: `${base}/inventory?state=low_stock` },
+          { label: t.attention.pastDue, count: invoicing.past_due.count, href: `${base}/invoices?payment=overdue` },
+          { label: t.attention.readyToInvoice, count: invoicing.ready_to_invoice.count, href: `${base}/invoices/new` },
+          { label: t.attention.refundsDue, count: invoicing.refund_due.count, href: `${base}/invoices?payment=refund_due` },
+          { label: t.attention.returns, count: invoicing.returns_follow_up_due, href: `${base}/invoices?returns=follow_up_due` },
+          { label: t.attention.horses, count: journal?.follow_ups_due ?? 0, href: `${base}/follow-ups` },
+          { label: t.attention.outOfStock, count: inventory.out_of_stock, href: `${base}/inventory?state=out_of_stock` },
+          { label: t.attention.lowStock, count: inventory.low_stock, href: `${base}/inventory?state=low_stock` },
         ]}
       />
 
       <TodayList orgId={orgId} appointments={bookings} zone={timezone} />
 
-      <section aria-label="To do" className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">To do</h2>
+      <section aria-label={t.toDo} className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">{t.toDo}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <SummaryCard title="Draft orders" count={sales.drafts} href={`${base}/transactions?status=draft`} testId="card-drafts" />
+          <SummaryCard title={t.draftOrders} count={sales.drafts} href={`${base}/transactions?status=draft`} testId="card-drafts" />
           {/* Orders are invoiced from the order itself, by delivery; this fills when a role that may not invoice completed or
               delivered one, the invoice step was refused, or an order nobody has invoiced yet gets a later delivery. */}
           {invoicing.ready_to_invoice.count > 0 && (
             <SummaryCard
-              title="Ready to invoice"
+              title={t.readyToInvoice}
               count={invoicing.ready_to_invoice.count}
               amounts={invoicing.ready_to_invoice.amounts}
               href={`${base}/invoices/new`}
-              note="Delivered and not on an invoice yet (only what is delivered is invoiced)."
+              note={t.readyNote}
               testId="card-ready"
               tone="attention"
             />
           )}
           {journal !== null && (
             <SummaryCard
-              title="Draft journal entries"
+              title={t.draftJournals}
               count={journal.drafts}
               href={`${base}/journal`}
-              note={role === "employee" ? "Your entries that are not finalized yet." : "Entries not finalized yet, of every horse."}
+              note={role === "employee" ? t.ownEntries : t.allEntries}
               testId="card-draft-journals"
               tone="attention"
             />
           )}
           {journal !== null && (
             <SummaryCard
-              title="Journal follow-ups due"
+              title={t.followUps}
               count={journal.follow_ups_due}
               href={`${base}/follow-ups`}
-              note="Horses whose follow-up date is today or has passed."
+              note={t.followUpsNote}
               testId="card-follow-ups"
               tone="attention"
             />
           )}
-          <SummaryCard title="Draft invoices" count={invoicing.draft_invoices} href={`${base}/invoices?state=draft`} testId="card-draft-invoices" />
+          <SummaryCard title={t.draftInvoices} count={invoicing.draft_invoices} href={`${base}/invoices?state=draft`} testId="card-draft-invoices" />
           <SummaryCard
-            title="Past due date"
+            title={t.pastDue}
             count={invoicing.past_due.count}
             amounts={invoicing.past_due.amounts}
             href={`${base}/invoices?payment=overdue`}
-            note="Issued, past the due date and not fully paid: what is still remaining."
+            note={t.pastDueNote}
             testId="card-past-due"
             tone="attention"
           />
           <SummaryCard
-            title="Returns to handle"
+            title={t.returns}
             count={invoicing.returns_open}
             // The count is every open return, so the link lists every open return (the follow-up-due filter showed fewer).
             href={`${base}/invoices?returns=open`}
             note={
               invoicing.returns_follow_up_due > 0
-                ? `${invoicing.returns_follow_up_due} to follow up today or earlier.`
-                : "Open return cases (requested, goods received or approved, not yet credited)."
+                ? t.returnsDueNote(invoicing.returns_follow_up_due)
+                : t.returnsNote
             }
             testId="card-returns"
             tone={invoicing.returns_follow_up_due > 0 ? "attention" : undefined}
           />
           {invoicing.refund_due.count > 0 && (
             <SummaryCard
-              title="Refunds due"
+              title={t.refunds}
               count={invoicing.refund_due.count}
               amounts={invoicing.refund_due.amounts}
               href={`${base}/invoices?payment=refund_due`}
-              note="Paid beyond what is owed after credit notes: money to pay back."
+              note={t.refundsNote}
               testId="card-refund-due"
               tone="attention"
             />
@@ -160,74 +165,74 @@ export default async function Dashboard({
       </section>
 
       {inventory.tracked_items > 0 && (
-        <section aria-label="Stock" className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Stock</h2>
+        <section aria-label={t.stock} className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">{t.stock}</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <SummaryCard title="Out of stock" count={inventory.out_of_stock} href={`${base}/inventory?state=out_of_stock`} testId="card-out-of-stock" tone="attention" />
-            <SummaryCard title="Low stock" count={inventory.low_stock} href={`${base}/inventory?state=low_stock`} testId="card-low-stock" tone="attention" />
+            <SummaryCard title={t.outOfStock} count={inventory.out_of_stock} href={`${base}/inventory?state=out_of_stock`} testId="card-out-of-stock" tone="attention" />
+            <SummaryCard title={t.lowStock} count={inventory.low_stock} href={`${base}/inventory?state=low_stock`} testId="card-low-stock" tone="attention" />
             <SummaryCard
-              title="Sales waiting for stock"
+              title={t.waitingSales}
               count={inventory.open_backorders}
-              note={inventory.backordered_items > 0 ? `${inventory.backordered_items} product(s)` : undefined}
+              note={inventory.backordered_items > 0 ? t.products(inventory.backordered_items) : undefined}
               href={`${base}/inventory?state=backordered`}
               testId="card-backorders"
               tone="attention"
             />
-            <SummaryCard title="Deliveries on their way" count={inventory.incoming_deliveries} href={`${base}/inventory?state=incoming`} testId="card-incoming" />
+            <SummaryCard title={t.deliveries} count={inventory.incoming_deliveries} href={`${base}/inventory?state=incoming`} testId="card-incoming" />
           </div>
         </section>
       )}
 
-      <section aria-label="Pending" className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Pending</h2>
+      <section aria-label={t.pending} className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">{t.pending}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <SummaryCard
-            title="Unpaid invoices"
+            title={t.unpaid}
             count={invoicing.unpaid.count}
             amounts={invoicing.unpaid.amounts}
             href={`${base}/invoices?payment=open`}
-            note="Issued and not fully paid: what is still remaining."
+            note={t.unpaidNote}
             testId="card-unpaid"
           />
           <SummaryCard
-            title="Not yet due"
+            title={t.notYetDue}
             count={invoicing.not_yet_due.count}
             amounts={invoicing.not_yet_due.amounts}
             href={`${base}/invoices?payment=not_yet_due`}
-            note="Remaining, due date not passed (or none)."
+            note={t.notYetDueNote}
             testId="card-not-yet-due"
           />
           <SummaryCard
-            title="Partially paid"
+            title={t.partiallyPaid}
             count={invoicing.partially_paid.count}
             amounts={invoicing.partially_paid.amounts}
             href={`${base}/invoices?state=partially_paid`}
-            note="Some paid; the amount is what is left."
+            note={t.partiallyPaidNote}
             testId="card-partially-paid"
           />
         </div>
       </section>
 
-      <section aria-label="Month" className="flex flex-col gap-2">
+      <section aria-label={t.month} className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold" data-testid="month-heading">
-            {sales.next_month === null ? "This month" : "Month"} · {sales.month} ({sales.month_start} – {sales.month_end})
+            {sales.next_month === null ? t.thisMonth : t.month} · {sales.month} ({sales.month_start} – {sales.month_end})
           </h2>
           <form action={base} className="flex items-center gap-2 text-sm" data-testid="month-picker">
-            <Link href={`${base}?month=${sales.previous_month}`} className="rounded border border-zinc-400 px-2 py-1" aria-label="Previous month" data-testid="previous-month">
+            <Link href={`${base}?month=${sales.previous_month}`} className="rounded border border-zinc-400 px-2 py-1" aria-label={t.previousMonth} data-testid="previous-month">
               ←
             </Link>
-            <input type="month" name="month" defaultValue={sales.month} max={sales.today.slice(0, 7)} aria-label="Month" className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" />
+            <input type="month" name="month" defaultValue={sales.month} max={sales.today.slice(0, 7)} aria-label={t.month} className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" />
             <button type="submit" className={BUTTON_VARIANTS.secondary}>
-              Show
+              {t.show}
             </button>
             {sales.next_month !== null && (
               <>
-                <Link href={`${base}?month=${sales.next_month}`} className="rounded border border-zinc-400 px-2 py-1" aria-label="Next month" data-testid="next-month">
+                <Link href={`${base}?month=${sales.next_month}`} className="rounded border border-zinc-400 px-2 py-1" aria-label={t.nextMonth} data-testid="next-month">
                   →
                 </Link>
                 <Link href={base} className="underline">
-                  This month
+                  {t.thisMonth}
                 </Link>
               </>
             )}
@@ -235,75 +240,75 @@ export default async function Dashboard({
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <SummaryCard
-            title="Completed sales"
+            title={t.completedSales}
             count={sales.completed_this_month.count}
             amounts={sales.completed_this_month.amounts}
             href={`${base}/transactions?status=completed&date_from=${sales.month_start}&date_to=${sales.month_end}`}
-            note="Including VAT."
+            note={t.incVat}
             testId="card-completed"
           />
-          <SummaryCard title="Services performed" count={sales.services_this_month} testId="card-services" />
+          <SummaryCard title={t.services} count={sales.services_this_month} testId="card-services" />
           <SummaryCard
-            title="Invoiced"
+            title={t.invoiced}
             count={invoicing.issued_this_month.count}
             amounts={invoicing.issued_this_month.amounts}
             href={`${base}/invoices?state=issued&date_from=${sales.month_start}&date_to=${sales.month_end}`}
-            note="Issued invoices, including VAT."
+            note={t.invoicedNote}
             testId="card-invoiced"
           />
           <SummaryCard
-            title="Paid"
+            title={t.paid}
             count={invoicing.paid_this_month.count}
             amounts={invoicing.paid_this_month.amounts}
             href={`${base}/invoices?paid_from=${sales.month_start}&paid_to=${sales.month_end}`}
-            note="Invoice payments and counter sales in this month."
+            note={t.paidMonthNote}
             testId="card-paid"
           />
           <SummaryCard
-            title="Counter sales"
+            title={t.counterSales}
             count={invoicing.counter_sales_this_month.count}
             amounts={invoicing.counter_sales_this_month.amounts}
-            note="Orders paid now (Swish, card, cash), including VAT."
+            note={t.counterSalesNote}
             testId="card-counter-sales"
           />
         </div>
       </section>
 
-      <section aria-label="Year" className="flex flex-col gap-2">
+      <section aria-label={t.year} className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold" data-testid="year-heading">
-          {sales.year_end === sales.today ? "This year" : "Year"} · {sales.year} ({sales.year_start} – {sales.year_end})
+          {sales.year_end === sales.today ? t.thisYear : t.year} · {sales.year} ({sales.year_start} – {sales.year_end})
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <SummaryCard
-            title="Completed sales"
+            title={t.completedSales}
             count={sales.completed_this_year.count}
             amounts={sales.completed_this_year.amounts}
             href={`${base}/transactions?status=completed&date_from=${sales.year_start}&date_to=${sales.year_end}`}
-            note="Including VAT."
+            note={t.incVat}
             testId="card-year-completed"
           />
-          <SummaryCard title="Services performed" count={sales.services_this_year} testId="card-year-services" />
+          <SummaryCard title={t.services} count={sales.services_this_year} testId="card-year-services" />
           <SummaryCard
-            title="Invoiced"
+            title={t.invoiced}
             count={invoicing.issued_this_year.count}
             amounts={invoicing.issued_this_year.amounts}
             href={`${base}/invoices?state=issued&date_from=${sales.year_start}&date_to=${sales.year_end}`}
-            note="Issued invoices, including VAT."
+            note={t.invoicedNote}
             testId="card-year-invoiced"
           />
           <SummaryCard
-            title="Paid"
+            title={t.paid}
             count={invoicing.paid_this_year.count}
             amounts={invoicing.paid_this_year.amounts}
             href={`${base}/invoices?paid_from=${sales.year_start}&paid_to=${sales.year_end}`}
-            note="Invoice payments and counter sales in this year."
+            note={t.paidYearNote}
             testId="card-year-paid"
           />
           <SummaryCard
-            title="Counter sales"
+            title={t.counterSales}
             count={invoicing.counter_sales_this_year.count}
             amounts={invoicing.counter_sales_this_year.amounts}
-            note="Orders paid now (Swish, card, cash), including VAT."
+            note={t.counterSalesNote}
             testId="card-year-counter-sales"
           />
         </div>

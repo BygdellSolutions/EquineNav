@@ -6,7 +6,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useT
 import { Notice } from "@/components/ui/Notice";
 import { AddLineForm } from "@/features/transactions/AddLineForm";
 import { EditorContext, type EditorApi, type EditorNotice, type TransactionFields as Fields } from "@/features/transactions/editor-context";
-import { describeProblem, TEXT, type Failure } from "@/features/transactions/failures";
+import { describeProblem, type Failure } from "@/features/transactions/failures";
 import { HeaderEditor } from "@/features/transactions/HeaderEditor";
 import { TransactionFields } from "@/features/transactions/TransactionFields";
 import { LifecycleBar, type ReceiptEmail } from "@/features/transactions/LifecycleBar";
@@ -15,6 +15,8 @@ import { TotalsPanel } from "@/features/transactions/TotalsPanel";
 import { TransactionStatusBadge } from "@/features/transactions/TransactionStatusBadge";
 import type { ApiResult, Problem } from "@/lib/api/errors";
 import type { InvoiceStateOfOrder, LineFulfillment, StockDemand, Transaction } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
 
 /**
  * The transaction page's interactive part.
@@ -63,6 +65,8 @@ export function TransactionEditor({
   stock?: StockDemand[];
   fulfillment?: LineFulfillment[];
 }) {
+  const language = useLanguage();
+  const t = ORDERS[language];
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const [mutating, setMutating] = useState(false);
@@ -119,15 +123,15 @@ export function TransactionEditor({
       const error = (text: string, problems?: EditorNotice["problems"]): EditorNotice => ({ tone: "error", text, problems });
       switch (failure.kind) {
         case "conflict":
-          announce(error(context === "save" ? TEXT.notDraft : failure.message));
+          announce(error(context === "save" ? t.texts.notDraft : failure.message));
           refresh(); // the screen is out of date: show the state FastAPI has
           break;
         case "stale":
-          announce(error(TEXT.staleElsewhere));
+          announce(error(t.texts.staleElsewhere));
           refresh();
           break;
         case "gone":
-          announce(error(TEXT.gone));
+          announce(error(t.texts.gone));
           refresh();
           break;
         case "problems":
@@ -135,20 +139,20 @@ export function TransactionEditor({
           announce(
             error(
               failure.message,
-              failure.problems.map((problem) => ({ text: describeProblem(problem, transaction.lines), href: anchorOf(problem, transaction.lines) })),
+              failure.problems.map((problem) => ({ text: describeProblem(problem, transaction.lines, language), href: anchorOf(problem, transaction.lines) })),
             ),
           );
           if (mounted.current) setProblems(failure.problems);
           break;
         case "validation":
-          announce(error([...failure.formErrors, ...Object.values(failure.fieldErrors).flat()].join(" ") || "Some values are not valid."));
+          announce(error([...failure.formErrors, ...Object.values(failure.fieldErrors).flat()].join(" ") || t.texts.invalid));
           break;
         case "other":
           announce(error(failure.message));
           break;
       }
     },
-    [announce, refresh, transaction.lines],
+    [announce, refresh, transaction.lines, t, language],
   );
 
   // A tab that was in the background may show an old transaction. Refresh when it comes back,
@@ -204,12 +208,12 @@ export function TransactionEditor({
           {transaction.status === "completed" && (
             <span data-testid="status-note">
               {transaction.paid_at !== null
-                ? "Paid at the counter: finalized. A paid order cannot be reopened."
-                : "Completed: finalized and read-only. Reopen it to make changes."}
+                ? t.notes.paid
+                : t.notes.completed}
             </span>
           )}
-          {transaction.status === "cancelled" && <span data-testid="status-note">Cancelled: final, kept for the record. It cannot be changed.</span>}
-          {!canEdit && <span data-testid="role-note">Your role in this organization can view orders but not change them.</span>}
+          {transaction.status === "cancelled" && <span data-testid="status-note">{t.notes.cancelled}</span>}
+          {!canEdit && <span data-testid="role-note">{t.notes.readOnly}</span>}
         </div>
 
         {notice && (

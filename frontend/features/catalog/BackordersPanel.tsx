@@ -8,7 +8,7 @@ import { useOrgId } from "@/components/shell/org-context";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { ErrorSummary } from "@/components/ui/ErrorSummary";
-import { BACKORDER_STATES, BACKORDER_TONES } from "@/features/catalog/backorder-labels";
+import { BACKORDER_TONES } from "@/features/catalog/backorder-labels";
 import { apiFetch } from "@/lib/api/client";
 import type { AllocationProposal, Backorder } from "@/lib/api/types";
 import { problemsFrom, useMutation } from "@/lib/forms";
@@ -16,6 +16,8 @@ import { trimQuantity } from "@/lib/decimal";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: Backorder) => SortValue> = {
@@ -31,6 +33,7 @@ const SORT_COLUMNS: Record<string, (r: Backorder) => SortValue> = {
  * shared (oldest first); the person may change the quantities and then confirms. Nothing is delivered until then.
  */
 export function BackordersPanel({ itemId, backorders, canAllocate, bare = false }: { itemId: string; backorders: Backorder[]; canAllocate: boolean; bare?: boolean }) {
+  const t = CATALOG[useLanguage()].backorders;
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -63,25 +66,24 @@ export function BackordersPanel({ itemId, backorders, canAllocate, bare = false 
   // Invoicing by delivery: say where the delivered units went, also when nothing is waiting any more.
   const deliveredNotice = delivered && (
     <Notice testId="delivered-notice">
-      Delivered. For orders that are invoiced as they are delivered, the units were added to the customer&apos;s draft invoice; other orders wait
-      in Ready to invoice.
+      {t.delivered}
     </Notice>
   );
   if (backorders.length === 0) return deliveredNotice || null;
   return (
-    <section id="backorders" aria-label="Backorders" data-testid="backorders-panel" className={bare ? "flex flex-col gap-3" : "panel scroll-mt-4 flex max-w-5xl flex-col gap-3"}>
-      {!bare && <h2 className="text-lg font-semibold">Backorders</h2>}
+    <section id="backorders" aria-label={t.title} data-testid="backorders-panel" className={bare ? "flex flex-col gap-3" : "panel scroll-mt-4 flex max-w-5xl flex-col gap-3"}>
+      {!bare && <h2 className="text-lg font-semibold">{t.title}</h2>}
       {deliveredNotice}
       <div className="overflow-x-auto">
         <table className="text-left text-sm">
           <thead>
             <tr className="border-b border-zinc-300 dark:border-zinc-700">
-              <SortHeader label="Order no." {...sorted.header("number")} align="right" />
-              <SortHeader label="Completed" {...sorted.header("date")} />
-              <SortHeader label="Customer" {...sorted.header("customer")} />
-              <SortHeader label="Waiting" {...sorted.header("waiting")} align="right" />
-              <SortHeader label="State" {...sorted.header("state")} />
-              {canAllocate && <th className="py-1">Deliver now</th>}
+              <SortHeader label={t.orderNumber} {...sorted.header("number")} align="right" />
+              <SortHeader label={t.completed} {...sorted.header("date")} />
+              <SortHeader label={t.customer} {...sorted.header("customer")} />
+              <SortHeader label={t.waiting} {...sorted.header("waiting")} align="right" />
+              <SortHeader label={t.state} {...sorted.header("state")} />
+              {canAllocate && <th className="py-1">{t.deliverNow}</th>}
             </tr>
           </thead>
           <tbody>
@@ -100,12 +102,12 @@ export function BackordersPanel({ itemId, backorders, canAllocate, bare = false 
                   {trimQuantity(backorder.remaining)}
                 </td>
                 <td className="py-1 pr-4" data-testid="backorder-state">
-                  <span className={`badge ${BACKORDER_TONES[backorder.state]}`}>{BACKORDER_STATES[backorder.state]}</span>
+                  <span className={`badge ${BACKORDER_TONES[backorder.state]}`}>{t.states[backorder.state]}</span>
                 </td>
                 {canAllocate && (
                   <td className="py-1">
                     <input
-                      aria-label={`Deliver now to ${backorder.customer_name ?? "this sale"}`}
+                      aria-label={t.deliverTo(backorder.customer_name)}
                       inputMode="decimal"
                       value={quantities[backorder.fulfillment_id] ?? ""}
                       onChange={(event) => setQuantities((current) => ({ ...current, [backorder.fulfillment_id]: event.target.value }))}
@@ -123,16 +125,16 @@ export function BackordersPanel({ itemId, backorders, canAllocate, bare = false 
         <div className="flex flex-col gap-2">
           {onHand !== null && (
             <p className="text-sm text-zinc-600 dark:text-zinc-400" data-testid="allocation-proposed">
-              Proposed oldest first from {trimQuantity(onHand)} on hand. Change the quantities if needed, then confirm.
+              {t.proposed(trimQuantity(onHand))}
             </p>
           )}
           <ErrorSummary messages={[...problems.general, ...Object.values(problems.byField).flat()]} />
           <div className="flex gap-3">
             <Button type="button" disabled={pending} onClick={() => void propose()} data-testid="propose-allocation">
-              Propose (oldest first)
+              {t.propose}
             </Button>
             <Button type="button" disabled={pending} onClick={() => void confirm()} data-testid="confirm-allocation">
-              Deliver
+              {t.deliver}
             </Button>
           </div>
         </div>

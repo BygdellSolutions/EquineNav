@@ -18,11 +18,6 @@ export function compatibility(selection: readonly Invoiceable[], candidate: Invo
   return "ok";
 }
 
-export const REASON: Record<Exclude<Compatibility, "ok">, string> = {
-  different_customer: "Another billing customer",
-  different_currency: "Another currency",
-};
-
 /** Add or remove one transaction. A candidate that is not compatible is never added. */
 export function toggle(selection: readonly Invoiceable[], row: Invoiceable): Invoiceable[] {
   if (selection.some((selected) => selected.id === row.id)) return selection.filter((selected) => selected.id !== row.id);

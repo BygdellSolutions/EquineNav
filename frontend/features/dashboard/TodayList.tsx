@@ -1,24 +1,29 @@
+"use client";
+
 import Link from "next/link";
 
 import { SECONDARY_LINK } from "@/components/ui/Button";
 
 import { localParts, timeText } from "@/lib/calendar";
 import type { Appointment } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { DASHBOARD } from "@/lib/i18n/dashboard";
 
 /** Today's bookings in time order, each linking to the booking; cancelled ones are left out. */
 export function TodayList({ orgId, appointments, zone }: { orgId: string; appointments: Appointment[]; zone: string | null }) {
+  const t = DASHBOARD[useLanguage()];
   const live = appointments.filter((appointment) => appointment.status === "scheduled");
   return (
-    <section aria-label="Today" className="flex flex-col gap-2" data-testid="today">
+    <section aria-label={t.today} className="flex flex-col gap-2" data-testid="today">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Today</h2>
+        <h2 className="text-lg font-semibold">{t.today}</h2>
         <Link href={`/o/${orgId}/calendar`} className={SECONDARY_LINK}>
-          Open scheduling
+          {t.openScheduling}
         </Link>
       </div>
       {live.length === 0 ? (
         <p className="panel text-sm text-secondary" data-testid="today-empty">
-          Nothing is booked today.
+          {t.nothingBooked}
         </p>
       ) : (
         <ul className="panel flex flex-col divide-y divide-border p-0">

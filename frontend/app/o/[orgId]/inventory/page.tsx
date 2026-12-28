@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { BACKORDER_STATES, BACKORDER_TONES } from "@/features/catalog/backorder-labels";
+import { BACKORDER_TONES } from "@/features/catalog/backorder-labels";
 import { StockBadges } from "@/features/catalog/StockBadges";
 import { SupplierName } from "@/features/suppliers/SupplierName";
 import { readActiveRole } from "@/lib/active-role";
@@ -12,15 +12,10 @@ import { BUTTON_VARIANTS } from "@/components/ui/Button";
 import { CONTROL, FILTER_LABEL, SearchField } from "@/components/ui/controls";
 import { SortHeader } from "@/components/ui/SortHeader";
 import { sortRows, tableSort, type SortValue } from "@/lib/table-sort";
+import { orgLanguage } from "@/lib/i18n/server";
+import { CATALOG } from "@/lib/i18n/catalog";
 
-const STATES = [
-  { value: "", label: "All" },
-  { value: "in_stock", label: "In stock" },
-  { value: "low_stock", label: "Low stock" },
-  { value: "out_of_stock", label: "Out of stock" },
-  { value: "backordered", label: "Backordered" },
-  { value: "incoming", label: "Incoming" },
-] as const;
+const STATES = ["", "in_stock", "low_stock", "out_of_stock", "backordered", "incoming"] as const;
 const PRODUCT_SORTS = ["name", "sku", "on_hand", "allocated", "committed", "available", "incoming", "low_stock_threshold"];
 const BACKLOG_SORTS: Record<string, (r: Backorder) => SortValue> = {
   number: (r) => ({ number: r.transaction_number }),
@@ -57,10 +52,13 @@ export default async function InventoryPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
+  const all = CATALOG[await orgLanguage(orgId)];
+  const t = all.inventory;
+  const stateLabel = (value: (typeof STATES)[number]) => (value === "" ? all.all : value === "in_stock" ? all.stock.inStock : all.stock.badges[value]);
   const canWrite = canWriteRecords(await readActiveRole(orgId));
   const raw = await searchParams;
   const q = one(raw.q).trim();
-  const state = STATES.some((entry) => entry.value === one(raw.state)) ? one(raw.state) : "";
+  const state = STATES.some((entry) => entry === one(raw.state)) ? one(raw.state) : "";
   const base = `/o/${orgId}/inventory`;
   // Products are sorted by the backend (their figures are computed there); the two smaller tables on the page.
   const productSort = tableSort(raw, base, PRODUCT_SORTS, "sort");
@@ -79,24 +77,23 @@ export default async function InventoryPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Inventory</h1>
-      <section aria-label="Stock" className="panel flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Stock</h2>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.title}</h1>
+      <section aria-label={all.stock.title} className="panel flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">{all.stock.title}</h2>
         <p className="text-xs text-zinc-500">
-          On draft orders: reserved on orders that are not finished (not final; whichever order is completed first gets the stock). Sold, not
-          delivered: completed orders still waiting for stock. Available = on hand − on draft orders − sold, not delivered.
+          {t.explain}
         </p>
         <form action={`/o/${orgId}/inventory`} className="flex flex-wrap items-end gap-3">
           <label className={FILTER_LABEL}>
-            Search
-            <SearchField name="q" defaultValue={q} placeholder="Name or SKU" />
+            {t.search}
+            <SearchField name="q" defaultValue={q} placeholder={t.searchPlaceholder} />
           </label>
           <label className={FILTER_LABEL}>
-            State
+            {t.state}
             <select name="state" defaultValue={state} className={CONTROL}>
-              {STATES.map((entry) => (
-                <option key={entry.value} value={entry.value}>
-                  {entry.label}
+              {STATES.map((value) => (
+                <option key={value} value={value}>
+                  {stateLabel(value)}
                 </option>
               ))}
             </select>
@@ -104,27 +101,27 @@ export default async function InventoryPage({
           {productSort.sort && <input type="hidden" name="sort" value={productSort.sort} />}
           {productSort.sort && productSort.dir === "desc" && <input type="hidden" name="sort_dir" value="desc" />}
           <button type="submit" className={BUTTON_VARIANTS.primary}>
-            Show
+            {t.show}
           </button>
         </form>
         {items.length === 0 ? (
           <p className="text-sm text-zinc-500" data-testid="no-stock-items">
-            {q || state ? "No product matches." : "No product tracks stock yet. Open a product in the Catalog and tick “Track stock”."}
+            {q || state ? t.noMatch : t.none}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap" data-testid="stock-table">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <SortHeader label="Product" sortKey="name" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.name} />
-                  <SortHeader label="SKU" sortKey="sku" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.sku} />
-                  <SortHeader label="On hand" sortKey="on_hand" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.on_hand} align="right" />
-                  <SortHeader label="On draft orders" sortKey="allocated" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.allocated} align="right" title="Reserved on orders that are not finished: meant for a customer, not final yet" />
-                  <SortHeader label="Sold, not delivered" sortKey="committed" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.committed} align="right" title="Completed orders still waiting for stock (backorders)" />
-                  <SortHeader label="Available" sortKey="available" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.available} align="right" />
-                  <SortHeader label="Incoming" sortKey="incoming" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.incoming} align="right" />
-                  <SortHeader label="Low below" sortKey="low_stock_threshold" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.low_stock_threshold} align="right" />
-                  <th className="py-1">State</th>
+                  <SortHeader label={t.columns.product} sortKey="name" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.name} />
+                  <SortHeader label={t.columns.sku} sortKey="sku" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.sku} />
+                  <SortHeader label={t.columns.onHand} sortKey="on_hand" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.on_hand} align="right" />
+                  <SortHeader label={t.columns.allocated} sortKey="allocated" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.allocated} align="right" title={t.allocatedTitle} />
+                  <SortHeader label={t.columns.committed} sortKey="committed" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.committed} align="right" title={t.committedTitle} />
+                  <SortHeader label={t.columns.available} sortKey="available" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.available} align="right" />
+                  <SortHeader label={t.columns.incoming} sortKey="incoming" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.incoming} align="right" />
+                  <SortHeader label={t.columns.lowBelow} sortKey="low_stock_threshold" current={productSort.sort} dir={productSort.dir} href={productSort.hrefs.low_stock_threshold} align="right" />
+                  <th className="py-1">{t.columns.state}</th>
                 </tr>
               </thead>
               <tbody>
@@ -162,24 +159,24 @@ export default async function InventoryPage({
           </div>
         )}
       </section>
-      <section aria-label="Backorders" className="panel flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Backorders</h2>
+      <section aria-label={all.backorders.title} className="panel flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">{all.backorders.title}</h2>
         {backorders.length === 0 ? (
           <p className="text-sm text-zinc-500" data-testid="no-backorders">
-            No sale is waiting for stock.
+            {all.backorders.none}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <SortHeader label="Order no." sortKey="number" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.number} align="right" />
-                  <SortHeader label="Completed" sortKey="date" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.date} />
-                  <SortHeader label="Customer" sortKey="customer" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.customer} />
-                  <SortHeader label="Product" sortKey="product" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.product} />
-                  <SortHeader label="Waiting" sortKey="waiting" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.waiting} align="right" />
-                  <SortHeader label="State" sortKey="state" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.state} />
-                  {canWrite && <th className="py-1" aria-label="Deliver" />}
+                  <SortHeader label={all.backorders.orderNumber} sortKey="number" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.number} align="right" />
+                  <SortHeader label={all.backorders.completed} sortKey="date" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.date} />
+                  <SortHeader label={all.backorders.customer} sortKey="customer" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.customer} />
+                  <SortHeader label={all.backorders.product} sortKey="product" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.product} />
+                  <SortHeader label={all.backorders.waiting} sortKey="waiting" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.waiting} align="right" />
+                  <SortHeader label={all.backorders.state} sortKey="state" current={backlogSort.sort} dir={backlogSort.dir} href={backlogSort.hrefs.state} />
+                  {canWrite && <th className="py-1" aria-label={all.backorders.deliver} />}
                 </tr>
               </thead>
               <tbody>
@@ -203,13 +200,13 @@ export default async function InventoryPage({
                       {trimQuantity(backorder.remaining)}
                     </td>
                     <td className="py-1 pr-4">
-                      <span className={`badge ${BACKORDER_TONES[backorder.state]}`}>{BACKORDER_STATES[backorder.state]}</span>
+                      <span className={`badge ${BACKORDER_TONES[backorder.state]}`}>{all.backorders.states[backorder.state]}</span>
                     </td>
                     {canWrite && (
                       // Delivering happens on the product's page, where its stock and every customer waiting for it are shown.
                       <td className="py-1">
                         <Link href={`/o/${orgId}/catalog/${backorder.item_id}#backorders`} className="underline" data-testid="backlog-deliver">
-                          Deliver
+                          {all.backorders.deliver}
                         </Link>
                       </td>
                     )}
@@ -220,30 +217,30 @@ export default async function InventoryPage({
           </div>
         )}
       </section>
-      <section aria-label="Incoming" className="panel flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Incoming</h2>
+      <section aria-label={all.incoming.title} className="panel flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">{all.incoming.title}</h2>
         {incoming.length === 0 ? (
           <p className="text-sm text-zinc-500" data-testid="no-incoming-overview">
-            Nothing on its way.
+            {all.incoming.nothing}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <SortHeader label="Expected" sortKey="expected" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.expected} />
-                  <SortHeader label="Product" sortKey="product" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.product} />
-                  <SortHeader label="Ordered" sortKey="quantity" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.quantity} align="right" />
-                  <SortHeader label="Received" sortKey="received" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.received} align="right" />
-                  <SortHeader label="Still expected" sortKey="remaining" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.remaining} align="right" />
-                  <SortHeader label="Supplier" sortKey="supplier" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.supplier} />
-                  <SortHeader label="Reference" sortKey="reference" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.reference} />
+                  <SortHeader label={all.incoming.expected} sortKey="expected" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.expected} />
+                  <SortHeader label={all.incoming.product} sortKey="product" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.product} />
+                  <SortHeader label={all.incoming.ordered} sortKey="quantity" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.quantity} align="right" />
+                  <SortHeader label={all.incoming.received} sortKey="received" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.received} align="right" />
+                  <SortHeader label={all.incoming.remaining} sortKey="remaining" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.remaining} align="right" />
+                  <SortHeader label={all.incoming.supplier} sortKey="supplier" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.supplier} />
+                  <SortHeader label={all.incoming.reference} sortKey="reference" current={incomingSort.sort} dir={incomingSort.dir} href={incomingSort.hrefs.reference} />
                 </tr>
               </thead>
               <tbody>
                 {sortRows(incoming, incomingSort, INCOMING_SORTS).map((row) => (
                   <tr key={row.id} data-testid="incoming-overview-row" className="border-b border-zinc-200 dark:border-zinc-800">
-                    <td className="py-1 pr-4">{row.expected_on ?? <span className="text-zinc-500">not given</span>}</td>
+                    <td className="py-1 pr-4">{row.expected_on ?? <span className="text-zinc-500">{all.incoming.notGiven}</span>}</td>
                     <td className="py-1 pr-4">
                       <Link href={`/o/${orgId}/catalog/${row.item_id}`} className="underline">
                         {row.item_name}

@@ -1,8 +1,12 @@
+"use client";
+
 import type { ReactNode } from "react";
 
 import { BUTTON_VARIANTS } from "@/components/ui/Button";
 import { CONTROL, FILTER_LABEL, SearchField } from "@/components/ui/controls";
 import type { ListParams } from "@/lib/list-params";
+import { useLanguage } from "@/lib/i18n/language";
+import { COMMON } from "@/lib/i18n/common";
 
 
 /**
@@ -25,12 +29,13 @@ export function ListFilters({
   /** The Active/Inactive filter (records with a lifecycle status of their own turn it off). */
   activeStatus?: boolean;
 }) {
+  const t = COMMON[useLanguage()];
   return (
-    <form action={action} method="get" role="search" aria-label="Filter" className="flex flex-wrap items-end gap-3">
+    <form action={action} method="get" role="search" aria-label={t.filter} className="flex flex-wrap items-end gap-3">
       {search && (
         <label className={FILTER_LABEL}>
-          Search
-          <SearchField name="q" type="search" defaultValue={params.q} maxLength={255} placeholder="Search" />
+          {t.search}
+          <SearchField name="q" type="search" defaultValue={params.q} maxLength={255} placeholder={t.search} />
         </label>
       )}
       {children}
@@ -39,20 +44,20 @@ export function ListFilters({
       {params.sort && params.dir === "desc" && <input type="hidden" name="dir" value="desc" />}
       {activeStatus && (
         <label className={FILTER_LABEL}>
-          Status
+          {t.status}
           <select name="active" defaultValue={params.active} className={CONTROL}>
-            <option value="all">All</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
+            <option value="all">{t.all}</option>
+            <option value="active">{t.active}</option>
+            <option value="inactive">{t.inactive}</option>
           </select>
         </label>
       )}
       <button type="submit" className={BUTTON_VARIANTS.primary}>
-        Apply
+        {t.apply}
       </button>
       {/* A plain link: clearing the filters is just the bare list address. */}
       <a href={action} className="flex h-9 items-center text-sm text-secondary hover:text-foreground hover:underline">
-        Clear
+        {t.clear}
       </a>
     </form>
   );

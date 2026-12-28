@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.language import document_language
 from app.models import Customer, Organization, OrganizationLogo
 from app.modules.custom_fields.schemas import ValueRead
 from app.modules.invoicing.models import ISSUER_SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA
@@ -68,6 +69,7 @@ def issuer_snapshot(organization: Organization, our_reference: str | None = None
         "legal_name": organization.legal_name,
         **{field: getattr(organization, field) for field in PROFILE_FIELDS},
         **{field: getattr(organization, field) for field in ISSUER_FIELDS},
+        "document_language": document_language(organization),  # as decided now: an issued invoice keeps it
         # Schema 3: the person at the seller the customer can turn to ("Vår referens"): who issued the invoice (who
         # created the draft until then), by name as it was at that moment.
         "our_reference": our_reference,

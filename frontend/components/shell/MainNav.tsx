@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import type { NavItem } from "@/components/shell/nav";
+import { useLanguage } from "@/lib/i18n/language";
+import { SHELL } from "@/lib/i18n/shell";
 
 // Simple outline icons (24×24, stroked) keyed by path; decoration only, the label carries the meaning.
 export const ICONS: Record<string, string> = {
@@ -26,6 +28,7 @@ export const ICONS: Record<string, string> = {
  * menu click swaps the page without reloading the shell (every page is still read fresh on the server).
  */
 export function MainNav({ orgId, items }: { orgId: string; items: NavItem[] }) {
+  const t = SHELL[useLanguage()];
   const pathname = usePathname();
   const base = `/o/${orgId}`;
   const sections: { title?: string; items: NavItem[] }[] = [];
@@ -36,7 +39,7 @@ export function MainNav({ orgId, items }: { orgId: string; items: NavItem[] }) {
   }
 
   return (
-    <nav aria-label="Main" className="hidden gap-4 text-sm md:flex md:flex-col md:gap-5">
+    <nav aria-label={t.main} className="hidden gap-4 text-sm md:flex md:flex-col md:gap-5">
       {sections.map((section) => (
         <div key={section.title ?? "home"} className="flex shrink-0 flex-col gap-1">
           {section.title && <span className="hidden px-3 pb-1 text-[11px] font-semibold tracking-wider text-muted uppercase md:block">{section.title}</span>}
@@ -61,7 +64,7 @@ export function MainNav({ orgId, items }: { orgId: string; items: NavItem[] }) {
                     </Link>
                   ) : (
                     <span aria-disabled="true" className="flex px-3 py-2 whitespace-nowrap text-zinc-400">
-                      {item.label} (coming soon)
+                      {item.label} {t.comingSoon}
                     </span>
                   )}
                 </li>

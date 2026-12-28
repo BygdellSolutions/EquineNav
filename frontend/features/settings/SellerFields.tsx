@@ -1,29 +1,21 @@
+"use client";
+
 import type { ReactNode } from "react";
 
 import { DecimalField, SelectField, TextField } from "@/components/ui/Field";
 import type { FieldErrors } from "@/lib/api/errors";
 import type { DocumentLanguage, Organization, OrganizationUpdate, SellerTextField } from "@/lib/api/types";
 import { blankToNull } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { SETTINGS } from "@/lib/i18n/settings";
+import { COMMON } from "@/lib/i18n/common";
 
 export const SELLER_TEXT_FIELDS: readonly SellerTextField[] = ["phone", "email", "registered_office", "website", "bankgiro", "plusgiro", "iban", "bic"];
 export const SELLER_CONTROLS = [...SELLER_TEXT_FIELDS, "payment_terms_days", "reminder_fee", "reminder_days", "approved_for_f_tax", "document_language"] as const;
 
-export const SELLER_LABELS: Record<SellerTextField, string> = {
-  phone: "Phone",
-  email: "Email",
-  registered_office: "Registered office (säte)",
-  website: "Website",
-  bankgiro: "Bankgiro",
-  plusgiro: "Plusgiro",
-  iban: "IBAN",
-  bic: "BIC",
-};
+type Text = (typeof SETTINGS)["en"];
 
-const HINTS: Partial<Record<SellerTextField, string>> = {
-  registered_office: "Where a limited company has its registered office (a municipality); printed next to the organization number.",
-  iban: "Spaces are fine; it is stored without them.",
-  bic: "8 or 11 characters.",
-};
+const hints = (t: Text): Partial<Record<SellerTextField, string>> => ({ registered_office: t.registeredOfficeHint, iban: t.ibanHint, bic: t.bicHint });
 
 export interface SellerState {
   text: Record<SellerTextField, string>;
@@ -79,66 +71,68 @@ export function SettingsGroup({ title, description, children }: { title: string;
 
 /** The seller's details in the order a person thinks of them: how to reach and pay you, how invoices are made out, how they are chased. */
 export function SellerFields({ state, onChange, errors }: { state: SellerState; onChange: (state: SellerState) => void; errors: FieldErrors }) {
+  const t = SETTINGS[useLanguage()];
+  const common = COMMON[useLanguage()];
   const setText = (field: SellerTextField) => (value: string) => onChange({ ...state, text: { ...state.text, [field]: value } });
   return (
     <>
-      <SettingsGroup title="Contact and payment details" description="Printed on invoices so the customer knows how to reach you and where to pay.">
+      <SettingsGroup title={t.groups.contact[0]} description={t.groups.contact[1]}>
         {SELLER_TEXT_FIELDS.map((field) => (
-          <TextField key={field} label={SELLER_LABELS[field]} name={field} value={state.text[field]} onChange={setText(field)} error={errors[field]} hint={HINTS[field]} autoComplete="off" />
+          <TextField key={field} label={t.seller[field]} name={field} value={state.text[field]} onChange={setText(field)} error={errors[field]} hint={hints(t)[field]} autoComplete="off" />
         ))}
       </SettingsGroup>
-      <SettingsGroup title="Invoices" description="How an invoice is made out.">
+      <SettingsGroup title={t.groups.invoices[0]} description={t.groups.invoices[1]}>
         <SelectField
-          label="Document language"
+          label={t.documentLanguage}
           name="document_language"
           value={state.document_language}
           onChange={(value) => onChange({ ...state, document_language: value as SellerState["document_language"] })}
           options={[
-            { value: "", label: "Not set (English)" },
-            { value: "sv", label: "Swedish" },
-            { value: "en", label: "English" },
+            { value: "", label: t.documentLanguageNotSet },
+            { value: "sv", label: t.swedish },
+            { value: "en", label: t.english },
           ]}
           error={errors.document_language}
         />
         <TextField
-          label="Payment terms (days)"
+          label={t.paymentTerms}
           name="payment_terms_days"
           value={state.payment_terms_days}
           onChange={(value) => onChange({ ...state, payment_terms_days: value })}
           error={errors.payment_terms_days}
-          hint="An invoice created without a due date is due this many days after its invoice date."
+          hint={t.paymentTermsHint}
           autoComplete="off"
         />
         <SelectField
-          label="Approved for F-tax (F-skatt)"
+          label={t.fTax}
           name="approved_for_f_tax"
           value={state.approved_for_f_tax}
           onChange={(value) => onChange({ ...state, approved_for_f_tax: value as SellerState["approved_for_f_tax"] })}
           options={[
-            { value: "", label: "Not stated" },
-            { value: "yes", label: "Yes" },
-            { value: "no", label: "No" },
+            { value: "", label: t.notStated },
+            { value: "yes", label: common.yes },
+            { value: "no", label: common.no },
           ]}
           error={errors.approved_for_f_tax}
         />
       </SettingsGroup>
-      <SettingsGroup title="Payment reminders" description="What a reminder starts with when you press Send reminder on an unpaid invoice. Both can be changed on each reminder.">
+      <SettingsGroup title={t.groups.reminders[0]} description={t.groups.reminders[1]}>
         <TextField
-          label="Payment reminder: days to pay (1 – 90)"
+          label={t.reminderDays}
           name="reminder_days"
           value={state.reminder_days}
           onChange={(value) => onChange({ ...state, reminder_days: value })}
           error={errors.reminder_days}
-          hint="A reminder starts with a new date this many days from today, for example 10, 20 or 30. The date can be changed on each reminder."
+          hint={t.reminderDaysHint}
           autoComplete="off"
         />
         <DecimalField
-          label="Payment reminder fee (0 – 60)"
+          label={t.reminderFee}
           name="reminder_fee"
           value={state.reminder_fee}
           onChange={(value) => onChange({ ...state, reminder_fee: value })}
           error={errors.reminder_fee}
-          hint="What a payment reminder charges. Set it between 0 (no fee) and 60 kr, the legal maximum in Sweden. A reminder starts with this and can ask for less, never more."
+          hint={t.reminderFeeHint}
         />
       </SettingsGroup>
     </>
@@ -146,11 +140,11 @@ export function SellerFields({ state, onChange, errors }: { state: SellerState; 
 }
 
 /** The same values for someone who may only read them. */
-export function sellerRows(organization: Organization): [string, string, string | null][] {
+export function sellerRows(organization: Organization, t: Text): [string, string, string | null][] {
   return [
-    ...SELLER_TEXT_FIELDS.map((field): [string, string, string | null] => [field, SELLER_LABELS[field], organization[field]]),
-    ["payment_terms_days", "Payment terms (days)", organization.payment_terms_days === null ? null : String(organization.payment_terms_days)],
-    ["approved_for_f_tax", "Approved for F-tax", organization.approved_for_f_tax === null ? null : organization.approved_for_f_tax ? "Yes" : "No"],
-    ["document_language", "Document language", organization.document_language === "sv" ? "Swedish" : organization.document_language === "en" ? "English" : null],
+    ...SELLER_TEXT_FIELDS.map((field): [string, string, string | null] => [field, t.seller[field], organization[field]]),
+    ["payment_terms_days", t.paymentTerms, organization.payment_terms_days === null ? null : String(organization.payment_terms_days)],
+    ["approved_for_f_tax", t.fTaxShort, organization.approved_for_f_tax === null ? null : organization.approved_for_f_tax ? "Yes" : "No"],
+    ["document_language", t.documentLanguage, organization.document_language === "sv" ? t.swedish : organization.document_language === "en" ? t.english : null],
   ];
 }

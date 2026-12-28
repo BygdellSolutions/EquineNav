@@ -1,5 +1,9 @@
+"use client";
+
 import { DecimalText } from "@/components/ui/DecimalText";
 import type { MoneyString, PercentString } from "@/lib/decimal";
+import { useLanguage } from "@/lib/i18n/language";
+import { COMMON } from "@/lib/i18n/common";
 
 /**
  * The discount layers of a line as stored: the list price, then the catalog discount, the customer discount and the
@@ -17,26 +21,27 @@ export function DiscountSteps({
   customer: PercentString | null;
   line?: PercentString | null;
 }) {
+  const t = COMMON[useLanguage()];
   if (list === null || (catalog === null && customer === null && line === null)) return null;
   return (
     <span className="block text-xs text-zinc-500" data-testid="discount-steps">
-      List <DecimalText value={list} />
+      {t.listPrice} <DecimalText value={list} />
       {catalog !== null && (
         <>
           {" "}
-          · −<DecimalText value={catalog} />% campaign
+          · −<DecimalText value={catalog} />% {t.campaign}
         </>
       )}
       {customer !== null && (
         <>
           {" "}
-          · −<DecimalText value={customer} />% customer
+          · −<DecimalText value={customer} />% {t.customerDiscount}
         </>
       )}
       {line !== null && (
         <>
           {" "}
-          · −<DecimalText value={line} />% discount
+          · −<DecimalText value={line} />% {t.discount}
         </>
       )}
     </span>

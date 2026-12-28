@@ -32,6 +32,7 @@ class Organization(BusinessProfile, Base):
         CheckConstraint("reminder_days >= 1 AND reminder_days <= 90", name="ck_organizations_reminder_days_range"),
         CheckConstraint("reminder_fee >= 0 AND reminder_fee <= 60", name="ck_organizations_reminder_fee_range"),
         CheckConstraint("document_language IS NULL OR document_language IN ('sv', 'en')", name="ck_organizations_document_language"),
+        CheckConstraint("default_language IS NULL OR default_language IN ('sv', 'en')", name="ck_organizations_default_language"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -65,7 +66,9 @@ class Organization(BusinessProfile, Base):
     payment_terms_days: Mapped[int | None] = mapped_column(SmallInteger)
     # Whether the seller states that it is approved for F-tax (F-skatt). NULL: not stated.
     approved_for_f_tax: Mapped[bool | None] = mapped_column(Boolean)
-    # The language of the organization's documents (invoice PDFs): 'sv' or 'en'. NULL: English, as before.
+    # The language of the app for this organization: 'sv' or 'en'. NULL: English.
+    default_language: Mapped[str | None] = mapped_column(String(2))
+    # The language of the organization's documents: 'sv' or 'en'. NULL: the default language (see app/core/language.py).
     document_language: Mapped[str | None] = mapped_column(String(2))
     # The subject and the message an invoice email starts with (see app.core.message_templates); NULL: the built-in subject and no message.
     invoice_email_subject: Mapped[str | None] = mapped_column(String(200))

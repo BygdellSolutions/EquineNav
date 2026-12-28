@@ -8,11 +8,15 @@
  * transparency, and the person is told). A picture that already fits is sent exactly as it is. The server still checks everything.
  */
 
+import { SETTINGS } from "@/lib/i18n/settings";
+
 export const LOGO_MAX_BYTES = 700_000;
 const MAX_SIDE = 1000;
 const MAX_SOURCE_BYTES = 30 * 1024 * 1024; // a bigger file is not decoded at all: it would take a lot of the browser's memory
 const SCALES = [1, 0.75, 0.5, 0.35];
 const JPEG_QUALITIES = [0.9, 0.8, 0.7, 0.6, 0.5];
+
+type PictureText = (typeof SETTINGS)["en"]["picture"];
 
 export interface Picture {
   width: number;
@@ -76,19 +80,19 @@ export const browserTools: PictureTools = {
   },
 };
 
-export async function prepareLogo(file: File, tools: PictureTools = browserTools): Promise<PreparedLogo> {
+export async function prepareLogo(file: File, tools: PictureTools = browserTools, text: PictureText = SETTINGS.en.picture): Promise<PreparedLogo> {
   const isAllowed = file.type === "image/png" || file.type === "image/jpeg";
   if (isAllowed && file.size <= LOGO_MAX_BYTES) return { file, note: null }; // fits already: sent as it is
-  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") return { problem: "Choose a picture file, such as a PNG or JPEG." };
-  if (file.size > MAX_SOURCE_BYTES) return { problem: "The file is larger than 30 MB. Choose a smaller picture." };
+  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") return { problem: text.notAPicture };
+  if (file.size > MAX_SOURCE_BYTES) return { problem: text.tooLarge };
 
   const picture = await tools.decode(file);
-  if (picture === null) return { problem: "This file could not be read as a picture. Choose a PNG or JPEG." };
+  if (picture === null) return { problem: text.unreadable };
   const base = fitInside(picture, MAX_SIDE);
   const scaled = (scale: number): Picture => ({ width: Math.max(1, Math.round(base.width * scale)), height: Math.max(1, Math.round(base.height * scale)) });
   const done = (blob: Blob, type: "image/png" | "image/jpeg", extra = ""): PreparedLogo => ({
     file: new File([blob], renamed(file.name, type === "image/png" ? "png" : "jpg"), { type }),
-    note: `Your picture was made smaller to fit (${sizeText(file.size)} to ${sizeText(blob.size)}).${extra}`,
+    note: `${text.smaller(sizeText(file.size), sizeText(blob.size))}${extra}`,
   });
 
   // A PNG keeps transparency, so it comes first, unless the picture is a photo-like JPEG to begin with (then JPEG is the better format).
@@ -102,8 +106,8 @@ export async function prepareLogo(file: File, tools: PictureTools = browserTools
   for (const scale of SCALES) {
     for (const quality of JPEG_QUALITIES) {
       const blob = await tools.encode(file, scaled(scale), "image/jpeg", quality);
-      if (blob !== null && blob.size <= LOGO_MAX_BYTES) return done(blob, "image/jpeg", pngFirst ? " It was saved as a JPEG, so any transparent background is now white." : "");
+      if (blob !== null && blob.size <= LOGO_MAX_BYTES) return done(blob, "image/jpeg", pngFirst ? text.whiteBackground : "");
     }
   }
-  return { problem: "This picture could not be made small enough. Try a simpler or smaller picture." };
+  return { problem: text.stillTooBig };
 }

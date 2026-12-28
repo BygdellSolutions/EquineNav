@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/Button";
+import { useLanguage } from "@/lib/i18n/language";
+import { COMMON } from "@/lib/i18n/common";
 
 /**
  * A button for something that cannot be undone. The first click only asks; the action runs on
@@ -14,7 +16,7 @@ export function ConfirmButton({
   confirmLabel,
   alsoLabel,
   onAlso,
-  declineLabel = "No, go back",
+  declineLabel,
   oneLine = false,
   question,
   onConfirm,
@@ -35,6 +37,7 @@ export function ConfirmButton({
   disabled?: boolean;
   testId?: string;
 }) {
+  const t = COMMON[useLanguage()];
   const [asking, setAsking] = useState(false);
 
   if (!asking || disabled) {
@@ -70,7 +73,7 @@ export function ConfirmButton({
         </Button>
       )}
       <Button type="button" onClick={() => setAsking(false)} data-testid={testId ? `${testId}-keep` : undefined}>
-        {declineLabel}
+        {declineLabel ?? t.goBack}
       </Button>
     </span>
   );

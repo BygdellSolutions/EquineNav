@@ -9,6 +9,11 @@ import { Notice } from "@/components/ui/Notice";
 import { apiDownloadExport, apiFetch } from "@/lib/api/client";
 import type { ApiError } from "@/lib/api/errors";
 import type { Member, Role } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { SETTINGS } from "@/lib/i18n/settings";
+import { SHELL } from "@/lib/i18n/shell";
+
+type DangerText = (typeof SETTINGS)["en"]["danger"];
 
 /**
  * Leaving, transferring ownership and deleting the organization. Each asks for the password (FastAPI's "recent
@@ -30,6 +35,7 @@ export function DangerZone({
   /** A complete copy was downloaded recently enough that deleting needs no "no copy" statement (FastAPI decided). */
   recentExport?: boolean;
 }) {
+  const t = SETTINGS[useLanguage()].danger;
   // Kept here, above the sections: after a transfer the page refreshes and the transfer section itself is gone
   // (the person is no longer an owner), but the confirmation must stay.
   const [transferred, setTransferred] = useState(false);
@@ -39,9 +45,9 @@ export function DangerZone({
   const owners = members.filter((member) => member.role === "owner").length;
   const soleOwner = isOwner && owners <= 1;
   return (
-    <section aria-label="Danger zone" data-testid="danger-zone" className="flex max-w-xl flex-col gap-5 rounded-xl border-2 border-(--danger) bg-panel p-5">
-      <h2 className="text-lg font-semibold tone-danger tone-text">Danger zone</h2>
-      {transferred && <Notice testId="transferred">Ownership transferred. You are now an admin.</Notice>}
+    <section aria-label={t.title} data-testid="danger-zone" className="flex max-w-xl flex-col gap-5 rounded-xl border-2 border-(--danger) bg-panel p-5">
+      <h2 className="text-lg font-semibold tone-danger tone-text">{t.title}</h2>
+      {transferred && <Notice testId="transferred">{t.transferred}</Notice>}
       <LeaveSection soleOwner={soleOwner} passwordChecked={passwordChecked} />
       {isOwner && <TransferSection members={members.filter((member) => !member.is_you && member.role !== "owner")} passwordChecked={passwordChecked} onTransferred={() => setTransferred(true)} />}
       {isOwner && <ExportSection passwordChecked={passwordChecked} onDownloaded={() => setCopyMade(true)} />}
@@ -51,11 +57,12 @@ export function DangerZone({
 }
 
 function useAction() {
+  const t = SETTINGS[useLanguage()].danger;
   const orgId = useOrgId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
-  async function run(path: string, body: Record<string, unknown>, explain: (error: ApiError) => string, doneWhen: ApiError["kind"][] = []): Promise<boolean> {
+  async function run(path: string, body: Record<string, unknown>, explain: (error: ApiError, t: DangerText) => string, doneWhen: ApiError["kind"][] = []): Promise<boolean> {
     if (inFlight.current) return false;
     inFlight.current = true;
     setPending(true);
@@ -63,7 +70,7 @@ function useAction() {
     try {
       const result = await apiFetch(orgId, path, { method: "POST", body });
       if (result.ok || doneWhen.includes(result.error.kind)) return true;
-      setError(explain(result.error));
+      setError(explain(result.error, t));
       return false;
     } finally {
       inFlight.current = false;
@@ -73,17 +80,18 @@ function useAction() {
   return { pending, error, run };
 }
 
-function explainCommon(error: ApiError): string {
+function explainCommon(error: ApiError, t: DangerText): string {
   if (error.kind === "forbidden" || error.kind === "client") return error.message;
-  if (error.kind === "conflict" && error.code === "last_owner") return "You are the only owner. Transfer ownership to another member before leaving, or delete the organization.";
-  if (error.kind === "network") return "No answer from the server. Reload the page to see what happened before trying again.";
-  return error.message || "That did not work.";
+  if (error.kind === "conflict" && error.code === "last_owner") return t.lastOwner;
+  if (error.kind === "network") return t.noAnswer;
+  return error.message || t.failed;
 }
 
 function PasswordField({ value, onChange, checked, name }: { value: string; onChange: (value: string) => void; checked: boolean; name: string }) {
+  const t = SETTINGS[useLanguage()].danger;
   return (
     <label className="flex flex-col gap-1 text-sm font-medium">
-      Your password
+      {t.password}
       <input
         type="password"
         name={name}
@@ -92,7 +100,7 @@ function PasswordField({ value, onChange, checked, name }: { value: string; onCh
         onChange={(event) => onChange(event.target.value)}
         className="rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900"
       />
-      {!checked && <span className="text-xs font-normal text-zinc-500">Development sign-in: not checked here.</span>}
+      {!checked && <span className="text-xs font-normal text-zinc-500">{t.devSignIn}</span>}
     </label>
   );
 }
@@ -107,13 +115,14 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function LeaveSection({ soleOwner, passwordChecked }: { soleOwner: boolean; passwordChecked: boolean }) {
+  const t = SETTINGS[useLanguage()].danger;
   const { pending, error, run } = useAction();
   const [password, setPassword] = useState("");
   if (soleOwner) {
     return (
-      <Part title="Leave organization">
+      <Part title={t.leave}>
         <Notice testId="sole-owner">
-          You are the only owner of this organization. Transfer ownership to another member before leaving, or delete the organization.
+          {t.soleOwner}
         </Notice>
       </Part>
     );
@@ -128,14 +137,14 @@ function LeaveSection({ soleOwner, passwordChecked }: { soleOwner: boolean; pass
     }
   }
   return (
-    <Part title="Leave organization">
-      <form onSubmit={submit} className="flex flex-col gap-2" aria-label="Leave organization">
-        <p className="text-sm">You lose access to this organization. Your account and your other organizations stay.</p>
+    <Part title={t.leave}>
+      <form onSubmit={submit} className="flex flex-col gap-2" aria-label={t.leave}>
+        <p className="text-sm">{t.leaveText}</p>
         <PasswordField value={password} onChange={setPassword} checked={passwordChecked} name="leave_password" />
         {error && <Notice tone="error" testId="leave-error">{error}</Notice>}
         <div>
           <Button type="submit" disabled={pending} data-testid="leave-organization" variant="secondary">
-            {pending ? "Leaving…" : "Leave organization"}
+            {pending ? t.leaving : t.leave}
           </Button>
         </div>
       </form>
@@ -144,8 +153,10 @@ function LeaveSection({ soleOwner, passwordChecked }: { soleOwner: boolean; pass
 }
 
 function TransferSection({ members, passwordChecked, onTransferred }: { members: Member[]; passwordChecked: boolean; onTransferred: () => void }) {
+  const t = SETTINGS[useLanguage()].danger;
   const router = useRouter();
   const { pending, error, run } = useAction();
+  const role = SHELL[useLanguage()].roles;
   const [target, setTarget] = useState("");
   const [password, setPassword] = useState("");
   async function submit(event: FormEvent) {
@@ -157,21 +168,21 @@ function TransferSection({ members, passwordChecked, onTransferred }: { members:
     }
   }
   return (
-    <Part title="Transfer ownership">
+    <Part title={t.transfer}>
       {members.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-transfer-candidates">
-          There is nobody to transfer ownership to yet. Invite a member first.
+          {t.nobody}
         </p>
       ) : (
-        <form onSubmit={submit} className="flex flex-col gap-2" aria-label="Transfer ownership">
-          <p className="text-sm">The member becomes an owner and you become an admin. You can leave afterwards.</p>
+        <form onSubmit={submit} className="flex flex-col gap-2" aria-label={t.transfer}>
+          <p className="text-sm">{t.transferText}</p>
           <label className="flex flex-col gap-1 text-sm font-medium">
-            New owner
+            {t.newOwner}
             <select name="membership_id" value={target} onChange={(event) => setTarget(event.target.value)} className="rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900">
-              <option value="">Choose a member</option>
+              <option value="">{t.chooseMember}</option>
               {members.map((member) => (
                 <option key={member.id} value={member.id}>
-                  {member.name} ({member.email}, {member.role})
+                  {member.name} ({member.email}, {role[member.role]})
                 </option>
               ))}
             </select>
@@ -180,7 +191,7 @@ function TransferSection({ members, passwordChecked, onTransferred }: { members:
           {error && <Notice tone="error" testId="transfer-error">{error}</Notice>}
           <div>
             <Button type="submit" disabled={pending || target === ""} data-testid="transfer-ownership" variant="secondary">
-              {pending ? "Transferring…" : "Transfer ownership"}
+              {pending ? t.transferring : t.transfer}
             </Button>
           </div>
         </form>
@@ -190,6 +201,7 @@ function TransferSection({ members, passwordChecked, onTransferred }: { members:
 }
 
 function ExportSection({ passwordChecked, onDownloaded }: { passwordChecked: boolean; onDownloaded: () => void }) {
+  const t = SETTINGS[useLanguage()].danger;
   const orgId = useOrgId();
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
@@ -206,7 +218,7 @@ function ExportSection({ passwordChecked, onDownloaded }: { passwordChecked: boo
     try {
       const result = await apiDownloadExport(orgId, password);
       if (!result.ok) {
-        setError(result.error.status === 429 ? "You have downloaded several copies recently. Try again in a while." : explainCommon(result.error));
+        setError(result.error.status === 429 ? t.tooManyCopies : explainCommon(result.error, t));
         return;
       }
       const url = URL.createObjectURL(result.data.blob);
@@ -226,18 +238,17 @@ function ExportSection({ passwordChecked, onDownloaded }: { passwordChecked: boo
     }
   }
   return (
-    <Part title="Download a copy of your data">
-      <form onSubmit={submit} className="flex flex-col gap-2" aria-label="Download a copy of your data">
+    <Part title={t.download}>
+      <form onSubmit={submit} className="flex flex-col gap-2" aria-label={t.download}>
         <p className="text-sm">
-          A ZIP with everything this organization has: customers, products, horses, orders, invoices with their PDFs, payments, stock and
-          history. It contains your customers&apos; personal data, so keep it somewhere safe.
+          {t.downloadText}
         </p>
         <PasswordField value={password} onChange={setPassword} checked={passwordChecked} name="export_password" />
         {error && <Notice tone="error" testId="export-error">{error}</Notice>}
-        {done && <Notice testId="export-done">Downloaded {done}.</Notice>}
+        {done && <Notice testId="export-done">{t.downloaded(done)}</Notice>}
         <div>
           <Button type="submit" disabled={pending} data-testid="download-copy" variant="secondary">
-            {pending ? "Preparing the copy…" : "Download a copy"}
+            {pending ? t.preparing : t.downloadButton}
           </Button>
         </div>
       </form>
@@ -246,6 +257,7 @@ function ExportSection({ passwordChecked, onDownloaded }: { passwordChecked: boo
 }
 
 function DeleteSection({ organizationName, passwordChecked, copyMade }: { organizationName: string; passwordChecked: boolean; copyMade: boolean }) {
+  const t = SETTINGS[useLanguage()].danger;
   const { pending, error, run } = useAction();
   const [withoutCopy, setWithoutCopy] = useState(false);
   const [typed, setTyped] = useState("");
@@ -255,50 +267,48 @@ function DeleteSection({ organizationName, passwordChecked, copyMade }: { organi
     event.preventDefault();
     const explain = (failure: ApiError) =>
       failure.kind === "validation"
-        ? "Type the organization's name exactly as shown."
+        ? t.typeExactly
         : failure.kind === "conflict" && failure.code === "export_required"
-          ? "Download a copy of your data first, or choose to delete without a copy."
-          : explainCommon(failure);
+          ? t.copyFirst
+          : explainCommon(failure, t);
     if (await run("/organization/delete", { confirm_name: typed, password, without_copy: !copyMade && withoutCopy }, explain)) {
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/");
     }
   }
   return (
-    <Part title="Delete organization">
-      <form onSubmit={submit} className="flex flex-col gap-2" aria-label="Delete organization">
+    <Part title={t.delete}>
+      <form onSubmit={submit} className="flex flex-col gap-2" aria-label={t.delete}>
         <div className="text-sm" data-testid="delete-warning">
-          <p className="font-semibold tone-danger tone-text">This permanently deletes the organization and ALL of its data.</p>
+          <p className="font-semibold tone-danger tone-text">{t.deleteWarning}</p>
           <p>
-            Customers, horses, the catalog, orders, issued invoices and their PDFs, history, settings and every member&apos;s access are
-            removed for good. It cannot be undone, and nobody can restore it from the app.
+            {t.deleteText}
           </p>
           <p className="mt-1">
-            Swedish bookkeeping law (bokföringslagen) normally requires keeping accounting records, including invoices, for seven years: keep
-            your own copies of what you need before deleting.
+            {t.bookkeeping}
           </p>
         </div>
         <label className="flex flex-col gap-1 text-sm font-medium">
-          Type the organization&apos;s name to confirm: <span className="font-mono">{organizationName}</span>
+          {t.typeName} <span className="font-mono">{organizationName}</span>
           <input name="confirm_name" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" className="rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900" />
         </label>
         <PasswordField value={password} onChange={setPassword} checked={passwordChecked} name="delete_password" />
         {copyMade ? (
-          <Notice testId="copy-made">A copy of your data was downloaded in the last 24 hours.</Notice>
+          <Notice testId="copy-made">{t.copyMade}</Notice>
         ) : (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="without_copy" checked={withoutCopy} onChange={(event) => setWithoutCopy(event.target.checked)} data-testid="without-copy" />
-            I do not want a copy: delete without downloading one (download a copy above first if you might need anything).
+            {t.noCopy}
           </label>
         )}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="understood" checked={understood} onChange={(event) => setUnderstood(event.target.checked)} />
-          I understand that everything is deleted permanently.
+          {t.understood}
         </label>
         {error && <Notice tone="error" testId="delete-error">{error}</Notice>}
         <div>
           <Button type="submit" disabled={pending || !understood || typed === "" || !(copyMade || withoutCopy)} data-testid="delete-organization" variant="danger">
-            {pending ? "Deleting…" : "Delete this organization permanently"}
+            {pending ? t.deleting : t.deleteButton}
           </Button>
         </div>
       </form>

@@ -6,6 +6,8 @@ import { useState } from "react";
 
 import { ICONS } from "@/components/shell/MainNav";
 import type { NavItem } from "@/components/shell/nav";
+import { useLanguage } from "@/lib/i18n/language";
+import { SHELL } from "@/lib/i18n/shell";
 
 /** The four places used most on a phone sit in the bar; everything else is under "More". */
 const BAR_PATHS = ["", "/calendar", "/transactions", "/customers"];
@@ -28,6 +30,7 @@ function isCurrent(base: string, item: NavItem, pathname: string): boolean {
  * Hidden from the medium width up, where the sidebar takes over.
  */
 export function MobileTabs({ orgId, items }: { orgId: string; items: NavItem[] }) {
+  const t = SHELL[useLanguage()];
   const pathname = usePathname();
   const base = `/o/${orgId}`;
   const enabled = items.filter((item) => item.enabled);
@@ -36,7 +39,7 @@ export function MobileTabs({ orgId, items }: { orgId: string; items: NavItem[] }
   const moreCurrent = rest.some((item) => isCurrent(base, item, pathname));
 
   return (
-    <nav aria-label="Main (bottom bar)" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden" data-testid="mobile-tabs">
+    <nav aria-label={t.mainBar} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden" data-testid="mobile-tabs">
       <ul className="grid grid-cols-5">
         {bar.map((item) => {
           const current = isCurrent(base, item, pathname);
@@ -59,6 +62,7 @@ export function MobileTabs({ orgId, items }: { orgId: string; items: NavItem[] }
 }
 
 function More({ base, rest, pathname, current }: { base: string; rest: NavItem[]; pathname: string; current: boolean }) {
+  const t = SHELL[useLanguage()];
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -66,7 +70,7 @@ function More({ base, rest, pathname, current }: { base: string; rest: NavItem[]
         <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
           <path d="M5 12h.01M12 12h.01M19 12h.01" />
         </svg>
-        More
+        {t.more}
       </button>
       {open && (
         <ul id="mobile-more" className="absolute inset-x-0 bottom-full grid max-h-[60vh] grid-cols-2 gap-1 overflow-y-auto border-t border-border bg-sidebar p-3 shadow-lg">

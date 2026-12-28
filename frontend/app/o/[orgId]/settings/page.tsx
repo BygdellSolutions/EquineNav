@@ -8,6 +8,8 @@ import type { CurrencyStatus, Member, Organization, OrganizationLogo, Role } fro
 import { authMode } from "@/lib/auth/config";
 import { requireCredential } from "@/lib/auth/credential";
 import { getMemberships } from "@/lib/orgs";
+import { orgLanguage } from "@/lib/i18n/server";
+import { SETTINGS } from "@/lib/i18n/settings";
 import { serverRead, serverReadOrNull } from "@/lib/server-api";
 
 /** Who is offered the editing form. Only a convenience: FastAPI refuses the change for any other role. */
@@ -27,16 +29,17 @@ export default async function SettingsPage({ params }: { params: Promise<{ orgId
   const canEdit = role !== undefined && SETTINGS_ROLES.includes(role);
   // Owners and admins may read the member list (for the ownership transfer and the sole-owner rule).
   const members = canEdit ? await serverRead<Member[]>(orgId, "/api/members") : [];
+  const t = SETTINGS[await orgLanguage(orgId)];
   const logo = organization.has_logo ? await serverReadOrNull<OrganizationLogo>(orgId, "/api/organization/logo") : null;
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Settings</h1>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.title}</h1>
       <CopyableValue
-        label="Organization ID"
+        label={t.organizationId}
         value={organization.id}
         testId="organization-id"
-        hint="The organization's permanent identifier: give it to support when asking about this organization."
+        hint={t.organizationIdHint}
       />
       <OrganizationSettings key={organization.id} organization={organization} canEdit={canEdit} />
       <LogoSettings key={`${organization.id}-logo`} logo={logo} canEdit={role === "owner"} />

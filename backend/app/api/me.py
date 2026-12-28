@@ -47,12 +47,12 @@ def list_my_organizations(
     organization, so it cannot be used to discover other tenants.
     """
     rows = db.execute(
-        select(Organization.id, Organization.name, OrganizationUser.role)
+        select(Organization.id, Organization.name, OrganizationUser.role, Organization.default_language)
         .join(OrganizationUser, OrganizationUser.organization_id == Organization.id)
         .where(OrganizationUser.user_id == user.id)
         .order_by(Organization.name, Organization.id)
     )
-    return [MyOrganization(id=row.id, name=row.name, role=row.role) for row in rows]
+    return [MyOrganization(id=row.id, name=row.name, role=row.role, default_language=row.default_language) for row in rows]
 
 
 @router.get("/me", response_model=MeResponse)

@@ -2,6 +2,8 @@
 
 import { EntityPicker, type PickerEntity } from "@/components/ui/EntityPicker";
 import type { FieldProps } from "@/components/ui/Field";
+import { useLanguage } from "@/lib/i18n/language";
+import type { Language } from "@/lib/i18n/types";
 
 // ISO 3166-1 alpha-2, plus XK (Kosovo). The names come from the platform.
 const CODES = (
@@ -14,9 +16,12 @@ const CODES = (
   "TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW"
 ).split(" ");
 
-const names = new Intl.DisplayNames(["en"], { type: "region" });
-const entity = (code: string): PickerEntity => ({ id: code, label: CODES.includes(code) ? `${code} - ${names.of(code)}` : code });
-const COUNTRIES = CODES.map(entity).sort((a, b) => a.label.slice(5).localeCompare(b.label.slice(5), "en"));
+/** The list to pick from, with the platform's names in `language`; `by` decides the order. */
+function entries(codes: string[], type: "region" | "currency", language: Language, by: (entity: PickerEntity) => string) {
+  const names = new Intl.DisplayNames([language], { type });
+  const entity = (code: string): PickerEntity => ({ id: code, label: codes.includes(code) ? `${code} - ${names.of(code)}` : code });
+  return { entity, all: codes.map(entity).sort((x, y) => by(x).localeCompare(by(y), language)) };
+}
 
 /** An exact code comes first ("se" is Sweden, not Seychelles), then everything whose code or name contains the text. */
 function matching(entities: PickerEntity[], query: string): PickerEntity[] {
@@ -25,12 +30,17 @@ function matching(entities: PickerEntity[], query: string): PickerEntity[] {
   return found.sort((a, b) => Number(b.id.toLowerCase() === term) - Number(a.id.toLowerCase() === term));
 }
 
-export const matchingCountries = (query: string) => matching(COUNTRIES, query);
+const countryName = (entity: PickerEntity) => entity.label.slice(5);
+const COUNTRIES = { en: entries(CODES, "region", "en", countryName), sv: entries(CODES, "region", "sv", countryName) };
 
-const search = async (query: string) => ({ ok: true as const, status: 200, data: matchingCountries(query) });
+export const matchingCountries = (query: string, language: Language = "en") => matching(COUNTRIES[language].all, query);
+
+const searching = (find: (query: string) => PickerEntity[]) => async (query: string) => ({ ok: true as const, status: 200, data: find(query) });
+const searchCountries = { en: searching((q) => matchingCountries(q, "en")), sv: searching((q) => matchingCountries(q, "sv")) };
 
 export function CountryField({ value, onChange, ...field }: FieldProps & { value: string; onChange: (code: string) => void }) {
-  return <EntityPicker {...field} value={value ? entity(value) : null} onChange={(country) => onChange(country?.id ?? "")} search={search} clearable />;
+  const language = useLanguage();
+  return <EntityPicker {...field} value={value ? COUNTRIES[language].entity(value) : null} onChange={(country) => onChange(country?.id ?? "")} search={searchCountries[language]} clearable />;
 }
 
 // The same ISO 4217 list the backend accepts (a test keeps them equal).
@@ -43,14 +53,14 @@ export const CURRENCIES = (
   "UZS VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG "
 ).trim().split(" ");
 
-const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
-const currency = (code: string): PickerEntity => ({ id: code, label: CURRENCIES.includes(code) ? `${code} - ${currencyNames.of(code)}` : code });
-const MONEY = CURRENCIES.map(currency);
+const currencyCode = (entity: PickerEntity) => entity.label;
+const MONEY = { en: entries(CURRENCIES, "currency", "en", currencyCode), sv: entries(CURRENCIES, "currency", "sv", currencyCode) };
 
-export const matchingCurrencies = (query: string) => matching(MONEY, query);
-const searchCurrencies = async (query: string) => ({ ok: true as const, status: 200, data: matchingCurrencies(query) });
+export const matchingCurrencies = (query: string, language: Language = "en") => matching(MONEY[language].all, query);
+const searchCurrencies = { en: searching((q) => matchingCurrencies(q, "en")), sv: searching((q) => matchingCurrencies(q, "sv")) };
 
 /** No "Clear": an organization that has a currency keeps one. */
 export function CurrencyField({ value, onChange, ...field }: FieldProps & { value: string; onChange: (code: string) => void }) {
-  return <EntityPicker {...field} value={value ? currency(value) : null} onChange={(chosen) => onChange(chosen?.id ?? "")} search={searchCurrencies} />;
+  const language = useLanguage();
+  return <EntityPicker {...field} value={value ? MONEY[language].entity(value) : null} onChange={(chosen) => onChange(chosen?.id ?? "")} search={searchCurrencies[language]} />;
 }

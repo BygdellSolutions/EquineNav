@@ -12,10 +12,13 @@ import { apiFetch } from "@/lib/api/client";
 import type { ApiError, ApiResult } from "@/lib/api/errors";
 import type { Invitation, InvitationCreated, Role } from "@/lib/api/types";
 import { inviteLink } from "@/lib/invite";
-import { ADMIN_MANAGEABLE, ALL_ROLES, ROLE_LABELS } from "@/lib/members";
+import { ADMIN_MANAGEABLE, ALL_ROLES } from "@/lib/members";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { MEMBERS } from "@/lib/i18n/members";
+import type { MemberWords } from "@/lib/i18n/members";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: Invitation) => SortValue> = {
@@ -34,24 +37,25 @@ export function canManageInvitation(actorRole: Role, invitationRole: Role): bool
   return invitableRoles(actorRole).includes(invitationRole);
 }
 
-function failure(error: ApiError): string {
+function failure(error: ApiError, t: MemberWords["invitations"]): string {
   switch (error.kind) {
     case "conflict":
-      if (error.message.includes("already belongs")) return "That person already belongs to this organization.";
-      if (error.message.includes("pending invitation")) return "There is already a pending invitation for that email. Regenerate it to replace it.";
-      if (error.message.includes("already accepted")) return "That invitation was already accepted. The list has been refreshed.";
-      return "That conflicts with the current state. The list has been refreshed.";
+      // The server's own sentences, in either language.
+      if (/already belongs|tillhör redan/.test(error.message)) return t.belongs;
+      if (/pending invitation|väntande inbjudan/.test(error.message)) return t.pending;
+      if (/already accepted|redan accepterad/.test(error.message)) return t.accepted;
+      return t.conflict;
     case "forbidden":
-      if (error.message.startsWith("Confirm with your password")) return error.message;
-      return "You are not allowed to do that, or your role changed. The list has been refreshed.";
+      if (/^(Confirm with your password|Bekräfta med ditt lösenord)/.test(error.message)) return error.message;
+      return t.forbidden;
     case "not_found":
-      return "That invitation no longer exists, or you no longer have access to it. The list has been refreshed.";
+      return t.notFound;
     case "validation":
-      return "Enter a valid email address and a role.";
+      return t.validation;
     case "network":
-      return "Could not reach the server. Nothing was changed that we know of.";
+      return t.network;
     default:
-      return "Something went wrong. The list has been refreshed.";
+      return t.other;
   }
 }
 
@@ -62,10 +66,12 @@ function failure(error: ApiError): string {
  * Everything here is presentation; every request is decided by FastAPI.
  */
 export function InvitationsAdmin({ invitations, actorRole }: { invitations: Invitation[]; actorRole: Role }) {
+  const all = MEMBERS[useLanguage()];
+  const t = all.invitations;
   const orgId = useOrgId();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [shown, setShown] = useState<{ email: string; link: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const roles = invitableRoles(actorRole);
@@ -78,7 +84,7 @@ export function InvitationsAdmin({ invitations, actorRole }: { invitations: Invi
     setMessage(null);
     const result = await call();
     if (result.ok) onSuccess(result.data);
-    else setMessage(failure(result.error));
+    else setMessage({ tone: "error", text: failure(result.error, t) });
     router.refresh(); // the list is always re-read from the server
     setBusy(false);
   }
@@ -115,7 +121,7 @@ export function InvitationsAdmin({ invitations, actorRole }: { invitations: Invi
       () => apiFetch(orgId, `/invitations/${encodeURIComponent(invitation.id)}`, { method: "DELETE" }),
       () => {
         setShown((current) => (current?.email === invitation.email ? null : current));
-        setMessage(`The invitation for ${invitation.email} was revoked.`);
+        setMessage({ tone: "info", text: t.revoked(invitation.email) });
       },
     );
 
@@ -133,36 +139,36 @@ export function InvitationsAdmin({ invitations, actorRole }: { invitations: Invi
   return (
     <section className="panel flex flex-col gap-4" aria-labelledby="invitations-heading" data-testid="invitations">
       <h2 id="invitations-heading" className="text-xl font-semibold">
-        Invitations
+        {t.title}
       </h2>
 
       {shown && (
         <Notice testId="invitation-link-panel">
           <div className="flex flex-col gap-2">
             <p>
-              Invitation link for <strong>{shown.email}</strong>. <strong>It is shown only now and cannot be retrieved again</strong> (regenerate the invitation to get a new one). Anyone with the link can use it.
+              {t.linkFor} <strong>{shown.email}</strong>. <strong>{t.onlyNow}</strong> {t.onlyNowRest}
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <input readOnly value={shown.link} aria-label="Invitation link" onFocus={(event) => event.currentTarget.select()} className="min-w-0 flex-1 rounded border border-zinc-400 px-2 py-1 font-mono text-xs dark:bg-zinc-900" data-testid="invitation-link" />
+              <input readOnly value={shown.link} aria-label={t.link} onFocus={(event) => event.currentTarget.select()} className="min-w-0 flex-1 rounded border border-zinc-400 px-2 py-1 font-mono text-xs dark:bg-zinc-900" data-testid="invitation-link" />
               <Button type="button" onClick={() => void copy()} data-testid="invitation-copy">
-                {copied ? "Copied" : "Copy link"}
+                {copied ? t.copied : t.copy}
               </Button>
               <Button type="button" onClick={() => setShown(null)} data-testid="invitation-dismiss">
-                Done
+                {t.done}
               </Button>
             </div>
           </div>
         </Notice>
       )}
       {message && (
-        <Notice tone={message.startsWith("The invitation for") ? "info" : "error"} testId="invitations-message">
-          {message}
+        <Notice tone={message.tone} testId="invitations-message">
+          {message.text}
         </Notice>
       )}
 
       {asking && (
         <PasswordConfirm
-          question={`Confirm with your password to regenerate the owner invitation for ${asking.email}.`}
+          question={t.confirmRegenerate(asking.email)}
           busy={busy}
           onConfirm={(password) => {
             const invitation = asking;
@@ -174,45 +180,45 @@ export function InvitationsAdmin({ invitations, actorRole }: { invitations: Invi
       )}
       <form onSubmit={(event) => void create(event)} className="flex flex-wrap items-end gap-3" data-testid="invite-form">
         <label className="flex flex-col gap-1 text-sm">
-          Email
+          {all.email}
           <input name="email" type="email" required autoComplete="off" className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          Role
+          {all.role}
           <select name="role" value={inviteRole} onChange={(event) => setInviteRole(event.target.value)} className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" data-testid="invite-role-select">
             {roles.map((role) => (
               <option key={role} value={role}>
-                {ROLE_LABELS[role]}
+                {all.roles[role]}
               </option>
             ))}
           </select>
         </label>
         {inviteRole === "owner" && (
           <label className="flex flex-col gap-1 text-sm">
-            Your password (needed to invite an owner)
+            {t.ownerPassword}
             <input name="password" type="password" autoComplete="current-password" className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" data-testid="invite-password" />
           </label>
         )}
         <Button type="submit" disabled={busy} data-testid="invite-submit">
-          Create invitation
+          {t.create}
         </Button>
       </form>
 
       {invitations.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-invitations">
-          No pending invitations.
+          {t.none}
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full max-w-3xl text-left text-sm" data-testid="invitations-table">
             <thead>
               <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                <SortHeader label="Email" {...sorted.header("email")} />
-                <SortHeader label="Role" {...sorted.header("role")} />
-                <SortHeader label="Invited by" {...sorted.header("invited_by")} />
-                <SortHeader label="Expires" {...sorted.header("expires")} />
+                <SortHeader label={all.email} {...sorted.header("email")} />
+                <SortHeader label={all.role} {...sorted.header("role")} />
+                <SortHeader label={t.invitedBy} {...sorted.header("invited_by")} />
+                <SortHeader label={t.expires} {...sorted.header("expires")} />
                 <th className="py-2 font-medium">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{all.actions}</span>
                 </th>
               </tr>
             </thead>
@@ -220,24 +226,24 @@ export function InvitationsAdmin({ invitations, actorRole }: { invitations: Invi
               {sorted.rows.map((invitation) => (
                 <tr key={invitation.id} data-testid="invitation-row" data-email={invitation.email} className="border-b border-zinc-200 dark:border-zinc-800">
                   <td className="py-2 pr-4">{invitation.email}</td>
-                  <td className="py-2 pr-4">{ROLE_LABELS[invitation.role]}</td>
+                  <td className="py-2 pr-4">{all.roles[invitation.role]}</td>
                   <td className="py-2 pr-4" data-testid="invitation-invited">
-                    {invitation.invited_by_name ?? <span className="text-zinc-500">not recorded</span>}
+                    {invitation.invited_by_name ?? <span className="text-zinc-500">{t.notRecorded}</span>}
                     <span className="block text-xs text-zinc-500">{new Date(invitation.created_at).toLocaleDateString("sv-SE")}</span>
                   </td>
                   <td className="py-2 pr-4" data-testid="invitation-state">
-                    {invitation.state === "expired" ? <span className="badge tone-danger">Expired</span> : new Date(invitation.expires_at).toLocaleDateString("sv-SE")}
+                    {invitation.state === "expired" ? <span className="badge tone-danger">{t.expired}</span> : new Date(invitation.expires_at).toLocaleDateString("sv-SE")}
                   </td>
                   <td className="flex flex-wrap gap-2 py-2">
                     {canManageInvitation(actorRole, invitation.role) && (
                       <>
                         <Button type="button" disabled={busy} onClick={() => askOrRegenerate(invitation)} data-testid="invitation-regenerate">
-                          Regenerate
+                          {t.regenerate}
                         </Button>
                         <ConfirmButton
-                          label="Revoke"
-                          confirmLabel="Revoke invitation"
-                          question={`Revoke the invitation for ${invitation.email}?`}
+                          label={t.revoke}
+                          confirmLabel={t.revokeConfirm}
+                          question={t.revokeQuestion(invitation.email)}
                           disabled={busy}
                           onConfirm={() => void revoke(invitation)}
                           testId="invitation-revoke"

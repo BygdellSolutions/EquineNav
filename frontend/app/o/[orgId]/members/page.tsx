@@ -7,6 +7,8 @@ import { requireCredential } from "@/lib/auth/credential";
 import { canAdminister } from "@/lib/members";
 import { getMemberships } from "@/lib/orgs";
 import { serverRead } from "@/lib/server-api";
+import { orgLanguage } from "@/lib/i18n/server";
+import { MEMBERS } from "@/lib/i18n/members";
 
 /**
  * Membership administration. Only owners and admins are shown anything: the member list is read from FastAPI,
@@ -15,13 +17,14 @@ import { serverRead } from "@/lib/server-api";
  */
 export default async function MembersPage({ params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params;
+  const t = MEMBERS[await orgLanguage(orgId)];
   const credential = await requireCredential(`/o/${orgId}`);
   const memberships = await getMemberships(credential);
   const role = memberships.status === "ok" ? memberships.memberships.find((membership) => membership.id === orgId)?.role : undefined;
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Members</h1>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.title}</h1>
       {role !== undefined && canAdminister(role) ? (
         <>
           <MembersAdmin key={orgId} members={await serverRead<Member[]>(orgId, "/api/members")} actorRole={role} />
@@ -32,7 +35,7 @@ export default async function MembersPage({ params }: { params: Promise<{ orgId:
           />
         </>
       ) : (
-        <Notice testId="members-not-allowed">Only an owner or admin can manage members.</Notice>
+        <Notice testId="members-not-allowed">{t.notAllowed}</Notice>
       )}
     </div>
   );

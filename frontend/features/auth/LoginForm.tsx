@@ -6,25 +6,12 @@ import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { usePreAuth } from "@/features/auth/use-pre-auth";
 import { PRE_AUTH_HEADER } from "@/lib/auth/cookies";
+import { useLanguage } from "@/lib/i18n/language";
+import { AUTH } from "@/lib/i18n/auth";
 
-const NOTICES: Record<string, string> = {
-  "signed-out": "You have been signed out.",
-  "signed-out-unconfirmed": "You are signed out of this browser. We could not confirm that the server ended the session; it ends by itself when it expires.",
-  "session-ended": "Your session has ended. Sign in again.",
-  "password-set": "Your password is set. Sign in with it and your code.",
-};
-
-/**
- * The real login. Deliberately minimal: email, password, and one generic failure message (the backend and the
- * BFF never say whether an account exists). The password is read from the form when it is submitted and is not
- * kept in state. After success the BFF has set the protected cookies and returned a validated relative
- * destination; the page then does a full load so every server component sees the new session.
- *
- * A person with a second factor gets no session from the password alone: the BFF answers with a short-lived challenge, and
- * the page asks for the code (from the authenticator app, or a recovery code). The challenge lives only in this component's
- * state; it is not a session and is spent once.
- */
 export function LoginForm({ next, notice }: { next: string; notice?: string }) {
+  const all = AUTH[useLanguage()];
+  const t = all.login;
   const preAuth = usePreAuth();
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -36,9 +23,9 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
   }
 
   function explain(status: number) {
-    if (status === 429) setMessage("Too many attempts. Try again later.");
-    else if (status === 503) setMessage("The service is busy. Try again in a moment.");
-    else setMessage("Sign-in is unavailable right now.");
+    if (status === 429) setMessage(all.tooMany);
+    else if (status === 503) setMessage(t.busy);
+    else setMessage(t.unavailable);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -67,13 +54,13 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
         arrive(body);
         return;
       }
-      if (response.status === 401) setMessage("Invalid email or password.");
+      if (response.status === 401) setMessage(t.invalid);
       else if (response.status === 403) {
-        setMessage("This page has expired. Try again.");
+        setMessage(all.expired);
         await preAuth.refresh();
       } else explain(response.status);
     } catch {
-      setMessage("Could not reach the server. Check your connection and try again.");
+      setMessage(all.unreachable);
     }
     const password = element.elements.namedItem("password");
     if (password instanceof HTMLInputElement) password.value = "";
@@ -100,13 +87,13 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
         arrive((await response.json().catch(() => undefined)) as { next?: unknown } | undefined);
         return;
       }
-      if (response.status === 401) setMessage("That code is not correct, or it has expired. Try again, or start over.");
+      if (response.status === 401) setMessage(t.badCode);
       else if (response.status === 403) {
-        setMessage("This page has expired. Start over.");
+        setMessage(t.expiredStartOver);
         await preAuth.refresh();
       } else explain(response.status);
     } catch {
-      setMessage("Could not reach the server. Check your connection and try again.");
+      setMessage(all.unreachable);
     }
     const code = element.elements.namedItem("code");
     if (code instanceof HTMLInputElement) code.value = "";
@@ -117,17 +104,17 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
     return (
       <form onSubmit={(event) => void submitCode(event)} className="flex flex-col gap-3" data-testid="mfa-form" data-ready={preAuth.ready || undefined}>
         {message && <Notice tone="error" testId="mfa-error">{message}</Notice>}
-        <p className="text-sm">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+        <p className="text-sm">{t.codeIntro}</p>
         <label className="flex flex-col gap-1 text-sm">
-          Code
+          {t.code}
           <input name="code" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus required maxLength={64} className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" />
         </label>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={working || !preAuth.ready} data-testid="mfa-submit">
-            {working ? "Checking…" : "Continue"}
+            {working ? t.checking : t.continue}
           </Button>
           <Button type="button" disabled={working} onClick={() => { setChallenge(null); setMessage(null); }} data-testid="mfa-start-over">
-            Start over
+            {t.startOver}
           </Button>
         </div>
       </form>
@@ -136,20 +123,20 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
 
   return (
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-3" data-testid="login-form" data-ready={preAuth.ready || undefined}>
-      {notice && NOTICES[notice] && <Notice testId="login-notice">{NOTICES[notice]}</Notice>}
+      {notice && Object.hasOwn(t.notices, notice) && <Notice testId="login-notice">{t.notices[notice as keyof typeof t.notices]}</Notice>}
       {message && <Notice tone="error" testId="login-error">{message}</Notice>}
-      {preAuth.failed && <Notice tone="error" testId="login-unavailable">The sign-in page could not be prepared. Reload it.</Notice>}
+      {preAuth.failed && <Notice tone="error" testId="login-unavailable">{t.cannotPrepare}</Notice>}
       <label className="flex flex-col gap-1 text-sm">
-        Email
+        {all.email}
         <input name="email" type="email" autoComplete="username" required className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" />
       </label>
       <label className="flex flex-col gap-1 text-sm">
-        Password
+        {all.password}
         <input name="password" type="password" autoComplete="current-password" required className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" />
       </label>
       <div>
         <Button type="submit" disabled={working || !preAuth.ready} data-testid="login-submit">
-          {working ? "Signing in…" : "Sign in"}
+          {working ? t.signingIn : t.signIn}
         </Button>
       </div>
     </form>

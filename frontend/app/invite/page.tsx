@@ -4,6 +4,8 @@ import { InviteFlow } from "@/features/invite/InviteFlow";
 import { authMode } from "@/lib/auth/config";
 import { getCredential } from "@/lib/auth/credential";
 import { getCurrentUser } from "@/lib/orgs";
+import { AUTH } from "@/lib/i18n/auth";
+import { browserLanguage } from "@/lib/i18n/server";
 
 // Evaluated when a request arrives, never at build time (see next.config.test.ts and the image tests).
 export const dynamic = "force-dynamic";
@@ -25,7 +27,7 @@ export default async function InvitePage() {
   }
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-8">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Join an organization</h1>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{AUTH[await browserLanguage()].invite.title}</h1>
       <InviteFlow signedInEmail={signedInEmail} />
     </main>
   );

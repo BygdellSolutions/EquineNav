@@ -11,6 +11,8 @@ import { newRequestKey } from "@/features/organizations/request-key";
 import { apiFetchAccount } from "@/lib/api/client";
 import type { Organization, OrganizationCreate } from "@/lib/api/types";
 import { problemsFrom, useMutation } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { AUTH } from "@/lib/i18n/auth";
 
 const CONTROLS = ["name", "default_currency"] as const;
 
@@ -30,6 +32,7 @@ const CONTROLS = ["name", "default_currency"] as const;
  * nothing about it is stored (no cookie, no storage, no state that another tab could share).
  */
 export function CreateOrganizationForm() {
+  const t = AUTH[useLanguage()].organizations;
   const { pending, error, run } = useMutation();
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("SEK");
@@ -41,7 +44,7 @@ export function CreateOrganizationForm() {
     event.preventDefault();
     const body: OrganizationCreate = { name: name.trim(), default_currency: currency };
     const missing: Record<string, string[]> = {};
-    if (body.name === "") missing.name = ["Enter a name for the organization."];
+    if (body.name === "") missing.name = [t.enterName];
     setLocal(missing);
     if (Object.keys(missing).length > 0) return;
 
@@ -70,27 +73,27 @@ export function CreateOrganizationForm() {
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="panel flex max-w-xl flex-col gap-4" data-testid="create-organization-form">
-      <TextField label="Organization name" name="name" value={name} onChange={setName} required error={local.name ?? problems.byField.name} autoComplete="organization" hint="Shown in the app. Other organizations may use the same name." />
+      <TextField label={t.name} name="name" value={name} onChange={setName} required error={local.name ?? problems.byField.name} autoComplete="organization" hint={t.nameHint} />
       <CurrencyField
-        label="Currency"
+        label={t.currency}
         name="default_currency"
         value={currency}
         onChange={setCurrency}
         required
         error={problems.byField.default_currency}
-        hint="It can be changed only until the first item or order exists."
+        hint={t.currencyHint}
       />
-      {refused ? <Notice tone="error" testId="creation-refused">This account is not allowed to create organizations.</Notice> : <ErrorSummary messages={problems.general} />}
+      {refused ? <Notice tone="error" testId="creation-refused">{t.refused}</Notice> : <ErrorSummary messages={problems.general} />}
       {unknownOutcome && (
         <Notice tone="error" testId="creation-unknown">
-          We could not confirm whether the organization was created. Try again with the same details: it will not be created twice. You can also check{" "}
+          {t.unknown}{" "}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/" className="underline">your organizations</a>.
+          <a href="/" className="underline">{t.yourOrganizations}</a>.
         </Notice>
       )}
       <div>
         <Button type="submit" disabled={pending} data-testid="submit">
-          {pending ? "Creating…" : "Create organization"}
+          {pending ? t.creating : t.create}
         </Button>
       </div>
     </form>

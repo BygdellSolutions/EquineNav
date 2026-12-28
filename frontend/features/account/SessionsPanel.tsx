@@ -8,6 +8,8 @@ import { Notice } from "@/components/ui/Notice";
 import { CSRF_HEADER, readCsrfToken } from "@/lib/auth/cookies";
 import { describeBrowser, type OwnSession } from "@/lib/auth/own-sessions";
 import { formatTimestamp } from "@/lib/timestamps";
+import { useLanguage } from "@/lib/i18n/language";
+import { ACCOUNT } from "@/lib/i18n/account";
 
 type Outcome = { tone: "success" | "error"; text: string } | null;
 
@@ -17,6 +19,9 @@ type Outcome = { tone: "success" | "error"; text: string } | null;
  * so what is shown is what the server has.
  */
 export function SessionsPanel({ initial }: { initial: OwnSession[] }) {
+  const language = useLanguage();
+  const all = ACCOUNT[language];
+  const t = all.session;
   const router = useRouter();
   const [sessions, setSessions] = useState<OwnSession[]>(initial);
   const [outcome, setOutcome] = useState<Outcome>(null);
@@ -37,12 +42,12 @@ export function SessionsPanel({ initial }: { initial: OwnSession[] }) {
       else
         setOutcome({
           tone: "error",
-          text: "Your sessions could not be loaded.",
+          text: t.loadFailed,
         });
     } catch {
-      setOutcome({ tone: "error", text: "Your sessions could not be loaded." });
+      setOutcome({ tone: "error", text: t.loadFailed });
     }
-  }, []);
+  }, [t]);
 
   async function act(
     path: string,
@@ -65,7 +70,7 @@ export function SessionsPanel({ initial }: { initial: OwnSession[] }) {
       if (!response.ok) {
         setOutcome({
           tone: "error",
-          text: "That did not work. Nothing was changed that you can rely on; reload the list and try again.",
+          text: t.notDone,
         });
         return;
       }
@@ -78,7 +83,7 @@ export function SessionsPanel({ initial }: { initial: OwnSession[] }) {
     } catch {
       setOutcome({
         tone: "error",
-        text: "No answer from the server. Reload the list to see what is still signed in.",
+        text: t.noAnswer,
       });
     } finally {
       inFlight.current = false;
@@ -104,11 +109,11 @@ export function SessionsPanel({ initial }: { initial: OwnSession[] }) {
         >
           <thead>
             <tr className="text-left text-zinc-500">
-              <th className="py-1 pr-4 font-medium">Browser</th>
-              <th className="py-1 pr-4 font-medium">Signed in</th>
-              <th className="py-1 pr-4 font-medium">Last active</th>
+              <th className="py-1 pr-4 font-medium">{t.browser}</th>
+              <th className="py-1 pr-4 font-medium">{t.signedIn}</th>
+              <th className="py-1 pr-4 font-medium">{t.lastActive}</th>
               <th className="py-1 font-medium">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t.actions}</span>
               </th>
             </tr>
           </thead>
@@ -120,10 +125,10 @@ export function SessionsPanel({ initial }: { initial: OwnSession[] }) {
                 data-current={session.current ? "true" : "false"}
               >
                 <td className="py-1 pr-4">
-                  {describeBrowser(session.userAgent)}
+                  {describeBrowser(session.userAgent, language)}
                   {session.current && (
                     <span className="ml-2 rounded bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">
-                      This browser
+                      {t.thisBrowser}
                     </span>
                   )}
                 </td>
@@ -142,12 +147,12 @@ export function SessionsPanel({ initial }: { initial: OwnSession[] }) {
                         void act(
                           `/api/auth/sessions/${session.id}`,
                           "DELETE",
-                          "That session was signed out.",
+                          t.signedOutOne,
                         )
                       }
                       data-testid="end-session"
                     >
-                      Sign out
+                      {t.signOut}
                     </Button>
                   )}
                 </td>
@@ -164,12 +169,12 @@ export function SessionsPanel({ initial }: { initial: OwnSession[] }) {
             void act(
               "/api/auth/sessions/end-others",
               "POST",
-              "Every other session was signed out.",
+              t.signedOutOthers,
             )
           }
           data-testid="end-others"
         >
-          Sign out all other sessions
+          {t.signOutOthers}
         </Button>
         <Button
           type="button"
@@ -180,7 +185,7 @@ export function SessionsPanel({ initial }: { initial: OwnSession[] }) {
           }
           data-testid="end-all"
         >
-          Sign out everywhere
+          {t.signOutAll}
         </Button>
       </div>
     </div>

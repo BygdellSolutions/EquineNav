@@ -109,6 +109,10 @@ LIVE_TABLES = re.compile(
 )
 
 
+# Tenant resolution reads the organization's language (for error messages only, never for a document's content).
+MEMBERSHIP_LOOKUP = "organizations.default_language \nFROM organization_users JOIN organizations"
+
+
 class Statements:
     """Records every SQL statement sent while it is active."""
 
@@ -126,7 +130,7 @@ class Statements:
         self.sql.append(statement)
 
     def touching_live_tables(self) -> list[str]:
-        return [s for s in self.sql if LIVE_TABLES.search(s.lower())]
+        return [s for s in self.sql if MEMBERSHIP_LOOKUP not in s and LIVE_TABLES.search(s.lower())]
 
 
 WAIT = 0.7  # how long a request must still be blocked to count as "waiting"

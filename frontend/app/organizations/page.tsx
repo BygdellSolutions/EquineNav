@@ -7,9 +7,14 @@ import { Notice } from "@/components/ui/Notice";
 import { authMode } from "@/lib/auth/config";
 import { loginPath, requireCredential } from "@/lib/auth/credential";
 import { getCurrentUser, getMemberships, needsMfaSetup } from "@/lib/orgs";
+import { AUTH } from "@/lib/i18n/auth";
+import { SHELL } from "@/lib/i18n/shell";
+import { browserLanguage } from "@/lib/i18n/server";
 
 /** Entry point: pick the organization to work in. One organization is entered directly. */
 export default async function Home() {
+  const language = await browserLanguage();
+  const t = AUTH[language].organizations;
   const credential = await requireCredential();
 
   const [result, current] = await Promise.all([getMemberships(credential), getCurrentUser(credential)]);
@@ -26,19 +31,19 @@ export default async function Home() {
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-8 p-8">
       <header className="flex flex-col gap-1">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Choose an organization</h1>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.title}</h1>
         <p className="text-sm text-zinc-500">
-          Signed in as <span data-testid="user-email">{current.user.email}</span>
+          {t.signedInAs} <span data-testid="user-email">{current.user.email}</span>
         </p>
       </header>
 
       <section aria-labelledby="your-organizations" className="flex flex-col gap-3">
         <h2 id="your-organizations" className="text-base font-semibold">
-          Your organizations
+          {t.yours}
         </h2>
         {memberships.length === 0 ? (
           <Notice testId="no-organizations">
-            {canCreate ? "You do not belong to any organization yet. Create one to get started." : "You do not belong to any organization yet."}
+            {canCreate ? t.noneCanCreate : t.none}
           </Notice>
         ) : (
           <ul data-testid="organization-list" className="flex flex-col gap-2">
@@ -47,7 +52,7 @@ export default async function Home() {
                 <a href={`/o/${organization.id}`} className={`${SECONDARY_LINK} h-12 flex-1 justify-start text-base`}>
                   {organization.name}
                 </a>
-                <span className="text-sm text-muted">({organization.role})</span>
+                <span className="text-sm text-muted">({(SHELL[language].roles as Record<string, string>)[organization.role] ?? organization.role})</span>
               </li>
             ))}
           </ul>
@@ -55,7 +60,7 @@ export default async function Home() {
         {canCreate && (
           <div>
             <a href="/organizations/new" className={memberships.length === 0 ? PRIMARY_LINK : SECONDARY_LINK} data-testid="create-organization-link">
-              Create organization
+              {t.create}
             </a>
           </div>
         )}
@@ -63,18 +68,18 @@ export default async function Home() {
 
       <section aria-labelledby="website" className="flex flex-col gap-3 border-t border-border pt-6">
         <h2 id="website" className="text-base font-semibold">
-          Website
+          {t.website}
         </h2>
-        <p className="text-sm text-zinc-500">Read about what the platform does.</p>
+        <p className="text-sm text-zinc-500">{t.websiteText}</p>
         <div>
           <Link href="/?home" prefetch={false} className={SECONDARY_LINK}>
-            Go to homepage
+            {t.home}
           </Link>
         </div>
       </section>
 
       {(mode === "dev" || mode === "session") && (
-        <section aria-label="Account" className="border-t border-border pt-6">
+        <section aria-label={t.account} className="border-t border-border pt-6">
           <SignOut mode={mode} />
         </section>
       )}

@@ -74,16 +74,16 @@ Same steps per area, including status badges (`lib/status.ts`), VAT and accounti
 
 ## Stage 4: the rest
 
-- [ ] History, members, account, support, login, password reset, invitation, organization list, public website.
+- [x] History, members, account, support, login, password reset, invitation, organization list, public website.
   Pages without an organization call `browserLanguage()`, which returns `en` until stage 5.
-- [ ] Server messages: `backend/app/core/translate.py` holds Swedish for the server's sentences (templates for those with
+- [x] Server messages: `backend/app/core/translate.py` holds Swedish for the server's sentences (templates for those with
   values); an exception handler translates `detail`, `message` and validation messages for the request's language.
   A test lists every message without Swedish.
-- [ ] Invitation mail in the inviting organization's language; password-reset mail in the browser's.
+- Invitations are links, not mail, so there is nothing to translate. The two password mails move to stage 5.
 
 ## Stage 5: switch on
 
 - [ ] Migration: set `default_language = 'sv'` where empty, `NOT NULL`, default `'sv'`.
 - [ ] Settings: "Default language", and under it "Document language" with Default / Swedish / English.
-- [ ] `browserLanguage()` reads `Accept-Language`; the guard covers every screen file.
+- [ ] `browserLanguage()` and the backend read `Accept-Language` (forwarded by the proxy); the password mails use it; the guard covers every screen file.
 - [ ] A few browser tests in Swedish; test organizations keep English. CHANGELOG, TODO, merge.

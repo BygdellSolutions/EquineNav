@@ -1,3 +1,5 @@
+import { ERRORS } from "@/lib/i18n/errors";
+
 /**
  * One place that turns a backend error response into something the UI can act on.
  *
@@ -77,13 +79,8 @@ export type ApiError =
 
 export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; error: ApiError };
 
-const GENERIC: Record<number, string> = {
-  401: "You are not signed in.",
-  403: "Your role in this organization does not allow this.",
-  404: "Not found.",
-  409: "That conflicts with the current state.",
-  422: "Some values are not valid.",
-};
+// No React here: the page's language is read from <html lang> (see DocumentLanguage). English on the server.
+const words = () => ERRORS[typeof document !== "undefined" && document.documentElement.lang === "sv" ? "sv" : "en"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -112,7 +109,7 @@ function validationErrors(detail: unknown): { fieldErrors: FieldErrors; formErro
   const items = Array.isArray(detail) ? detail : [];
   for (const item of items) {
     if (!isRecord(item)) continue;
-    const message = typeof item.msg === "string" ? cleanMessage(item.msg) : "Not valid";
+    const message = typeof item.msg === "string" ? cleanMessage(item.msg) : words().invalidValue;
     const path = fieldPath(item.loc);
     if (path === null) formErrors.push(message);
     else (fieldErrors[path] ??= []).push(message);
@@ -139,15 +136,15 @@ export function normalizeError(status: number, body: unknown): ApiError {
   // A structured refusal ({"code", "message"}) carries its own human message; show it rather than a generic one.
   const structured = isRecord(detail) && typeof detail.message === "string" ? detail.message : undefined;
 
-  if (status === 401) return { kind: "unauthorized", status: 401, message: text ?? GENERIC[401] };
-  if (status === 403) return { kind: "forbidden", status: 403, message: text ?? structured ?? GENERIC[403] };
-  if (status === 404) return { kind: "not_found", status: 404, message: text ?? GENERIC[404] };
+  if (status === 401) return { kind: "unauthorized", status: 401, message: text ?? words().unauthorized };
+  if (status === 403) return { kind: "forbidden", status: 403, message: text ?? structured ?? words().forbidden };
+  if (status === 404) return { kind: "not_found", status: 404, message: text ?? words().notFound };
   if (status === 409) {
     if (isRecord(detail)) {
       return {
         kind: "conflict",
         status: 409,
-        message: typeof detail.message === "string" ? detail.message : GENERIC[409],
+        message: typeof detail.message === "string" ? detail.message : words().conflict,
         code: typeof detail.code === "string" ? detail.code : undefined,
         problems: toProblems(detail.problems),
         currentVersion: typeof detail.current_version === "number" ? detail.current_version : undefined,
@@ -155,7 +152,7 @@ export function normalizeError(status: number, body: unknown): ApiError {
         deliveryLines: Array.isArray(detail.lines) ? detail.lines.filter(isRecord).map(toDeliveryLine) : undefined,
       };
     }
-    return { kind: "conflict", status: 409, message: text ?? GENERIC[409], problems: [], transactionIds: [] };
+    return { kind: "conflict", status: 409, message: text ?? words().conflict, problems: [], transactionIds: [] };
   }
   if (status === 422) {
     if (isRecord(detail) && typeof detail.code === "string") {
@@ -165,7 +162,7 @@ export function normalizeError(status: number, body: unknown): ApiError {
       return {
         kind: "validation",
         status: 422,
-        message: typeof detail.message === "string" ? detail.message : GENERIC[422],
+        message: typeof detail.message === "string" ? detail.message : words().invalid,
         fieldErrors: {},
         formErrors: [],
         code: detail.code,
@@ -174,14 +171,14 @@ export function normalizeError(status: number, body: unknown): ApiError {
       };
     }
     const { fieldErrors, formErrors } = validationErrors(detail);
-    return { kind: "validation", status: 422, message: GENERIC[422], fieldErrors, formErrors };
+    return { kind: "validation", status: 422, message: words().invalid, fieldErrors, formErrors };
   }
   if (status >= 500) {
-    return { kind: "server", status, message: "The server could not complete the request. Try again." };
+    return { kind: "server", status, message: words().server };
   }
-  return { kind: "client", status, message: text ?? structured ?? `The request was rejected (${status}).` };
+  return { kind: "client", status, message: text ?? structured ?? words().rejected(status) };
 }
 
 export function networkError(): ApiError {
-  return { kind: "network", status: 0, message: "Could not reach the server. Check your connection and try again." };
+  return { kind: "network", status: 0, message: words().network };
 }

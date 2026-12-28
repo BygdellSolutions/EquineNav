@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { usePreAuth } from "@/features/auth/use-pre-auth";
 import { PRE_AUTH_HEADER, isToken } from "@/lib/auth/cookies";
+import { useLanguage } from "@/lib/i18n/language";
+import { AUTH } from "@/lib/i18n/auth";
 
 /**
  * Set a password (and, for a new account, the person's own name) with a single-use setup link (`/setup#<token>`): the first user, or recovery.
@@ -17,6 +19,8 @@ import { PRE_AUTH_HEADER, isToken } from "@/lib/auth/cookies";
  * and reported with one generic message.
  */
 export function SetupForm() {
+  const all = AUTH[useLanguage()];
+  const t = all.setup;
   const preAuth = usePreAuth();
   const token = useRef<string | null>(null);
   const [hasLink, setHasLink] = useState<boolean | null>(null);
@@ -55,7 +59,7 @@ export function SetupForm() {
     const name = askName ? String(form.get("name") ?? "").trim() : undefined;
     const password = String(form.get("password") ?? "");
     if (password !== String(form.get("confirm") ?? "")) {
-      setMessage("The two passwords do not match.");
+      setMessage(all.mismatch);
       return;
     }
     setWorking(true);
@@ -81,15 +85,15 @@ export function SetupForm() {
         setHasLink(false);
       } else if (response.status === 422 && body?.detail?.code === "name_required") {
         setAskName(true);
-        setMessage("Enter your name.");
-      } else if (response.status === 422) setMessage(body?.detail?.message ?? "That password is not acceptable.");
-      else if (response.status === 429) setMessage("Too many attempts. Try again later.");
+        setMessage(t.enterName);
+      } else if (response.status === 422) setMessage(body?.detail?.message ?? all.unacceptable);
+      else if (response.status === 429) setMessage(all.tooMany);
       else if (response.status === 403) {
-        setMessage("This page has expired. Try again.");
+        setMessage(all.expired);
         await preAuth.refresh();
-      } else setMessage("Setting a password is unavailable right now.");
+      } else setMessage(t.unavailable);
     } catch {
-      setMessage("Could not reach the server. Check your connection and try again.");
+      setMessage(all.unreachable);
     }
     setWorking(false);
   }
@@ -98,7 +102,7 @@ export function SetupForm() {
   if (!hasLink) {
     return (
       <Notice tone="error" testId="setup-invalid">
-        This link is invalid or has expired. Ask for a new one.
+        {t.invalid}
       </Notice>
     );
   }
@@ -107,21 +111,21 @@ export function SetupForm() {
       {message && <Notice tone="error" testId="setup-error">{message}</Notice>}
       {askName && (
         <label className="flex flex-col gap-1 text-sm">
-          Your name
+          {all.yourName}
           <input name="name" type="text" autoComplete="name" required maxLength={255} className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" />
         </label>
       )}
       <label className="flex flex-col gap-1 text-sm">
-        New password
+        {all.newPassword}
         <input name="password" type="password" autoComplete="new-password" required className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" />
       </label>
       <label className="flex flex-col gap-1 text-sm">
-        Repeat the password
+        {all.repeatPassword}
         <input name="confirm" type="password" autoComplete="new-password" required className="rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900" />
       </label>
       <div>
         <Button type="submit" disabled={working || !preAuth.ready} data-testid="setup-submit">
-          {working ? "Saving…" : "Set password and sign in"}
+          {working ? t.saving : t.submit}
         </Button>
       </div>
     </form>

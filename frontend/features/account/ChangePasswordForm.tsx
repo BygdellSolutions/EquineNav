@@ -5,6 +5,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { CSRF_HEADER, readCsrfToken } from "@/lib/auth/cookies";
+import { useLanguage } from "@/lib/i18n/language";
+import { ACCOUNT } from "@/lib/i18n/account";
 
 type Outcome = { tone: "success" | "error"; text: string } | null;
 
@@ -14,6 +16,7 @@ type Outcome = { tone: "success" | "error"; text: string } | null;
  * other session of this person is ended by FastAPI; this one stays signed in.
  */
 export function ChangePasswordForm() {
+  const t = ACCOUNT[useLanguage()].password;
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -25,7 +28,7 @@ export function ChangePasswordForm() {
     event.preventDefault();
     if (inFlight.current) return;
     if (next !== again) {
-      setOutcome({ tone: "error", text: "The new password and its repetition are not the same." });
+      setOutcome({ tone: "error", text: t.mismatch });
       return;
     }
     inFlight.current = true;
@@ -45,12 +48,12 @@ export function ChangePasswordForm() {
         setCurrent("");
         setNext("");
         setAgain("");
-        setOutcome({ tone: "success", text: "Password changed. You stay signed in here; every other session was signed out." });
+        setOutcome({ tone: "success", text: t.changed });
       } else {
-        setOutcome({ tone: "error", text: typeof body?.message === "string" ? body.message : "The password could not be changed." });
+        setOutcome({ tone: "error", text: typeof body?.message === "string" ? body.message : t.failed });
       }
     } catch {
-      setOutcome({ tone: "error", text: "The password could not be changed (no answer). Try signing in with the new password before changing it again." });
+      setOutcome({ tone: "error", text: t.unknown });
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -59,17 +62,17 @@ export function ChangePasswordForm() {
 
   const field = "rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900";
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3" aria-label="Change password">
+    <form onSubmit={submit} className="flex flex-col gap-3" aria-label={t.change}>
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Current password
+        {t.current}
         <input type="password" name="current_password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required className={field} />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
-        New password
+        {t.next}
         <input type="password" name="new_password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required className={field} />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
-        New password again
+        {t.again}
         <input type="password" name="new_password_again" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required className={field} />
       </label>
       {outcome && (
@@ -79,7 +82,7 @@ export function ChangePasswordForm() {
       )}
       <div>
         <Button type="submit" disabled={pending} data-testid="change-password">
-          {pending ? "Changing…" : "Change password"}
+          {pending ? t.changing : t.change}
         </Button>
       </div>
     </form>

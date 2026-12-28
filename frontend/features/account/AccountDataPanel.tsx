@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
+import { useLanguage } from "@/lib/i18n/language";
+import { ACCOUNT } from "@/lib/i18n/account";
 
 type Outcome = { tone: "success" | "error"; text: string } | null;
 
@@ -13,6 +15,8 @@ type Outcome = { tone: "success" | "error"; text: string } | null;
  * records belongs to that organization, which says so in the copy itself.
  */
 export function AccountDataPanel() {
+  const all = ACCOUNT[useLanguage()];
+  const t = all.data;
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
@@ -25,7 +29,7 @@ export function AccountDataPanel() {
     try {
       const response = await fetch("/api/auth/account-export", { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) {
-        setOutcome({ tone: "error", text: response.status === 429 ? "You have downloaded several copies recently. Try again in a while." : "Your data could not be downloaded right now." });
+        setOutcome({ tone: "error", text: response.status === 429 ? t.tooMany : t.failed });
         return;
       }
       const url = URL.createObjectURL(await response.blob());
@@ -36,9 +40,9 @@ export function AccountDataPanel() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setOutcome({ tone: "success", text: "Downloaded account-data.json." });
+      setOutcome({ tone: "success", text: t.done });
     } catch {
-      setOutcome({ tone: "error", text: "No answer from the server. Try again." });
+      setOutcome({ tone: "error", text: all.noAnswer });
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -47,7 +51,7 @@ export function AccountDataPanel() {
 
   return (
     <div className="flex flex-col gap-3" data-testid="account-data-panel">
-      <p className="text-sm text-zinc-500">A copy of what this platform holds about your account: profile, your organizations and roles, sessions, security events.</p>
+      <p className="text-sm text-zinc-500">{t.intro}</p>
       {outcome && (
         <Notice tone={outcome.tone === "error" ? "error" : undefined} testId={outcome.tone === "error" ? "account-data-error" : "account-data-done"}>
           {outcome.text}
@@ -55,7 +59,7 @@ export function AccountDataPanel() {
       )}
       <div>
         <Button type="button" disabled={pending} onClick={() => void download()} data-testid="download-account-data">
-          {pending ? "Preparing…" : "Download my account data"}
+          {pending ? t.preparing : t.download}
         </Button>
       </div>
     </div>

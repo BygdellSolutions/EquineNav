@@ -5,6 +5,8 @@ import { CreateOrganizationForm } from "@/features/organizations/CreateOrganizat
 import { loginPath, requireCredential } from "@/lib/auth/credential";
 import { getCurrentUser } from "@/lib/orgs";
 import { SECONDARY_LINK } from "@/components/ui/Button";
+import { AUTH } from "@/lib/i18n/auth";
+import { browserLanguage } from "@/lib/i18n/server";
 
 /**
  * Create an organization. Not under `/o/{id}`: there is no organization yet. Authentication identifies the user; the
@@ -12,6 +14,7 @@ import { SECONDARY_LINK } from "@/components/ui/Button";
  * convenience: FastAPI refuses the request when the limit is reached.
  */
 export default async function NewOrganizationPage() {
+  const t = AUTH[await browserLanguage()].organizations;
   const credential = await requireCredential();
   const current = await getCurrentUser(credential);
   if (current.status === "unauthorized") redirect(loginPath());
@@ -19,21 +22,20 @@ export default async function NewOrganizationPage() {
 
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-4 p-8">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Create an organization</h1>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.newTitle}</h1>
       {current.user.can_create_organizations ? (
         <>
-          <p className="text-sm text-zinc-500">You will be its owner. You can complete the business profile later in Settings.</p>
+          <p className="text-sm text-zinc-500">{t.newIntro}</p>
           <CreateOrganizationForm />
         </>
       ) : (
         <Notice testId="creation-not-allowed">
-          This account has created {current.user.created_organizations} of the {current.user.max_owned_organizations} organization(s) it may create. Creating
-          another one needs a larger allowance: ask the person who runs this service.
+          {t.limit(current.user.created_organizations, current.user.max_owned_organizations)}
         </Notice>
       )}
       {/* A plain anchor: leaving this page is a full navigation, like every organization switch. */}
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      <a href="/" className={`${SECONDARY_LINK} self-start`}>Back to your organizations</a>
+      <a href="/" className={`${SECONDARY_LINK} self-start`}>{t.back}</a>
     </main>
   );
 }

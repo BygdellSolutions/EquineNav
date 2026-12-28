@@ -8,6 +8,9 @@ import { usePreAuth } from "@/features/auth/use-pre-auth";
 import { csrfHeader } from "@/lib/api/client";
 import { PRE_AUTH_HEADER } from "@/lib/auth/cookies";
 import { normalizeEmail, tokenFromFragment } from "@/lib/invite";
+import { useLanguage } from "@/lib/i18n/language";
+import { AUTH } from "@/lib/i18n/auth";
+import { SHELL } from "@/lib/i18n/shell";
 
 /**
  * Accept an organization invitation (`/invite#<token>`).
@@ -37,6 +40,9 @@ interface Preview {
 const INPUT = "rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900";
 
 export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEmail: string | null }) {
+  const language = useLanguage();
+  const all = AUTH[language];
+  const t = all.invite;
   const preAuth = usePreAuth();
   const token = useRef<string | null>(null);
   const previewing = useRef(false);
@@ -88,10 +94,10 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
         }
       } catch {
         previewing.current = false;
-        setMessage("Could not reach the server. Reload the page and open the link again.");
+        setMessage(t.unreachable);
       }
     })();
-  }, [phase, preAuth, preAuth.ready]);
+  }, [phase, preAuth, preAuth.ready, t]);
 
   function finish(organizationId: string) {
     token.current = null;
@@ -116,17 +122,17 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
       const body = (await response.json().catch(() => undefined)) as { organization_id?: string; detail?: { code?: string } } | undefined;
       if (response.ok && typeof body?.organization_id === "string") return finish(body.organization_id);
       if (response.status === 403 && body?.detail?.code === "invitation_wrong_account") {
-        setMessage("This invitation was made for a different account. Sign out and continue as the invited account.");
+        setMessage(t.wrongAccountError);
         if (preview !== null && normalizeEmail(signedInEmail ?? "") === normalizeEmail(preview.email)) setSignedInEmail("");
       } else if (response.status === 404) {
         token.current = null;
         setPhase("invalid");
       } else if (response.status === 401) {
         setSignedInEmail(null);
-        setMessage("Your session has ended. Sign in again to continue.");
-      } else setMessage("Joining is unavailable right now. Try again.");
+        setMessage(t.sessionEnded);
+      } else setMessage(t.joinUnavailable);
     } catch {
-      setMessage("Could not reach the server. Check your connection and try again.");
+      setMessage(all.unreachable);
     }
     setWorking(false);
   }
@@ -139,7 +145,7 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
       setSignedInEmail(null); // the browser is signed out whatever the answer; the token is still in memory
       await preAuth.refresh();
     } catch {
-      setMessage("Could not sign out. Try again.");
+      setMessage(t.signOutFailed);
     }
     setWorking(false);
   }
@@ -166,14 +172,14 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
         await accept(); // the same in-memory token; it never went through a redirect
         return;
       }
-      if (response.status === 401) setMessage("Invalid email or password.");
-      else if (response.status === 429) setMessage("Too many attempts. Try again later.");
+      if (response.status === 401) setMessage(all.login.invalid);
+      else if (response.status === 429) setMessage(all.tooMany);
       else if (response.status === 403) {
-        setMessage("This page has expired. Try again.");
+        setMessage(all.expired);
         await preAuth.refresh();
-      } else setMessage("Sign-in is unavailable right now.");
+      } else setMessage(all.login.unavailable);
     } catch {
-      setMessage("Could not reach the server. Check your connection and try again.");
+      setMessage(all.unreachable);
     }
     const field = element.elements.namedItem("password");
     if (field instanceof HTMLInputElement) field.value = "";
@@ -188,7 +194,7 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password") ?? "");
     if (password !== String(form.get("confirm") ?? "")) {
-      setMessage("The two passwords do not match.");
+      setMessage(all.mismatch);
       return;
     }
     setWorking(true);
@@ -207,20 +213,20 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
         window.location.assign(body.next);
         return;
       }
-      if (response.status === 422) setMessage(body?.detail?.message ?? "That password is not acceptable."); // nothing was consumed
+      if (response.status === 422) setMessage(body?.detail?.message ?? all.unacceptable); // nothing was consumed
       else if (response.status === 409) {
         setPreview((current) => (current === null ? current : { ...current, account_exists: true }));
-        setMessage("An account with this email already exists. Sign in to accept the invitation.");
+        setMessage(t.exists);
       } else if (response.status === 404) {
         token.current = null;
         setPhase("invalid");
       } else if (response.status === 403) {
-        setMessage("This page has expired. Try again.");
+        setMessage(all.expired);
         await preAuth.refresh();
-      } else if (response.status === 429) setMessage("Too many attempts. Try again later.");
-      else setMessage("Creating the account is unavailable right now.");
+      } else if (response.status === 429) setMessage(all.tooMany);
+      else setMessage(t.createUnavailable);
     } catch {
-      setMessage("Could not reach the server. Check your connection and try again.");
+      setMessage(all.unreachable);
     }
     setWorking(false);
   }
@@ -229,27 +235,27 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
   if (phase === "invalid") {
     return (
       <Notice tone="error" testId="invite-invalid">
-        This invitation is invalid or has expired. Ask the person who invited you for a new link.
+        {t.invalid}
       </Notice>
     );
   }
   if (phase === "loading" || preview === null) {
-    return message ? <Notice tone="error" testId="invite-error">{message}</Notice> : <p className="text-sm text-zinc-500">Checking the invitation…</p>;
+    return message ? <Notice tone="error" testId="invite-error">{message}</Notice> : <p className="text-sm text-zinc-500">{t.checking}</p>;
   }
 
   const matches = signedInEmail !== null && normalizeEmail(signedInEmail) === normalizeEmail(preview.email);
   return (
     <div className="flex flex-col gap-4" data-testid="invite-ready" data-ready={preAuth.ready || undefined}>
       <p className="text-sm">
-        You have been invited to <strong data-testid="invite-organization">{preview.organization_name}</strong> as{" "}
-        <strong data-testid="invite-role">{preview.role}</strong>, for <span data-testid="invite-email">{preview.email}</span>.
+        {t.invitedTo} <strong data-testid="invite-organization">{preview.organization_name}</strong> {t.as}{" "}
+        <strong data-testid="invite-role">{(SHELL[language].roles as Record<string, string>)[preview.role] ?? preview.role}</strong>, {t.for} <span data-testid="invite-email">{preview.email}</span>.
       </p>
       {message && <Notice tone="error" testId="invite-error">{message}</Notice>}
 
       {signedInEmail !== null && matches && (
         <div>
           <Button type="button" disabled={working} onClick={() => void accept()} data-testid="invite-join">
-            {working ? "Joining…" : `Join ${preview.organization_name}`}
+            {working ? t.joining : t.join(preview.organization_name)}
           </Button>
         </div>
       )}
@@ -257,11 +263,11 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
       {signedInEmail !== null && !matches && (
         <div className="flex flex-col gap-3">
           <Notice testId="invite-wrong-account">
-            You are signed in as <span data-testid="invite-signed-in-as">{signedInEmail || "another account"}</span>, but this invitation is for {preview.email}.
+            {t.signedInAs} <span data-testid="invite-signed-in-as">{signedInEmail || t.anotherAccount}</span>{t.butFor(preview.email)}
           </Notice>
           <div>
             <Button type="button" disabled={working} onClick={() => void signOutHere()} data-testid="invite-sign-out">
-              Sign out and continue as {preview.email}
+              {t.signOutContinue(preview.email)}
             </Button>
           </div>
         </div>
@@ -269,14 +275,14 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
 
       {signedInEmail === null && preview.account_exists && (
         <form onSubmit={(event) => void signIn(event)} className="flex flex-col gap-3" data-testid="invite-sign-in-form">
-          <p className="text-sm">Sign in as {preview.email} to accept.</p>
+          <p className="text-sm">{t.signInAs(preview.email)}</p>
           <label className="flex flex-col gap-1 text-sm">
-            Password
+            {all.password}
             <input name="password" type="password" autoComplete="current-password" required className={INPUT} />
           </label>
           <div>
             <Button type="submit" disabled={working || !preAuth.ready} data-testid="invite-sign-in">
-              {working ? "Signing in…" : "Sign in and join"}
+              {working ? all.login.signingIn : t.signInJoin}
             </Button>
           </div>
         </form>
@@ -284,22 +290,22 @@ export function InviteFlow({ signedInEmail: initialSignedInEmail }: { signedInEm
 
       {signedInEmail === null && !preview.account_exists && (
         <form onSubmit={(event) => void createAccount(event)} className="flex flex-col gap-3" data-testid="invite-create-form">
-          <p className="text-sm">Create your account to join. Your email is {preview.email}.</p>
+          <p className="text-sm">{t.createIntro(preview.email)}</p>
           <label className="flex flex-col gap-1 text-sm">
-            Your name
+            {all.yourName}
             <input name="name" type="text" autoComplete="name" required maxLength={255} className={INPUT} />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Password
+            {all.password}
             <input name="password" type="password" autoComplete="new-password" required className={INPUT} />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Repeat the password
+            {all.repeatPassword}
             <input name="confirm" type="password" autoComplete="new-password" required className={INPUT} />
           </label>
           <div>
             <Button type="submit" disabled={working || !preAuth.ready} data-testid="invite-create">
-              {working ? "Creating…" : "Create account and join"}
+              {working ? t.creating : t.createJoin}
             </Button>
           </div>
         </form>

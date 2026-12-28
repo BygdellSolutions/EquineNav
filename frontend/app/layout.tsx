@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { LanguageProvider } from "@/lib/i18n/language";
+import { browserLanguage } from "@/lib/i18n/server";
 
 // Bundled with the repository (app/fonts, SIL OFL): no font service is contacted at build or run time.
 const sans = localFont({
@@ -20,13 +22,16 @@ export const metadata: Metadata = {
   description: "Multi-tenant, modular business management platform",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const language = await browserLanguage();
   return (
     <html
-      lang="en"
+      lang={language}
       className={`${inter.variable} ${sans.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <LanguageProvider language={language}>{children}</LanguageProvider>
+      </body>
     </html>
   );
 }

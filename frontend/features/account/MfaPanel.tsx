@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { CSRF_HEADER, readCsrfToken } from "@/lib/auth/cookies";
 import type { MfaEnrollment, MfaStatus } from "@/lib/auth/own-mfa";
+import { useLanguage } from "@/lib/i18n/language";
+import { ACCOUNT } from "@/lib/i18n/account";
 
 type Step = "idle" | "password" | "scan" | "codes" | "regenerate" | "turn-off";
 type Outcome = { tone: "success" | "error"; text: string } | null;
@@ -13,20 +15,6 @@ type Outcome = { tone: "success" | "error"; text: string } | null;
 const FIELD =
   "rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900";
 
-const ERRORS: Record<string, string> = {
-  invalid_code: "That code is not correct.",
-  wrong_password: "The password is not correct.",
-  already_enabled: "A second factor is already on.",
-  not_enabled: "No second factor is set up.",
-  required: "Your role requires a second factor, so it cannot be turned off.",
-  throttled: "Too many attempts. Try again later.",
-};
-
-/**
- * Where a person turns their second factor (an authenticator app) on and off, and gets their recovery codes. The server decides
- * everything: this panel shows its answers. Recovery codes appear ONCE, right after the code is confirmed, and are never kept
- * here after the person says they saved them. The QR code is drawn in the browser from the otpauth link; nothing is sent anywhere.
- */
 export function MfaPanel({
   initial,
   mustSetUp,
@@ -34,6 +22,8 @@ export function MfaPanel({
   initial: MfaStatus;
   mustSetUp: boolean;
 }) {
+  const all = ACCOUNT[useLanguage()];
+  const t = all.mfa;
   const [status, setStatus] = useState<MfaStatus>(initial);
   const [step, setStep] = useState<Step>("idle");
   const [enrollment, setEnrollment] = useState<MfaEnrollment | null>(null);
@@ -86,7 +76,7 @@ export function MfaPanel({
           : "";
     setOutcome({
       tone: "error",
-      text: ERRORS[code] ?? "That did not work. Try again.",
+      text: t.errors[code] ?? t.failed,
     });
   }
 
@@ -100,7 +90,7 @@ export function MfaPanel({
     } catch {
       setOutcome({
         tone: "error",
-        text: "No answer from the server. Try again.",
+        text: all.noAnswer,
       });
     } finally {
       inFlight.current = false;
@@ -169,7 +159,7 @@ export function MfaPanel({
   function turnOff(event: FormEvent<HTMLFormElement>) {
     submitCode(event, "/api/auth/mfa/disable", () => {
       setStep("idle");
-      setOutcome({ tone: "success", text: "The second factor is off." });
+      setOutcome({ tone: "success", text: t.off });
       void refresh();
     });
   }
@@ -178,14 +168,14 @@ export function MfaPanel({
     setCodes([]);
     setStep("idle");
     await run(refresh);
-    setOutcome({ tone: "success", text: "The second factor is on." });
+    setOutcome({ tone: "success", text: t.on });
   }
 
   return (
     <div className="flex flex-col gap-3" data-testid="mfa-panel">
       {mustSetUp && !status.enabled && (
         <Notice tone="error" testId="mfa-required-notice">
-          Your role requires a second factor. Set it up to keep working.
+          {t.mustSetUp}
         </Notice>
       )}
       {outcome && (
@@ -200,8 +190,7 @@ export function MfaPanel({
       {step === "idle" && !status.enabled && (
         <>
           <p className="text-sm text-zinc-500">
-            Ask for a code from an authenticator app each time you sign in. It
-            is not on yet.
+            {t.notOn}
           </p>
           <div>
             <Button
@@ -210,7 +199,7 @@ export function MfaPanel({
               onClick={() => setStep("password")}
               data-testid="mfa-set-up"
             >
-              Set up a second factor
+              {t.setUp}
             </Button>
           </div>
         </>
@@ -219,8 +208,7 @@ export function MfaPanel({
       {step === "idle" && status.enabled && (
         <>
           <p className="text-sm" data-testid="mfa-state">
-            On. {status.recoveryCodesLeft} recovery{" "}
-            {status.recoveryCodesLeft === 1 ? "code" : "codes"} left.
+            {t.state(status.recoveryCodesLeft)}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -228,7 +216,7 @@ export function MfaPanel({
               onClick={() => setStep("regenerate")}
               data-testid="mfa-new-codes"
             >
-              New recovery codes
+              {t.newCodes}
             </Button>
             <Button
               type="button"
@@ -236,9 +224,9 @@ export function MfaPanel({
               disabled={status.required}
               onClick={() => setStep("turn-off")}
               data-testid="mfa-turn-off"
-              title={status.required ? ERRORS.required : undefined}
+              title={status.required ? t.errors.required : undefined}
             >
-              Turn off
+              {t.turnOff}
             </Button>
           </div>
         </>
@@ -248,10 +236,10 @@ export function MfaPanel({
         <form
           onSubmit={start}
           className="flex flex-col gap-3"
-          aria-label="Confirm your password"
+          aria-label={t.confirmPassword}
         >
           <label className="flex flex-col gap-1 text-sm font-medium">
-            Your password
+            {t.yourPassword}
             <input
               name="password"
               type="password"
@@ -267,14 +255,14 @@ export function MfaPanel({
               disabled={pending}
               data-testid="mfa-password-submit"
             >
-              Continue
+              {t.continue}
             </Button>
             <Button
               type="button"
               disabled={pending}
               onClick={() => setStep("idle")}
             >
-              Cancel
+              {all.cancel}
             </Button>
           </div>
         </form>
@@ -284,18 +272,16 @@ export function MfaPanel({
         <form
           onSubmit={confirm}
           className="flex flex-col gap-3"
-          aria-label="Turn on the second factor"
+          aria-label={t.turnOnLabel}
         >
           <p className="text-sm">
-            Scan this code with an authenticator app (Google Authenticator,
-            Microsoft Authenticator, 1Password and similar), or type the key in
-            by hand.
+            {t.scan}
           </p>
           {qr && (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL drawn here from the otpauth link; next/image has nothing to optimise
             <img
               src={qr}
-              alt="QR code for your authenticator app"
+              alt={t.qrAlt}
               width={192}
               height={192}
               className="rounded border border-border bg-white"
@@ -303,13 +289,13 @@ export function MfaPanel({
             />
           )}
           <p className="text-sm">
-            Key:{" "}
+            {t.key}{" "}
             <code className="font-mono break-all" data-testid="mfa-secret">
               {enrollment.secret}
             </code>
           </p>
           <label className="flex flex-col gap-1 text-sm font-medium">
-            The 6-digit code the app shows
+            {t.sixDigits}
             <input
               name="code"
               inputMode="numeric"
@@ -322,7 +308,7 @@ export function MfaPanel({
           </label>
           <div className="flex gap-2">
             <Button type="submit" disabled={pending} data-testid="mfa-confirm">
-              Turn on
+              {t.turnOn}
             </Button>
             <Button
               type="button"
@@ -333,7 +319,7 @@ export function MfaPanel({
                 setStep("idle");
               }}
             >
-              Cancel
+              {all.cancel}
             </Button>
           </div>
         </form>
@@ -342,8 +328,7 @@ export function MfaPanel({
       {step === "codes" && (
         <div className="flex flex-col gap-3" data-testid="mfa-codes">
           <Notice testId="mfa-codes-notice">
-            Save these recovery codes somewhere safe. Each works once if you
-            lose your authenticator app. They are shown only now.
+            {t.saveCodes}
           </Notice>
           <ol className="grid grid-cols-1 gap-1 font-mono text-sm sm:grid-cols-2">
             {codes.map((code) => (
@@ -360,7 +345,7 @@ export function MfaPanel({
               }
               data-testid="mfa-copy"
             >
-              Copy
+              {t.copy}
             </Button>
             <Button
               type="button"
@@ -369,7 +354,7 @@ export function MfaPanel({
               onClick={() => void saved()}
               data-testid="mfa-saved"
             >
-              I have saved them
+              {t.saved}
             </Button>
           </div>
         </div>
@@ -379,14 +364,10 @@ export function MfaPanel({
         <form
           onSubmit={step === "regenerate" ? regenerate : turnOff}
           className="flex flex-col gap-3"
-          aria-label={
-            step === "regenerate"
-              ? "New recovery codes"
-              : "Turn off the second factor"
-          }
+          aria-label={step === "regenerate" ? t.newCodes : t.turnOffLabel}
         >
           <label className="flex flex-col gap-1 text-sm font-medium">
-            A current code (from the app, or a recovery code)
+            {t.currentCode}
             <input
               name="code"
               autoComplete="one-time-code"
@@ -403,14 +384,14 @@ export function MfaPanel({
               disabled={pending}
               data-testid="mfa-current-submit"
             >
-              {step === "regenerate" ? "Get new codes" : "Turn off"}
+              {step === "regenerate" ? t.getCodes : t.turnOff}
             </Button>
             <Button
               type="button"
               disabled={pending}
               onClick={() => setStep("idle")}
             >
-              Cancel
+              {all.cancel}
             </Button>
           </div>
         </form>

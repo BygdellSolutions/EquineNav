@@ -1,3 +1,6 @@
+import { ACCOUNT } from "@/lib/i18n/account";
+import type { Language } from "@/lib/i18n/types";
+
 /** The signed-in person's own sessions, as the account page shows them. Pure: no request, no cookie, no secret. */
 
 export type OwnSession = { id: string; createdAt: string; lastUsedAt: string; userAgent: string | null; current: boolean };
@@ -23,10 +26,11 @@ export function parseSessionList(value: unknown): OwnSession[] | null {
 }
 
 /** "Chrome on Windows" from a user-agent string, or the raw start of it; display only, never used to decide anything. */
-export function describeBrowser(userAgent: string | null): string {
-  if (!userAgent) return "Unknown browser";
+export function describeBrowser(userAgent: string | null, language: Language = "en"): string {
+  const words = ACCOUNT[language].session;
+  if (!userAgent) return words.unknownBrowser;
   const browser = /Edg\//.test(userAgent) ? "Edge" : /OPR\/|Opera/.test(userAgent) ? "Opera" : /Firefox\//.test(userAgent) ? "Firefox" : /Chrome\//.test(userAgent) ? "Chrome" : /Safari\//.test(userAgent) ? "Safari" : null;
   const system = /Windows/.test(userAgent) ? "Windows" : /iPhone|iPad/.test(userAgent) ? "iOS" : /Android/.test(userAgent) ? "Android" : /Mac OS X/.test(userAgent) ? "macOS" : /Linux/.test(userAgent) ? "Linux" : null;
-  if (browser && system) return `${browser} on ${system}`;
+  if (browser && system) return words.browserOn(browser, system);
   return browser ?? system ?? userAgent.slice(0, 40);
 }

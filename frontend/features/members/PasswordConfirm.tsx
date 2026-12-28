@@ -3,22 +3,25 @@
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/Button";
+import { useLanguage } from "@/lib/i18n/language";
+import { MEMBERS } from "@/lib/i18n/members";
 
 /**
  * The password prompt for the owner-level actions (making, changing, removing or inviting an owner). FastAPI decides
  * whether it is needed and whether it is right; this only collects it, as the danger zone does.
  */
 export function PasswordConfirm({ question, busy, onConfirm, onCancel }: { question: string; busy: boolean; onConfirm: (password: string) => void; onCancel: () => void }) {
+  const t = MEMBERS[useLanguage()];
   const [password, setPassword] = useState("");
   function submit(event: FormEvent) {
     event.preventDefault();
     onConfirm(password);
   }
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-3 rounded border border-zinc-300 p-3 dark:border-zinc-700" aria-label="Confirm with your password" data-testid="password-confirm">
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-3 rounded border border-zinc-300 p-3 dark:border-zinc-700" aria-label={t.confirmWith} data-testid="password-confirm">
       <p className="w-full text-sm">{question}</p>
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Your password
+        {t.yourPassword}
         <input
           type="password"
           name="confirm_password"
@@ -30,10 +33,10 @@ export function PasswordConfirm({ question, busy, onConfirm, onCancel }: { quest
         />
       </label>
       <Button type="submit" disabled={busy} data-testid="password-confirm-submit">
-        Confirm
+        {t.confirm}
       </Button>
       <Button type="button" variant="secondary" disabled={busy} onClick={onCancel} data-testid="password-confirm-cancel">
-        Cancel
+        {t.cancel}
       </Button>
     </form>
   );

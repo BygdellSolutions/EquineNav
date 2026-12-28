@@ -10,3 +10,8 @@ export async function orgLanguage(orgId: string): Promise<Language> {
   const membership = result.status === "ok" ? result.memberships.find((m) => m.id === orgId) : undefined;
   return membership?.default_language ?? "en";
 }
+
+/** The language of pages that belong to no organization (sign-in, the website). Stage 5 reads the browser's Accept-Language. */
+export async function browserLanguage(): Promise<Language> {
+  return "en";
+}

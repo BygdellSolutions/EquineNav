@@ -11,10 +11,12 @@ import { PasswordConfirm } from "@/features/members/PasswordConfirm";
 import { apiFetch } from "@/lib/api/client";
 import type { ApiResult } from "@/lib/api/errors";
 import type { Member, Role } from "@/lib/api/types";
-import { ROLE_LABELS, offered } from "@/lib/members";
+import { offered } from "@/lib/members";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { MEMBERS } from "@/lib/i18n/members";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: Member) => SortValue> = {
@@ -30,6 +32,7 @@ const SORT_COLUMNS: Record<string, (r: Member) => SortValue> = {
  * said so, and the last-owner rule is the server's.
  */
 export function MembersAdmin({ members, actorRole }: { members: Member[]; actorRole: Role }) {
+  const t = MEMBERS[useLanguage()];
   const orgId = useOrgId();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,15 +46,15 @@ export function MembersAdmin({ members, actorRole }: { members: Member[]; actorR
     setBusy(member.id);
     setMessage(null);
     const result = await call();
-    setMessage(result.ok ? { tone: "info", text: done } : { tone: "error", text: failureMessage(result.error) });
+    setMessage(result.ok ? { tone: "info", text: done } : { tone: "error", text: failureMessage(result.error, t.failures) });
     router.refresh(); // authoritative state again, whatever the answer was
     setBusy(null);
   }
 
   const changeRole = (member: Member, role: Role, password?: string) =>
-    run(member, () => apiFetch(orgId, `/members/${encodeURIComponent(member.id)}`, { method: "PATCH", body: { role, ...(password === undefined ? {} : { password }) } }), `${member.name} is now ${ROLE_LABELS[role].toLowerCase()}.`);
+    run(member, () => apiFetch(orgId, `/members/${encodeURIComponent(member.id)}`, { method: "PATCH", body: { role, ...(password === undefined ? {} : { password }) } }), t.nowRole(member.name, t.roles[role].toLowerCase()));
   const remove = (member: Member, password?: string) =>
-    run(member, () => apiFetch(orgId, `/members/${encodeURIComponent(member.id)}`, { method: "DELETE", ...(password === undefined ? {} : { body: { password } }) }), `${member.name} was removed from the organization.`);
+    run(member, () => apiFetch(orgId, `/members/${encodeURIComponent(member.id)}`, { method: "DELETE", ...(password === undefined ? {} : { body: { password } }) }), t.removed(member.name));
   const needsPassword = (member: Member, role: Role | null) => member.role === "owner" || role === "owner";
   const askOrRun = (member: Member, role: Role | null) => (needsPassword(member, role) ? setAsking({ member, role }) : role === null ? void remove(member) : void changeRole(member, role));
   async function confirmed(password: string) {
@@ -73,8 +76,8 @@ export function MembersAdmin({ members, actorRole }: { members: Member[]; actorR
         <PasswordConfirm
           question={
             asking.role === null
-              ? `Confirm with your password to remove ${asking.member.name}, an owner.`
-              : `Confirm with your password to make ${asking.member.name} ${ROLE_LABELS[asking.role].toLowerCase()}${asking.member.role === "owner" ? " (they are an owner now)" : ""}.`
+              ? t.confirmRemoveOwner(asking.member.name)
+              : t.confirmRole(asking.member.name, t.roles[asking.role].toLowerCase(), asking.member.role === "owner")
           }
           busy={busy !== null}
           onConfirm={(password) => void confirmed(password)}
@@ -85,11 +88,11 @@ export function MembersAdmin({ members, actorRole }: { members: Member[]; actorR
         <table className="w-full max-w-3xl text-left text-sm" data-testid="members-table">
           <thead>
             <tr className="border-b border-zinc-300 dark:border-zinc-700">
-              <SortHeader label="Name" {...sorted.header("name")} />
-              <SortHeader label="Email" {...sorted.header("email")} />
-              <SortHeader label="Role" {...sorted.header("role")} />
+              <SortHeader label={t.name} {...sorted.header("name")} />
+              <SortHeader label={t.email} {...sorted.header("email")} />
+              <SortHeader label={t.role} {...sorted.header("role")} />
               <th className="py-2 font-medium">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t.actions}</span>
               </th>
             </tr>
           </thead>
@@ -100,13 +103,13 @@ export function MembersAdmin({ members, actorRole }: { members: Member[]; actorR
                 <tr key={member.id} data-testid="member-row" data-email={member.email} className="border-b border-zinc-200 dark:border-zinc-800">
                   <td className="py-2 pr-4">
                     {member.name}
-                    {member.is_you && <span className="ml-2 text-zinc-500">(you)</span>}
+                    {member.is_you && <span className="ml-2 text-zinc-500">{t.you}</span>}
                   </td>
                   <td className="py-2 pr-4">{member.email}</td>
                   <td className="py-2 pr-4">
                     {allowed.roles.length > 0 ? (
                       <select
-                        aria-label={`Role of ${member.name}`}
+                        aria-label={t.roleOf(member.name)}
                         value={member.role}
                         disabled={busy !== null}
                         onChange={(event) => askOrRun(member, event.target.value as Role)}
@@ -116,20 +119,20 @@ export function MembersAdmin({ members, actorRole }: { members: Member[]; actorR
                         {/* the current role is always listed, so the control shows the truth even when it cannot be re-chosen */}
                         {[...new Set<Role>([member.role, ...allowed.roles])].map((role) => (
                           <option key={role} value={role}>
-                            {ROLE_LABELS[role]}
+                            {t.roles[role]}
                           </option>
                         ))}
                       </select>
                     ) : (
-                      <span data-testid="member-role-text">{ROLE_LABELS[member.role]}</span>
+                      <span data-testid="member-role-text">{t.roles[member.role]}</span>
                     )}
                   </td>
                   <td className="py-2">
                     {allowed.remove && (
                       <ConfirmButton
-                        label="Remove"
-                        confirmLabel="Remove member"
-                        question={`Remove ${member.name} from this organization?`}
+                        label={t.remove}
+                        confirmLabel={t.removeMember}
+                        question={t.removeQuestion(member.name)}
                         disabled={busy !== null}
                         onConfirm={() => askOrRun(member, null)}
                         testId="member-remove"

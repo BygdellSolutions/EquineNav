@@ -15,6 +15,9 @@ import type { Customer, InvoiceStateOfOrder, TransactionSummary } from "@/lib/ap
 import { backendQuery, listHref, sortHref, pageOf, parseListParams, type ExtraSpec } from "@/lib/list-params";
 import { canWriteRecords } from "@/lib/roles";
 import { serverRead, serverReadOrNull } from "@/lib/server-api";
+import { orgLanguage } from "@/lib/i18n/server";
+import { ORDERS } from "@/lib/i18n/orders";
+import { COMMON } from "@/lib/i18n/common";
 
 const SORTS = ["number", "date", "customer", "status", "currency", "lines", "net", "vat", "gross"] as const;
 
@@ -34,6 +37,8 @@ export default async function TransactionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
+  const language = await orgLanguage(orgId);
+  const t = ORDERS[language];
   const canWrite = canWriteRecords(await readActiveRole(orgId));
   const list = parseListParams(await searchParams, [], ["billing_customer_id"], EXTRAS, SORTS);
   const customerId = list.refs.billing_customer_id;
@@ -50,17 +55,17 @@ export default async function TransactionsPage({
   const base = `/o/${orgId}/transactions`;
   const filtered = Object.keys(list.refs).length > 0 || Object.keys(list.extra).length > 0;
   const initialCustomer =
-    customerId === undefined ? null : filterCustomer === null ? { id: customerId, label: "Unknown customer" } : { id: customerId, label: filterCustomer.name, inactive: !filterCustomer.active };
+    customerId === undefined ? null : filterCustomer === null ? { id: customerId, label: t.unknownCustomer } : { id: customerId, label: filterCustomer.name, inactive: !filterCustomer.active };
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Orders"
-        description="What customers buy. Completed orders can be invoiced."
+        title={t.title}
+        description={t.description}
         actions={
         canWrite && (
           <Link href={`${base}/new`} className={PRIMARY_LINK} data-testid="new-transaction">
-            New order
+            {t.new}
           </Link>
         )
         }
@@ -69,45 +74,45 @@ export default async function TransactionsPage({
       <div className="panel flex flex-col gap-4">
         <ListFilters action={base} params={list} search={false} activeStatus={false}>
           <label className={FILTER_LABEL}>
-            Status
+            {t.columns.status}
             <select name="status" defaultValue={list.extra.status ?? ""} className={CONTROL}>
-              <option value="">All</option>
-              <option value="draft">Draft</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
+              <option value="">{t.all}</option>
+              <option value="draft">{t.statuses.draft}</option>
+              <option value="completed">{t.statuses.completed}</option>
+              <option value="cancelled">{t.statuses.cancelled}</option>
             </select>
           </label>
-          <CustomerFilter key={`customer-${customerId ?? ""}`} name="billing_customer_id" label="Customer" initial={initialCustomer} />
+          <CustomerFilter key={`customer-${customerId ?? ""}`} name="billing_customer_id" label={t.columns.customer} initial={initialCustomer} />
           <label className={FILTER_LABEL}>
-            From
+            {t.from}
             <input type="date" name="date_from" defaultValue={list.extra.date_from ?? ""} className={CONTROL} />
           </label>
           <label className={FILTER_LABEL}>
-            To
+            {t.to}
             <input type="date" name="date_to" defaultValue={list.extra.date_to ?? ""} className={CONTROL} />
           </label>
         </ListFilters>
 
         {transactions.length === 0 ? (
           <EmptyState
-            title={filtered ? "No orders match." : "No orders yet."}
-            hint={filtered ? "Try a different search or clear the filters." : "An order lists what a customer buys. Invoices are made from completed orders."}
-            action={!filtered && canWrite ? <Link href={`${base}/new`} className={PRIMARY_LINK}>Create your first order</Link> : undefined}
+            title={filtered ? t.noneMatch : t.none}
+            hint={filtered ? t.noneMatchHint : t.noneHint}
+            action={!filtered && canWrite ? <Link href={`${base}/new`} className={PRIMARY_LINK}>{t.createFirst}</Link> : undefined}
           />
         ) : (
           <div className="overflow-x-auto">
             <table data-testid="transactions-table" className="w-full max-w-5xl text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <SortHeader label="Order no." sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} align="right" />
-                  <SortHeader label="Date" sortKey="date" current={list.sort} dir={list.dir} href={sortHref(base, list, "date")} />
-                  <SortHeader label="Customer" sortKey="customer" current={list.sort} dir={list.dir} href={sortHref(base, list, "customer")} />
-                  <SortHeader label="Status" sortKey="status" current={list.sort} dir={list.dir} href={sortHref(base, list, "status")} />
-                  <SortHeader label="Currency" sortKey="currency" current={list.sort} dir={list.dir} href={sortHref(base, list, "currency")} />
-                  <SortHeader label="Lines" sortKey="lines" current={list.sort} dir={list.dir} href={sortHref(base, list, "lines")} align="right" />
-                  <SortHeader label="Net" sortKey="net" current={list.sort} dir={list.dir} href={sortHref(base, list, "net")} align="right" />
-                  <SortHeader label="VAT" sortKey="vat" current={list.sort} dir={list.dir} href={sortHref(base, list, "vat")} align="right" />
-                  <SortHeader label="Gross" sortKey="gross" current={list.sort} dir={list.dir} href={sortHref(base, list, "gross")} align="right" last />
+                  <SortHeader label={t.columns.number} sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} align="right" />
+                  <SortHeader label={t.columns.date} sortKey="date" current={list.sort} dir={list.dir} href={sortHref(base, list, "date")} />
+                  <SortHeader label={t.columns.customer} sortKey="customer" current={list.sort} dir={list.dir} href={sortHref(base, list, "customer")} />
+                  <SortHeader label={t.columns.status} sortKey="status" current={list.sort} dir={list.dir} href={sortHref(base, list, "status")} />
+                  <SortHeader label={t.columns.currency} sortKey="currency" current={list.sort} dir={list.dir} href={sortHref(base, list, "currency")} />
+                  <SortHeader label={t.columns.lines} sortKey="lines" current={list.sort} dir={list.dir} href={sortHref(base, list, "lines")} align="right" />
+                  <SortHeader label={t.columns.net} sortKey="net" current={list.sort} dir={list.dir} href={sortHref(base, list, "net")} align="right" />
+                  <SortHeader label={t.columns.vat} sortKey="vat" current={list.sort} dir={list.dir} href={sortHref(base, list, "vat")} align="right" />
+                  <SortHeader label={t.columns.gross} sortKey="gross" current={list.sort} dir={list.dir} href={sortHref(base, list, "gross")} align="right" last />
                 </tr>
               </thead>
               <tbody>
@@ -126,13 +131,13 @@ export default async function TransactionsPage({
                       <Link href={`/o/${orgId}/customers/${transaction.billing_customer_id}`} className="underline">
                         {transaction.billing_customer.name}
                       </Link>
-                      {!transaction.billing_customer.active && <span className="ml-1 text-xs text-zinc-500">(inactive)</span>}
+                      {!transaction.billing_customer.active && <span className="ml-1 text-xs text-zinc-500">{COMMON[language].inactiveSuffix}</span>}
                     </td>
                     <td className="py-1 pr-4">
                       <TransactionStatusBadge status={transaction.status} paid={transaction.paid_at !== null} invoice={invoiceOf.get(transaction.id)} />
                     </td>
                     <td className="py-1 pr-4" data-testid="transaction-currency">
-                      {transaction.currency ?? <span className="text-zinc-500">none</span>}
+                      {transaction.currency ?? <span className="text-zinc-500">{t.noCurrency}</span>}
                     </td>
                     <td className="py-1 pr-4 text-right">{transaction.line_count}</td>
                     <td className="py-1 pr-4 text-right" data-testid="transaction-net">

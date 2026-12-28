@@ -1,5 +1,7 @@
 import type { ApiError, FieldErrors, Problem } from "@/lib/api/errors";
 import type { TransactionLine } from "@/lib/api/types";
+import { ORDERS } from "@/lib/i18n/orders";
+import type { Language } from "@/lib/i18n/types";
 
 /**
  * What a failed Sales request MEANS for the editor. The backend decides everything; this only
@@ -37,19 +39,11 @@ export function classify(error: ApiError): Failure {
   }
 }
 
-/** Plain-language texts for the situations the editor explains, in one place. */
-export const TEXT = {
-  notDraft: "This order is no longer a draft, so your changes could not be saved. The latest version is shown.",
-  staleElsewhere: "This order was changed elsewhere, so nothing was changed. The latest version is shown.",
-  gone: "This record no longer exists, or you do not have access to it. The latest version is shown.",
-  lineChanged: "This line was changed elsewhere. Your edits were not saved.",
-  headerChanged: "The header was changed elsewhere. Your edits were not saved.",
-} as const;
-
 /** One line of the completion-problems list: "Line 2 · Owner: is required", "Order · ...". */
-export function describeProblem(problem: Problem, lines: Pick<TransactionLine, "id">[]): string {
+export function describeProblem(problem: Problem, lines: Pick<TransactionLine, "id">[], language: Language = "en"): string {
+  const words = ORDERS[language].problem;
   const index = problem.entity_type === "transaction_line" ? lines.findIndex((line) => line.id === problem.entity_id) : -1;
-  const where = index >= 0 ? `Line ${index + 1}` : problem.entity_type === "transaction" ? "Order" : "Record";
+  const where = index >= 0 ? words.line(index + 1) : problem.entity_type === "transaction" ? words.order : words.record;
   const what = problem.label ?? problem.field;
   return `${where}${what ? ` · ${what}` : ""}: ${problem.message}`;
 }

@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
  */
 const ROOTS = ["app", "features", "components"];
 const HEADING = join("app", "o", "[orgId]", "transactions", "[id]", "page.tsx");
-const COMBINED = /\{[\w.]*number\}\s*·\s*\{[\w.]*transaction_date\}/;
+// Written out, or through the dictionary's heading (lib/i18n/orders).
+const COMBINED = /\{[\w.]*number\}\s*·\s*\{[\w.]*transaction_date\}|\.heading\([\w.]*number,\s*[\w.]*transaction_date\)/;
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

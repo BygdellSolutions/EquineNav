@@ -9,11 +9,10 @@ import { horseSearch } from "@/features/horses/horse-picker";
  */
 export interface SubjectKind {
   type: string;
-  label: string;
   search: (orgId: string) => PickerSearch;
 }
 
 export const SUBJECT_KINDS: readonly SubjectKind[] = [
-  { type: "horse", label: "Horse", search: horseSearch },
-  { type: "customer", label: "Person (customer)", search: (orgId) => customerSearch(orgId, { activeOnly: true }) },
+  { type: "horse", search: horseSearch },
+  { type: "customer", search: (orgId) => customerSearch(orgId, { activeOnly: true }) },
 ];

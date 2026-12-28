@@ -11,13 +11,16 @@ import { DecimalField, TextField } from "@/components/ui/Field";
 import { itemSearch } from "@/features/catalog/item-picker";
 import { Notice } from "@/components/ui/Notice";
 import { useEditor, useRegisterEditor } from "@/features/transactions/editor-context";
-import { classify, TEXT } from "@/features/transactions/failures";
+import { classify } from "@/features/transactions/failures";
 import { SUBJECT_KINDS } from "@/features/transactions/service-subjects";
 import { apiFetch } from "@/lib/api/client";
 import type { FieldErrors } from "@/lib/api/errors";
 import type { Colleague, LineUpdate, TransactionLine } from "@/lib/api/types";
 import { parseMoney, parsePercent, parseQuantity } from "@/lib/decimal";
 import { NOT_A_DECIMAL, NO_PROBLEMS, problemsFrom, type Problems } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
+import { COMMON } from "@/lib/i18n/common";
 
 const CONTROLS = [
   "item_id",
@@ -57,6 +60,9 @@ function localInput(iso: string | null, timeZone: string | null): string {
  * saving is switched off, and the user chooses to discard it and load the latest. Only what changed is sent.
  */
 export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; ordinal: number; onClose: () => void }) {
+  const language = useLanguage();
+  const all = ORDERS[language];
+  const t = all.line;
   useRegisterEditor();
   const orgId = useOrgId();
   const { transaction, timeZone, busy, mutate, report, refresh } = useEditor();
@@ -76,7 +82,7 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
     version: line.version,
   }));
   const startItem: PickerEntity | null = line.item_id ? { id: line.item_id, label: line.description } : null;
-  const startSubject: PickerEntity | null = line.subject_id ? { id: line.subject_id, label: line.subject_label ?? "a record that no longer exists" } : null;
+  const startSubject: PickerEntity | null = line.subject_id ? { id: line.subject_id, label: line.subject_label ?? COMMON[language].goneRecord } : null;
   const [item, setItem] = useState<PickerEntity | null>(startItem);
   const [subjectType, setSubjectType] = useState(line.subject_type ?? SUBJECT_KINDS[0].type);
   const [subject, setSubject] = useState<PickerEntity | null>(startSubject);
@@ -122,11 +128,11 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
       if (draft.description !== base.description) body.description = draft.description;
       if (draft.unit !== base.unit) body.unit = draft.unit;
     } else {
-      if (item === null) shapeErrors.item_id = [kind === "service" ? "Choose a service." : "Choose an item."];
+      if (item === null) shapeErrors.item_id = [kind === "service" ? t.chooseService : t.chooseItem];
       else if (item.id !== line.item_id) body.item_id = item.id;
     }
     if (kind === "service") {
-      if (subject === null) shapeErrors.subject_id = ["Choose who or what the service was for."];
+      if (subject === null) shapeErrors.subject_id = [t.chooseSubject];
       else if (subject.id !== line.subject_id || subjectType !== line.subject_type) {
         body.subject_type = subjectType;
         body.subject_id = subject.id;
@@ -190,7 +196,7 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
 
   return (
     <form
-      aria-label={`Edit line ${ordinal}`}
+      aria-label={t.editTitle(ordinal)}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -199,14 +205,14 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
       data-testid="line-editor"
       className="flex flex-col gap-3 rounded border border-zinc-300 p-3 dark:border-zinc-700"
     >
-      <h3 className="text-sm font-medium">Edit line {ordinal}</h3>
+      <h3 className="text-sm font-medium">{t.editTitle(ordinal)}</h3>
       {changedElsewhere && (
         <Notice tone="error" testId="line-conflict">
-          <p>{TEXT.lineChanged}</p>
+          <p>{all.texts.lineChanged}</p>
           {line.version !== base.version && (
             <p className="mt-1">
-              Now on the server: {line.description} · quantity <DecimalText value={line.quantity} />, unit {line.unit} × <DecimalText value={line.unit_price_ex_vat} /> at{" "}
-              <DecimalText value={line.vat_rate} /> % VAT.
+              {t.now} {line.description} · {t.nowQuantity} <DecimalText value={line.quantity} />, {t.nowUnit} {line.unit} × <DecimalText value={line.unit_price_ex_vat} /> {t.nowAt}{" "}
+              <DecimalText value={line.vat_rate} /> {t.nowVat}
             </p>
           )}
           <Button
@@ -218,39 +224,39 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
             }}
             data-testid="discard-line"
           >
-            Discard my edits and load the latest
+            {all.header.discard}
           </Button>
         </Notice>
       )}
       {kind === "adhoc" ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Description" name="description" value={draft.description} onChange={set("description")} error={errorsFor("description")} autoComplete="off" />
-          <DecimalField label="Quantity" name="quantity" value={draft.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
+          <TextField label={t.description} name="description" value={draft.description} onChange={set("description")} error={errorsFor("description")} autoComplete="off" />
+          <DecimalField label={t.quantity} name="quantity" value={draft.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
           <DecimalField
-            label={line.line_discount_percent ? "Unit price excluding VAT (before the line discount)" : "Unit price excluding VAT"}
+            label={line.line_discount_percent ? t.unitPriceBefore : t.unitPrice}
             name="unit_price_ex_vat"
             value={draft.unit_price_ex_vat}
             onChange={set("unit_price_ex_vat")}
             error={errorsFor("unit_price_ex_vat")}
           />
-          <DecimalField label="VAT rate (%)" name="vat_rate" value={draft.vat_rate} onChange={set("vat_rate")} error={errorsFor("vat_rate")} />
-          <DecimalField label="Discount % (optional)" name="line_discount_percent" value={draft.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint="Empty removes the discount." />
+          <DecimalField label={t.vatRate} name="vat_rate" value={draft.vat_rate} onChange={set("vat_rate")} error={errorsFor("vat_rate")} />
+          <DecimalField label={t.discount} name="line_discount_percent" value={draft.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint={t.discountRemoves} />
         </div>
       ) : (
         <div className="flex flex-col gap-3" data-testid={kind === "service" ? "edit-service-fields" : "edit-item-fields"}>
           <EntityPicker
-            label={kind === "service" ? "Service" : "Item"}
+            label={kind === "service" ? t.service : t.item}
             name="item_id"
             value={item}
             onChange={setItem}
             search={search}
             error={errorsFor("item_id")}
-            hint="Description, unit, price and VAT come from the catalog; change the price with the discount."
+            hint={t.editHint}
           />
           {kind === "service" && (
             <>
               <label className="flex flex-col gap-1 text-sm font-medium">
-                Performed for
+                {t.performedFor}
                 <select
                   name="subject_type"
                   value={subjectType}
@@ -262,23 +268,23 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
                 >
                   {SUBJECT_KINDS.map((entry) => (
                     <option key={entry.type} value={entry.type}>
-                      {entry.label}
+                      {t.subjects[entry.type]}
                     </option>
                   ))}
                 </select>
               </label>
-              <EntityPicker key={subjectType} label={subjectKind.label} name="subject_id" value={subject} onChange={setSubject} search={subjectSearch} error={errorsFor("subject_id")} />
+              <EntityPicker key={subjectType} label={t.subjects[subjectKind.type]} name="subject_id" value={subject} onChange={setSubject} search={subjectSearch} error={errorsFor("subject_id")} />
               <label className="flex flex-col gap-1 text-sm font-medium">
-                Performed by
+                {t.performedBy}
                 <select
                   name="performed_by_user_id"
                   value={draft.performed_by_user_id}
                   onChange={(event) => set("performed_by_user_id")(event.target.value)}
                   className="rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900"
                 >
-                  <option value="">Not recorded</option>
+                  <option value="">{t.notRecorded}</option>
                   {line.performed_by && !colleagues.some((colleague) => colleague.user_id === line.performed_by) && (
-                    <option value={line.performed_by}>{line.performed_by_name ?? "Current performer"}</option>
+                    <option value={line.performed_by}>{line.performed_by_name ?? t.currentPerformer}</option>
                   )}
                   {colleagues.map((colleague) => (
                     <option key={colleague.user_id} value={colleague.user_id}>
@@ -288,7 +294,7 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-sm font-medium">
-                Performed on
+                {t.performedOn}
                 <input
                   type="date"
                   name="performed_at"
@@ -299,18 +305,18 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
               </label>
             </>
           )}
-          <DecimalField label="Quantity" name="quantity" value={draft.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
-          {kind === "service" && <TextField label="Notes" name="notes" value={draft.notes} onChange={set("notes")} error={errorsFor("notes")} autoComplete="off" />}
-          <DecimalField label="Discount % (optional)" name="line_discount_percent" value={draft.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint="Empty removes the discount." />
+          <DecimalField label={t.quantity} name="quantity" value={draft.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
+          {kind === "service" && <TextField label={t.notes} name="notes" value={draft.notes} onChange={set("notes")} error={errorsFor("notes")} autoComplete="off" />}
+          <DecimalField label={t.discount} name="line_discount_percent" value={draft.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint={t.discountRemoves} />
         </div>
       )}
       <ErrorSummary messages={problems.general} />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy || changedElsewhere} data-testid="save-line">
-          {saving ? "Saving…" : "Save line"}
+          {saving ? t.saving : t.save}
         </Button>
         <Button type="button" disabled={saving} onClick={onClose} data-testid="cancel-line">
-          Cancel
+          {all.cancel}
         </Button>
       </div>
     </form>

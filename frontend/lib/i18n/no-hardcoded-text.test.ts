@@ -103,6 +103,21 @@ const TRANSLATED = [
   "features/dashboard/AttentionStrip.tsx",
   "features/dashboard/SummaryCard.tsx",
   "features/dashboard/TodayList.tsx",
+  "app/o/[orgId]/transactions/page.tsx",
+  "app/o/[orgId]/transactions/new/page.tsx",
+  "app/o/[orgId]/transactions/[id]/page.tsx",
+  "features/transactions/AddLineForm.tsx",
+  "features/transactions/HeaderEditor.tsx",
+  "features/transactions/LifecycleBar.tsx",
+  "features/transactions/LineEditor.tsx",
+  "features/transactions/LineFields.tsx",
+  "features/transactions/LineRow.tsx",
+  "features/transactions/LinesTable.tsx",
+  "features/transactions/TotalsPanel.tsx",
+  "features/transactions/TransactionCreateForm.tsx",
+  "features/transactions/TransactionEditor.tsx",
+  "features/transactions/TransactionFields.tsx",
+  "features/transactions/TransactionStatusBadge.tsx",
 ];
 
 const SHOWN = new Set(["label", "title", "hint", "placeholder", "aria-label", "description", "alt"]);

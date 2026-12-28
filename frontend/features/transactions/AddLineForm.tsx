@@ -16,6 +16,8 @@ import { SUBJECT_KINDS } from "@/features/transactions/service-subjects";
 import type { Colleague, ItemAvailability, LineCreate, TransactionLine } from "@/lib/api/types";
 import { parseMoney, parsePercent, parseQuantity, trimQuantity } from "@/lib/decimal";
 import { NOT_A_DECIMAL, NO_PROBLEMS, problemsFrom, type Problems } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { ORDERS } from "@/lib/i18n/orders";
 
 const CONTROLS = ["item_id", "description", "unit", "quantity", "unit_price_ex_vat", "vat_rate", "subject_id", "performed_by_user_id", "performed_at", "notes", "line_discount_percent"] as const;
 
@@ -33,6 +35,8 @@ type Mode = "item" | "service" | "adhoc";
  *  - Ad-hoc: no item; description, unit, quantity, price and VAT are typed (as strings).
  */
 export function AddLineForm() {
+  const all = ORDERS[useLanguage()];
+  const t = all.line;
   const { busy } = useEditor();
   const [open, setOpen] = useState(false);
 
@@ -40,7 +44,7 @@ export function AddLineForm() {
     return (
       <div>
         <Button type="button" disabled={busy} onClick={() => setOpen(true)} data-testid="add-line">
-          Add line
+          {t.add}
         </Button>
       </div>
     );
@@ -49,6 +53,8 @@ export function AddLineForm() {
 }
 
 function AddLinePanel({ onClose }: { onClose: () => void }) {
+  const all = ORDERS[useLanguage()];
+  const t = all.line;
   useRegisterEditor();
   const orgId = useOrgId();
   const { transaction, busy, mutate, report } = useEditor();
@@ -99,8 +105,8 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
     const withDiscount = discount === null ? {} : { line_discount_percent: discount };
 
     if (mode === "service") {
-      if (item === null) errors.item_id = ["Choose a service."];
-      if (subject === null) errors.subject_id = ["Choose who or what the service was for."];
+      if (item === null) errors.item_id = [t.chooseService];
+      if (subject === null) errors.subject_id = [t.chooseSubject];
       if (Object.keys(errors).length > 0 || quantity === null || item === null || subject === null) return { errors };
       return {
         body: {
@@ -118,7 +124,7 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
     }
 
     if (mode === "item") {
-      if (item === null) errors.item_id = ["Choose an item."];
+      if (item === null) errors.item_id = [t.chooseItem];
       if (Object.keys(errors).length > 0 || quantity === null || item === null) return { errors };
       return { body: { item_id: item.id, quantity, ...withDiscount } }; // nothing else: FastAPI takes the rest from the item
     }
@@ -152,7 +158,7 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
 
   return (
     <form
-      aria-label="Add line"
+      aria-label={t.add}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -161,10 +167,10 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
       data-testid="add-line-form"
       className="panel flex max-w-2xl flex-col gap-3"
     >
-      <h3 className="text-sm font-medium">Add line</h3>
-      <div role="group" aria-label="Kind of line" className="flex gap-4 text-sm">
+      <h3 className="text-sm font-medium">{t.add}</h3>
+      <div role="group" aria-label={t.kind} className="flex gap-4 text-sm">
         <label className="flex items-center gap-1">
-          <input type="radio" name="line-kind" checked={mode === "item"} onChange={() => setMode("item")} /> Catalog item
+          <input type="radio" name="line-kind" checked={mode === "item"} onChange={() => setMode("item")} /> {t.catalogItem}
         </label>
         <label className="flex items-center gap-1">
           <input
@@ -176,18 +182,18 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
               setItem(null); // a product chosen as a catalog item is not a service
             }}
           />{" "}
-          Service
+          {t.service}
         </label>
         <label className="flex items-center gap-1">
-          <input type="radio" name="line-kind" checked={mode === "adhoc"} onChange={() => setMode("adhoc")} /> Ad-hoc line
+          <input type="radio" name="line-kind" checked={mode === "adhoc"} onChange={() => setMode("adhoc")} /> {t.adhocLine}
         </label>
       </div>
 
       {mode === "service" ? (
         <div className="flex flex-col gap-3" data-testid="service-fields">
-          <EntityPicker label="Service" name="item_id" value={item} onChange={setItem} search={serviceSearch} error={errorsFor("item_id")} hint="From the catalog's services; priced like any catalog line." />
+          <EntityPicker label={t.service} name="item_id" value={item} onChange={setItem} search={serviceSearch} error={errorsFor("item_id")} hint={t.serviceHint} />
           <label className="flex flex-col gap-1 text-sm font-medium">
-            Performed for
+            {t.performedFor}
             <select
               name="subject_type"
               value={subjectType}
@@ -199,21 +205,21 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
             >
               {SUBJECT_KINDS.map((kind) => (
                 <option key={kind.type} value={kind.type}>
-                  {kind.label}
+                  {t.subjects[kind.type]}
                 </option>
               ))}
             </select>
           </label>
-          <EntityPicker key={subjectType} label={subjectKind.label} name="subject_id" value={subject} onChange={setSubject} search={subjectSearch} error={errorsFor("subject_id")} />
+          <EntityPicker key={subjectType} label={t.subjects[subjectKind.type]} name="subject_id" value={subject} onChange={setSubject} search={subjectSearch} error={errorsFor("subject_id")} />
           <label className="flex flex-col gap-1 text-sm font-medium">
-            Performed by
+            {t.performedBy}
             <select
               name="performed_by_user_id"
               value={service.performed_by_user_id}
               onChange={(event) => setService((current) => ({ ...current, performed_by_user_id: event.target.value }))}
               className="rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900"
             >
-              <option value="">Not recorded</option>
+              <option value="">{t.notRecorded}</option>
               {colleagues.map((colleague) => (
                 <option key={colleague.user_id} value={colleague.user_id}>
                   {colleague.name}
@@ -222,7 +228,7 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm font-medium">
-            Performed on (leave empty for today)
+            {t.performedOnEmpty}
             <input
               type="date"
               name="performed_at"
@@ -231,39 +237,38 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
               className="rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900"
             />
           </label>
-          <DecimalField label="Quantity" name="quantity" value={fields.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
-          <DecimalField label="Discount % (optional)" name="line_discount_percent" value={fields.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint="On this line only, after any campaign and customer discount." />
-          <TextField label="Notes" name="notes" value={service.notes} onChange={(value) => setService((current) => ({ ...current, notes: value }))} error={errorsFor("notes")} autoComplete="off" />
+          <DecimalField label={t.quantity} name="quantity" value={fields.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
+          <DecimalField label={t.discount} name="line_discount_percent" value={fields.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint={t.discountHint} />
+          <TextField label={t.notes} name="notes" value={service.notes} onChange={(value) => setService((current) => ({ ...current, notes: value }))} error={errorsFor("notes")} autoComplete="off" />
         </div>
       ) : mode === "item" ? (
         <>
-          <EntityPicker label="Item" name="item_id" value={item} onChange={setItem} search={search} error={errorsFor("item_id")} hint="Its name, unit, price and VAT are copied by the server when the line is added." />
+          <EntityPicker label={t.item} name="item_id" value={item} onChange={setItem} search={search} error={errorsFor("item_id")} hint={t.itemHint} />
           {availability && availability.item_id === item?.id && (
             <p className="text-sm text-zinc-600 dark:text-zinc-400" data-testid="item-availability">
-              In stock: {trimQuantity(availability.on_hand)}, on other drafts: {trimQuantity(availability.allocated)}, available: {trimQuantity(availability.available)}. A
-              shortage is backordered at completion; the line is never refused.
+              {t.availability(trimQuantity(availability.on_hand), trimQuantity(availability.allocated), trimQuantity(availability.available))}
             </p>
           )}
-          <DecimalField label="Quantity" name="quantity" value={fields.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
-          <DecimalField label="Discount % (optional)" name="line_discount_percent" value={fields.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint="On this line only, after any campaign and customer discount." />
+          <DecimalField label={t.quantity} name="quantity" value={fields.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
+          <DecimalField label={t.discount} name="line_discount_percent" value={fields.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint={t.discountHint} />
         </>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Description" name="description" value={fields.description} onChange={set("description")} error={errorsFor("description")} autoComplete="off" />
-          <DecimalField label="Quantity" name="quantity" value={fields.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
-          <DecimalField label="Unit price excluding VAT" name="unit_price_ex_vat" value={fields.unit_price_ex_vat} onChange={set("unit_price_ex_vat")} error={errorsFor("unit_price_ex_vat")} />
-          <DecimalField label="VAT rate (%)" name="vat_rate" value={fields.vat_rate} onChange={set("vat_rate")} error={errorsFor("vat_rate")} />
-          <DecimalField label="Discount % (optional)" name="line_discount_percent" value={fields.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint="On this line only, after any campaign and customer discount." />
+          <TextField label={t.description} name="description" value={fields.description} onChange={set("description")} error={errorsFor("description")} autoComplete="off" />
+          <DecimalField label={t.quantity} name="quantity" value={fields.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
+          <DecimalField label={t.unitPrice} name="unit_price_ex_vat" value={fields.unit_price_ex_vat} onChange={set("unit_price_ex_vat")} error={errorsFor("unit_price_ex_vat")} />
+          <DecimalField label={t.vatRate} name="vat_rate" value={fields.vat_rate} onChange={set("vat_rate")} error={errorsFor("vat_rate")} />
+          <DecimalField label={t.discount} name="line_discount_percent" value={fields.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint={t.discountHint} />
         </div>
       )}
 
       <ErrorSummary messages={problems.general} />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy} data-testid="submit-line">
-          {saving ? "Adding…" : "Add"}
+          {saving ? t.adding : t.submit}
         </Button>
         <Button type="button" disabled={saving} onClick={onClose} data-testid="cancel-add-line">
-          Cancel
+          {all.cancel}
         </Button>
       </div>
     </form>

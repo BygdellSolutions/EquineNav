@@ -32,10 +32,10 @@ def test_the_order_status_filter_offers_the_statuses_an_order_has():
 
 
 def test_the_item_type_filter_and_labels_cover_every_item_type():
-    labels = source("features/catalog/item-types.ts")
-    block = labels[labels.index("ITEM_TYPE_LABELS") :]
-    keys = set(re.findall(r"^\s{2}([a-z_]+):", block, flags=re.M))
-    assert keys == {item_type.value for item_type in ItemType}
+    labels = re.findall(r"^  types: \{(.+?)\}", source("lib/i18n/catalog.ts"), flags=re.M)
+    assert len(labels) == 2  # English and Swedish
+    for block in labels:
+        assert set(re.findall(r'([a-z_]+): "', block)) == {item_type.value for item_type in ItemType}
     # and the type the screen's code knows about
     types = source("lib/api/types.ts")
     declared = set(re.findall(r'"([a-z_]+)"', re.search(r"export type ItemType =([^;]+);", types).group(1)))
@@ -45,7 +45,7 @@ def test_the_item_type_filter_and_labels_cover_every_item_type():
 def test_the_stock_state_filter_offers_the_states_the_stock_list_accepts():
     page = source("app/o/[orgId]/inventory/page.tsx")
     block = page[page.index("const STATES = [") : page.index("] as const;", page.index("const STATES = ["))]
-    offered = set(re.findall(r'value: "([a-z_]+)"', block)) - {""}
+    offered = set(re.findall(r'"([a-z_]+)"', block))
     parameter = inspect_state_literal()
     assert offered == set(parameter)
 

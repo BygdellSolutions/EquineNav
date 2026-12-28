@@ -34,7 +34,7 @@ Test each slice as it is built. Run the final 1,000-user acceptance tests after 
 
 ## Reported by the owner 2026-12-28
 
-- [ ] An organization on currency "ANA" (locked: prices exist): the owner runs the database fix in pgAdmin. New codes are validated since this release.
+- [x] An organization on currency "ANA": moved to SEK by the owner 2026-12-28 (database script in the Coolify terminal). Invoice 1001 and its order stay in ANA (issued invoices are frozen). New codes are validated.
 - [ ] A horse shows as "Bob" in one place and "Guppa" in another (PC and phone): cause unknown. Waiting for the horse's history or the audit query.
 
 ## Security audit follow-ups (audit 2026-12-20, report in the git-excluded `Security.md`)

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 
+import { CurrencyField } from "@/components/profile/CodeFields";
 import { Button } from "@/components/ui/Button";
 import { ErrorSummary } from "@/components/ui/ErrorSummary";
 import { TextField } from "@/components/ui/Field";
@@ -17,8 +18,8 @@ const CONTROLS = ["name", "default_currency"] as const;
  * Create an organization and become its owner. Deliberately small: a name and a currency; the rest of the
  * business profile is completed later in Settings (and invoicing keeps its own checks).
  *
- * The currency field starts as SEK (the owner's decision) and can be changed before creating. It is the same typed
- * three-letter code as in Settings; the backend judges it.
+ * The currency starts as SEK (the owner's decision) and can be changed before creating, from the same searchable list
+ * as in Settings.
  *
  * Retrying: each attempt carries a random request key. If the outcome is UNKNOWN (the network failed or the
  * server answered with an error after possibly committing) the same key and the same details are sent again, and
@@ -38,10 +39,9 @@ export function CreateOrganizationForm() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const body: OrganizationCreate = { name: name.trim(), default_currency: currency.trim() };
+    const body: OrganizationCreate = { name: name.trim(), default_currency: currency };
     const missing: Record<string, string[]> = {};
     if (body.name === "") missing.name = ["Enter a name for the organization."];
-    if (body.default_currency === "") missing.default_currency = ["Choose the currency the organization works in."];
     setLocal(missing);
     if (Object.keys(missing).length > 0) return;
 
@@ -71,15 +71,14 @@ export function CreateOrganizationForm() {
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="panel flex max-w-xl flex-col gap-4" data-testid="create-organization-form">
       <TextField label="Organization name" name="name" value={name} onChange={setName} required error={local.name ?? problems.byField.name} autoComplete="organization" hint="Shown in the app. Other organizations may use the same name." />
-      <TextField
+      <CurrencyField
         label="Currency"
         name="default_currency"
         value={currency}
         onChange={setCurrency}
         required
-        error={local.default_currency ?? problems.byField.default_currency}
-        autoComplete="off"
-        hint="A three-letter code, such as SEK or EUR. It can be changed only until the first item or order exists."
+        error={problems.byField.default_currency}
+        hint="It can be changed only until the first item or order exists."
       />
       {refused ? <Notice tone="error" testId="creation-refused">This account is not allowed to create organizations.</Notice> : <ErrorSummary messages={problems.general} />}
       {unknownOutcome && (

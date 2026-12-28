@@ -375,7 +375,7 @@ describe("keyboard", () => {
 
     await userEvent.click(combobox());
     await userEvent.type(combobox(), "xyz");
-    expect(combobox()).toHaveValue("Umeå HKxyz");
+    expect(combobox()).toHaveValue("xyz"); // typing over a shown selection replaces it
     await userEvent.keyboard("{Escape}");
 
     expect(combobox()).toHaveValue("Umeå HK");

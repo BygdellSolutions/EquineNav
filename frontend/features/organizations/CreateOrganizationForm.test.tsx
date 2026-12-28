@@ -29,9 +29,13 @@ afterEach(() => {
 
 async function fill(name: string, currency: string) {
   if (name) await userEvent.type(screen.getByLabelText(/Organization name/), name);
-  if (!currency) return;
-  await userEvent.clear(screen.getByLabelText(/Currency/));
-  await userEvent.type(screen.getByLabelText(/Currency/), currency);
+  if (currency) await pickCurrency(currency);
+}
+
+async function pickCurrency(code: string) {
+  await userEvent.clear(screen.getByRole("combobox", { name: /Currency/ }));
+  await userEvent.type(screen.getByRole("combobox", { name: /Currency/ }), code);
+  await userEvent.click(await screen.findByRole("option", { name: new RegExp(`^${code.toUpperCase()} - `) }));
 }
 
 const submit = () => userEvent.click(screen.getByTestId("submit"));
@@ -51,36 +55,30 @@ describe("newRequestKey", () => {
 describe("CreateOrganizationForm", () => {
   it("starts with an empty name and SEK as the currency", () => {
     render(<CreateOrganizationForm />);
-    expect(screen.getByLabelText(/Currency/)).toHaveValue("SEK");
+    expect(screen.getByRole("combobox", { name: /Currency/ })).toHaveValue("SEK - Swedish Krona");
     expect(screen.getByLabelText(/Organization name/)).toHaveValue("");
   });
 
-  it("requires a name and a currency, and sends nothing until both are given", async () => {
+  it("requires a name, and sends nothing until it is given", async () => {
     render(<CreateOrganizationForm />);
-    await userEvent.clear(screen.getByLabelText(/Currency/));
 
     await submit();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByText("Enter a name for the organization.")).toBeInTheDocument();
-    expect(screen.getByText("Choose the currency the organization works in.")).toBeInTheDocument();
-
-    await fill("Fresh Org", "");
-    await submit();
-    expect(fetchMock).not.toHaveBeenCalled(); // a name alone is not enough once the currency is cleared
   });
 
   it("sends exactly the name and the currency (no owner, role or id) with a retry key and the CSRF echo, then navigates to the new organization", async () => {
     fetchMock.mockImplementation(() => reply(201, { id: ID }));
     render(<CreateOrganizationForm />);
 
-    await fill("  Fresh Org  ", " eur ");
+    await fill("  Fresh Org  ", "eur");
     await submit();
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/o/${ID}`));
     const { url, init, body, key } = sent();
     expect(url).toBe("/api/organizations");
     expect(init.method).toBe("POST");
-    expect(body).toEqual({ name: "Fresh Org", default_currency: "eur" }); // trimmed only; the backend normalizes the code
+    expect(body).toEqual({ name: "Fresh Org", default_currency: "EUR" }); // the name trimmed, the chosen code
     expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(init.headers["x-csrf-token"]).toBe("C".repeat(43));
     expect(Object.keys(init.headers).sort()).toEqual(["accept", "content-type", "idempotency-key", "x-csrf-token"]);
@@ -103,14 +101,13 @@ describe("CreateOrganizationForm", () => {
     fetchMock.mockImplementationOnce(() => reply(422, { detail: [{ loc: ["body", "default_currency"], msg: "String should match pattern", type: "string_pattern_mismatch" }] }));
     fetchMock.mockImplementation(() => reply(201, { id: ID }));
     render(<CreateOrganizationForm />);
-    await fill("Fresh Org", "EURO");
+    await fill("Fresh Org", "NOK");
     await submit();
 
     expect(await screen.findByText("String should match pattern")).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
 
-    await userEvent.clear(screen.getByLabelText(/Currency/));
-    await userEvent.type(screen.getByLabelText(/Currency/), "EUR");
+    await pickCurrency("EUR");
     await submit();
     await waitFor(() => expect(assign).toHaveBeenCalled());
     expect(sent(1).key).not.toBe(sent(0).key);

@@ -212,7 +212,7 @@ test.describe("the default currency", () => {
     await signIn(context, FREDRIK);
     await page.goto(settings(ORG_A.id));
 
-    await expect(page.getByLabel("Default currency", { exact: true })).toHaveValue("SEK");
+    await expect(page.getByLabel("Default currency", { exact: true })).toHaveValue("SEK - Swedish Krona");
     await expect(page.getByLabel("Default currency", { exact: true })).toBeDisabled();
     await expect(page.getByText(/can no longer be changed because prices already exist/)).toBeVisible();
 
@@ -240,18 +240,20 @@ test.describe("the default currency", () => {
     await page.getByTestId("submit").click();
     await expect(page.getByTestId("form-error")).toContainText("no default currency");
 
-    // Set the currency in the settings (typed in lower case; stored upper case).
+    // Set the currency in the settings (found by its code).
     await page.goto(settings(world.orgId));
     await expect(page.getByText(/Orders cannot be created until a currency is set/)).toBeVisible();
     await page.getByLabel("Default currency", { exact: true }).fill("eur");
+    await page.getByRole("option", { name: "EUR - Euro" }).click();
     await page.getByTestId("submit").click();
     await expect(page.getByTestId("saved")).toBeVisible();
-    await expect(page.getByLabel("Default currency", { exact: true })).toHaveValue("EUR");
+    await expect(page.getByLabel("Default currency", { exact: true })).toHaveValue("EUR - Euro");
     expect(orgRow(world.orgId, "default_currency")).toBe("EUR");
 
     // Nothing has a price yet, so it is still changeable ...
     await expect(page.getByLabel("Default currency", { exact: true })).toBeEnabled();
     await page.getByLabel("Default currency", { exact: true }).fill("NOK");
+    await page.getByRole("option", { name: "NOK - Norwegian Krone" }).click();
     await page.getByTestId("submit").click();
     await expect(page.getByTestId("saved")).toBeVisible();
     expect(orgRow(world.orgId, "default_currency")).toBe("NOK");
@@ -303,6 +305,7 @@ test.describe("transactions that predate currencies", () => {
 
     // Setting the organization's currency does NOT touch them either.
     await page.getByLabel("Default currency", { exact: true }).fill("SEK");
+    await page.getByRole("option", { name: "SEK - Swedish Krona" }).click();
     await page.getByTestId("submit").click();
     await expect(page.getByTestId("saved")).toBeVisible();
     expect(testRow(`select count(*) from transactions where organization_id = ${sql(world.orgId)} and currency is not null`)).toBe("0");

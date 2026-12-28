@@ -105,12 +105,18 @@ describe("who sees the form", () => {
   });
 });
 
+async function pickCurrency(typed: string, option: string) {
+  await userEvent.clear(screen.getByLabelText("Default currency"));
+  await userEvent.type(screen.getByLabelText("Default currency"), typed);
+  await userEvent.click(await screen.findByRole("option", { name: option }));
+}
+
 describe("saving", () => {
   it("shows the saved values in their boxes", () => {
     mount(A, organization({ legal_name: "Acme AB", city: "Umeå", country_code: "SE" }));
     expect(screen.getByLabelText("Name")).toHaveValue("Fredrik Horse Therapy");
     expect(screen.getByLabelText("Legal name")).toHaveValue("Acme AB");
-    expect(screen.getByLabelText("Default currency")).toHaveValue("SEK");
+    expect(screen.getByLabelText("Default currency")).toHaveValue("SEK - Swedish Krona");
     expect(screen.getByLabelText("City")).toHaveValue("Umeå");
     expect(screen.getByLabelText("Country code")).toHaveValue("SE - Sweden");
   });
@@ -147,26 +153,26 @@ describe("saving", () => {
     expect(mocked.mock.calls[0][2]?.body).toEqual({ legal_name: null, vat_number: null });
   });
 
-  it("sets the first currency as typed and shows the normalized answer", async () => {
+  it("sets the first currency and shows the answer", async () => {
     mocked.mockResolvedValue(ok(organization({ default_currency: "EUR" })));
     mount(A, organization({ default_currency: null }));
 
-    await userEvent.type(screen.getByLabelText("Default currency"), "eur");
+    await pickCurrency("eur", "EUR - Euro");
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
 
-    expect(mocked.mock.calls[0][2]?.body).toEqual({ default_currency: "eur" });
-    await waitFor(() => expect(screen.getByLabelText("Default currency")).toHaveValue("EUR"));
+    expect(mocked.mock.calls[0][2]?.body).toEqual({ default_currency: "EUR" });
+    await waitFor(() => expect(screen.getByLabelText("Default currency")).toHaveValue("EUR - Euro"));
   });
 
-  it("shows a 422 next to its box and keeps what was typed", async () => {
+  it("shows a 422 next to its box and keeps what was chosen", async () => {
     mocked.mockResolvedValue(fail(422, { detail: [{ loc: ["body", "default_currency"], msg: "String should match pattern", type: "x" }] }));
     mount(A, organization({ default_currency: null }));
-    await userEvent.type(screen.getByLabelText("Default currency"), "EURO");
+    await pickCurrency("nok", "NOK - Norwegian Krone");
 
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
 
     expect(await screen.findByTestId("error-default_currency")).toHaveTextContent("String should match pattern");
-    expect(screen.getByLabelText("Default currency")).toHaveValue("EURO");
+    expect(screen.getByLabelText("Default currency")).toHaveValue("NOK - Norwegian Krone");
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
@@ -249,13 +255,12 @@ describe("the default currency", () => {
   it("shows the backend's refusal when the currency was locked by something else in the meantime", async () => {
     mocked.mockResolvedValue(fail(409, { detail: { code: "currency_locked", message: "The default currency can no longer be changed. The catalog already has items." } }));
     mount(A, organization());
-    await userEvent.clear(screen.getByLabelText("Default currency"));
-    await userEvent.type(screen.getByLabelText("Default currency"), "EUR");
+    await pickCurrency("eur", "EUR - Euro");
 
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
 
     expect(await screen.findByTestId("form-error")).toHaveTextContent("can no longer be changed");
-    expect(screen.getByLabelText("Default currency")).toHaveValue("EUR");
+    expect(screen.getByLabelText("Default currency")).toHaveValue("EUR - Euro");
   });
 });
 

@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { CurrencyField } from "@/components/profile/CodeFields";
 import { PROFILE_CONTROLS, ProfileFields } from "@/components/profile/ProfileFields";
 import { useOrgId } from "@/components/shell/org-context";
 import { Button } from "@/components/ui/Button";
@@ -112,7 +113,7 @@ function SettingsForm({ organization }: { organization: Organization }) {
     const body: OrganizationUpdate = {};
     if (state.name !== record.name) body.name = state.name;
     if (blankToNull(state.legal_name) !== record.legal_name) body.legal_name = blankToNull(state.legal_name);
-    if (state.default_currency.trim() !== (record.default_currency ?? "")) body.default_currency = state.default_currency.trim();
+    if (state.default_currency !== (record.default_currency ?? "")) body.default_currency = state.default_currency;
     if (blankToNull(state.timezone.trim()) !== record.timezone) body.timezone = blankToNull(state.timezone.trim());
     Object.assign(body, profileChanges(state.profile, record), sellerChanges(state.seller, record));
     if (Object.keys(body).length === 0) {
@@ -138,14 +139,13 @@ function SettingsForm({ organization }: { organization: Organization }) {
       <SettingsGroup title="Organization" description="Who you are in the app, and the defaults for money and dates.">
       <TextField label="Name" name="name" value={state.name} onChange={(value) => set("name", value)} error={problems.byField.name} autoComplete="off" hint="Shown in the app." />
       <TextField label="Legal name" name="legal_name" value={state.legal_name} onChange={(value) => set("legal_name", value)} error={problems.byField.legal_name} autoComplete="off" hint="For documents, if different from the name." />
-      <TextField
+      <CurrencyField
         label="Default currency"
         name="default_currency"
         value={state.default_currency}
         onChange={(value) => set("default_currency", value)}
         error={problems.byField.default_currency}
         disabled={record.default_currency_locked}
-        autoComplete="off"
         hint={currencyHint(record)}
       />
       <TextField

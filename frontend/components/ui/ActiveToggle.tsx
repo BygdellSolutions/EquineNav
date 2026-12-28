@@ -9,6 +9,8 @@ import { ErrorSummary } from "@/components/ui/ErrorSummary";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { apiFetch } from "@/lib/api/client";
 import { problemsFrom, useMutation } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { COMMON } from "@/lib/i18n/common";
 
 /**
  * Deactivate / reactivate in one request (`PATCH {active}`); records are deactivated, not
@@ -32,6 +34,7 @@ export function ActiveToggle<T extends { active: boolean }>({
   /** More buttons beside the toggle (for example a catalog item's Stock). */
   children?: ReactNode;
 }) {
+  const t = COMMON[useLanguage()];
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -48,7 +51,7 @@ export function ActiveToggle<T extends { active: boolean }>({
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge active={active} />
         <Button type="button" onClick={toggle} disabled={pending} data-testid="toggle-active">
-          {active ? `Deactivate ${noun}` : `Reactivate ${noun}`}
+          {active ? t.deactivate(noun) : t.reactivate(noun)}
         </Button>
         {children}
       </div>

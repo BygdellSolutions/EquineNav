@@ -9,6 +9,8 @@ import { ErrorSummary } from "@/components/ui/ErrorSummary";
 import { Notice } from "@/components/ui/Notice";
 import { apiFetch } from "@/lib/api/client";
 import type { Organization, OrganizationLogo } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { SETTINGS } from "@/lib/i18n/settings";
 import { problemsFrom, useMutation } from "@/lib/forms";
 import { prepareLogo } from "@/lib/logo-picture";
 
@@ -27,6 +29,8 @@ function readAsBase64(file: File): Promise<string> {
 
 /** The logo printed on the organization's invoices, credit notes and receipts. Only the owner may change it. */
 export function LogoSettings({ logo, canEdit }: { logo: OrganizationLogo | null; canEdit: boolean }) {
+  const all = SETTINGS[useLanguage()];
+  const t = all.logo;
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -50,7 +54,7 @@ export function LogoSettings({ logo, canEdit }: { logo: OrganizationLogo | null;
     if (picked === null) return setProblem(null);
     setChosen(picked);
     setPreparing(true);
-    const prepared = await prepareLogo(picked); // too big or not a PNG/JPEG: made into one that fits; otherwise untouched
+    const prepared = await prepareLogo(picked, undefined, all.picture); // too big or not a PNG/JPEG: made into one that fits; otherwise untouched
     setPreparing(false);
     if ("problem" in prepared) {
       setChosen(null);
@@ -84,18 +88,18 @@ export function LogoSettings({ logo, canEdit }: { logo: OrganizationLogo | null;
   }
 
   return (
-    <section className="panel flex max-w-xl flex-col gap-4" aria-label="Logo">
+    <section className="panel flex max-w-xl flex-col gap-4" aria-label={t.title}>
       <div>
-        <h2 className="text-base font-semibold">Logo</h2>
+        <h2 className="text-base font-semibold">{t.title}</h2>
         <p className="text-sm text-muted">
-          Printed at the top of new invoices, credit notes and receipts. An invoice keeps the logo it was issued with, so changing or removing it never alters an issued invoice.
+          {t.text}
         </p>
       </div>
       {logo !== null ? (
         // eslint-disable-next-line @next/next/no-img-element -- a data: URL of the stored PNG; next/image has nothing to optimize
         <img
           src={`data:image/png;base64,${logo.data_base64}`}
-          alt="The organization's logo"
+          alt={t.alt}
           width={logo.width}
           height={logo.height}
           data-testid="logo-preview"
@@ -103,16 +107,16 @@ export function LogoSettings({ logo, canEdit }: { logo: OrganizationLogo | null;
         />
       ) : (
         <p className="text-sm" data-testid="no-logo">
-          No logo yet.
+          {t.none}
         </p>
       )}
       {canEdit ? (
-        <form onSubmit={(event) => void upload(event)} className="flex flex-col gap-3" aria-label="Upload logo">
+        <form onSubmit={(event) => void upload(event)} className="flex flex-col gap-3" aria-label={t.upload}>
           {/* The browser's own file control cannot be styled or reworded, so it is hidden and this button opens it. */}
-          <input ref={input} type="file" accept={ACCEPT} onChange={(event) => void onChoose(event)} data-testid="logo-file" aria-label="Logo file" tabIndex={-1} className="sr-only" />
+          <input ref={input} type="file" accept={ACCEPT} onChange={(event) => void onChoose(event)} data-testid="logo-file" aria-label={t.file} tabIndex={-1} className="sr-only" />
           <div className="flex items-center gap-3">
             <Button type="button" onClick={() => input.current?.click()} disabled={pending || preparing} data-testid="logo-choose">
-              Choose file
+              {t.choose}
             </Button>
             {chosen !== null && (
               <span className="min-w-0 truncate text-sm" data-testid="logo-file-name">
@@ -120,10 +124,10 @@ export function LogoSettings({ logo, canEdit }: { logo: OrganizationLogo | null;
               </span>
             )}
           </div>
-          <span className="text-xs text-muted">A PNG or JPEG. A big picture is made smaller for you. Transparent PNGs work, and a wide or tall logo is scaled to fit.</span>
+          <span className="text-xs text-muted">{t.formats}</span>
           {preparing && (
             <p className="text-sm text-secondary" role="status" data-testid="logo-preparing">
-              Getting the picture ready…
+              {t.preparing}
             </p>
           )}
           {resized !== null && <Notice testId="logo-resized">{resized}</Notice>}
@@ -133,22 +137,22 @@ export function LogoSettings({ logo, canEdit }: { logo: OrganizationLogo | null;
             </div>
           )}
           <ErrorSummary messages={messages} />
-          {notice === "saved" && <Notice testId="logo-saved">Logo saved.</Notice>}
-          {notice === "removed" && <Notice testId="logo-removed">Logo removed.</Notice>}
+          {notice === "saved" && <Notice testId="logo-saved">{t.saved}</Notice>}
+          {notice === "removed" && <Notice testId="logo-removed">{t.removed}</Notice>}
           <div className="flex gap-2">
             <Button type="submit" disabled={pending || preparing || file === null} data-testid="logo-upload">
-              {pending ? "Saving…" : logo !== null ? "Replace logo" : "Upload logo"}
+              {pending ? t.saving : logo !== null ? t.replace : t.upload}
             </Button>
             {logo !== null && (
               <Button type="button" variant="danger" disabled={pending} onClick={() => void remove()} data-testid="logo-remove">
-                Remove logo
+                {t.remove}
               </Button>
             )}
           </div>
         </form>
       ) : (
         <p className="text-sm text-muted" data-testid="logo-read-only">
-          Only the owner can change the logo.
+          {t.ownerOnly}
         </p>
       )}
     </section>

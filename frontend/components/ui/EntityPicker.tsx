@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { FieldShell, type FieldProps } from "@/components/ui/Field";
 import type { ApiResult } from "@/lib/api/errors";
+import { useLanguage } from "@/lib/i18n/language";
+import { COMMON } from "@/lib/i18n/common";
 
 /**
  * Picks ONE record of some kind (a customer, later an item or a custom-field reference).
@@ -55,9 +57,9 @@ function searchIdOf(search: object): number {
 
 const CONTROL = "w-full rounded border border-zinc-400 px-2 py-1 dark:bg-zinc-900 aria-[invalid=true]:border-(--danger)";
 
-function display(entity: PickerEntity | null): string {
+function display(entity: PickerEntity | null, inactiveSuffix: string): string {
   if (entity === null) return "";
-  return entity.inactive ? `${entity.label} (inactive)` : entity.label;
+  return entity.inactive ? `${entity.label} ${inactiveSuffix}` : entity.label;
 }
 
 export function EntityPicker({
@@ -72,7 +74,7 @@ export function EntityPicker({
   onChange,
   search,
   clearable = false,
-  placeholder = "Type to search",
+  placeholder,
 }: FieldProps & {
   /** The current selection (id and what to show for it), or null. */
   value: PickerEntity | null;
@@ -83,6 +85,7 @@ export function EntityPicker({
   readOnly?: boolean;
   placeholder?: string;
 }) {
+  const t = COMMON[useLanguage()];
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const focusWithoutOpening = useRef(false);
@@ -179,8 +182,8 @@ export function EntityPicker({
               autoComplete="off"
               disabled={disabled}
               readOnly={readOnly}
-              placeholder={value === null ? placeholder : undefined}
-              value={query ?? display(value)}
+              placeholder={value === null ? (placeholder ?? t.typeToSearch) : undefined}
+              value={query ?? display(value, t.inactiveSuffix)}
               onChange={(event) => {
                 setQuery(event.target.value);
                 openList();
@@ -203,7 +206,7 @@ export function EntityPicker({
             {clearable && interactive && value !== null && (
               <button
                 type="button"
-                aria-label={`Clear ${label}`}
+                aria-label={t.clearField(label)}
                 onClick={() => {
                   onChange(null);
                   setQuery(null);
@@ -213,7 +216,7 @@ export function EntityPicker({
                 }}
                 className="rounded border border-zinc-400 px-2 py-1 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
               >
-                Clear
+                {t.clear}
               </button>
             )}
           </div>
@@ -223,7 +226,7 @@ export function EntityPicker({
 
           {open && (
             <div className="absolute z-10 mt-1 w-full rounded border border-zinc-300 bg-white shadow dark:border-zinc-700 dark:bg-zinc-900">
-              <ul id={listId} role="listbox" aria-label={`${label} choices`} className="max-h-60 overflow-auto">
+              <ul id={listId} role="listbox" aria-label={t.choices(label)} className="max-h-60 overflow-auto">
                 {entities.map((entity, position) => (
                   <li
                     key={entity.id}
@@ -238,19 +241,19 @@ export function EntityPicker({
                     onClick={() => choose(entity)}
                     className={`cursor-pointer px-2 py-1 text-sm ${position === index ? "bg-zinc-200 dark:bg-zinc-700" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
                   >
-                    {display(entity)}
+                    {display(entity, t.inactiveSuffix)}
                     {entity.detail && <span className="ml-2 text-xs text-zinc-500">{entity.detail}</span>}
                   </li>
                 ))}
               </ul>
               {current === null && (
                 <p role="status" data-testid="picker-status" className="px-2 py-1 text-sm text-zinc-500">
-                  Searching…
+                  {t.searching}
                 </p>
               )}
               {current?.status === "ready" && entities.length === 0 && (
                 <p role="status" data-testid="picker-status" className="px-2 py-1 text-sm text-zinc-500">
-                  No matches
+                  {t.noMatches}
                 </p>
               )}
               {current?.status === "error" && (
@@ -262,7 +265,7 @@ export function EntityPicker({
                     onClick={() => setReload((count) => count + 1)}
                     className="underline"
                   >
-                    Try again
+                    {t.tryAgain}
                   </button>
                 </div>
               )}

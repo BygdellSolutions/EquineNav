@@ -12,8 +12,11 @@ import { TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { apiFetch } from "@/lib/api/client";
 import type { Organization, OrganizationUpdate, ProfileField } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { SETTINGS } from "@/lib/i18n/settings";
+import { COMMON } from "@/lib/i18n/common";
 import { blankToNull, problemsFrom, useMutation } from "@/lib/forms";
-import { PROFILE_FIELDS, PROFILE_LABELS, profileChanges, profileState, type ProfileState } from "@/lib/profile";
+import { PROFILE_FIELDS, profileChanges, profileState, type ProfileState } from "@/lib/profile";
 
 import { YesNo } from "@/components/ui/YesNo";
 import { SELLER_CONTROLS, SellerFields, SettingsGroup, sellerChanges, sellerRows, sellerState, type SellerState } from "./SellerFields";
@@ -37,22 +40,25 @@ export function OrganizationSettings({ organization, canEdit }: { organization: 
 }
 
 function ReadOnlySettings({ organization }: { organization: Organization }) {
+  const language = useLanguage();
+  const t = SETTINGS[language];
+  const common = COMMON[language];
   const rows: [string, string, string | null][] = [
-    ["name", "Name", organization.name],
-    ["legal_name", "Legal name", organization.legal_name],
-    ["default_currency", "Default currency", organization.default_currency],
-    ["timezone", "Time zone", organization.timezone],
-    ...PROFILE_FIELDS.map((field): [string, string, string | null] => [field, PROFILE_LABELS[field], organization[field]]),
-    ...sellerRows(organization),
+    ["name", t.name, organization.name],
+    ["legal_name", t.legalName, organization.legal_name],
+    ["default_currency", t.currency, organization.default_currency],
+    ["timezone", t.timezone, organization.timezone],
+    ...PROFILE_FIELDS.map((field): [string, string, string | null] => [field, common.profile[field], organization[field]]),
+    ...sellerRows(organization, t),
   ];
   return (
     <div className="flex max-w-xl flex-col gap-4">
-      <Notice testId="read-only">Only an owner or admin can change these settings.</Notice>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm" aria-label="Organization settings">
+      <Notice testId="read-only">{t.readOnly}</Notice>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm" aria-label={t.formLabel}>
         {rows.map(([name, label, value]) => (
           <div key={name} className="contents">
             <dt className="font-medium">{label}</dt>
-            <dd data-testid={`setting-${name}`}>{value === null ? <span className="text-zinc-500">Not set</span> : name === "approved_for_f_tax" ? <YesNo yes={value === "Yes"} /> : value}</dd>
+            <dd data-testid={`setting-${name}`}>{value === null ? <span className="text-zinc-500">{common.notSet}</span> : name === "approved_for_f_tax" ? <YesNo yes={value === "Yes"} /> : value}</dd>
           </div>
         ))}
       </dl>
@@ -80,22 +86,23 @@ function toState(organization: Organization): FormState {
   };
 }
 
-function currencyHint(organization: Organization): string {
+function currencyHint(organization: Organization, t: (typeof SETTINGS)["en"]): string {
   if (organization.default_currency === null) {
-    return "Not set yet. Orders cannot be created until a currency is set.";
+    return t.currencyNotSet;
   }
   if (organization.default_currency_locked) {
-    return `Fixed: it can no longer be changed because prices already exist. ${organization.default_currency_lock_reason ?? ""}`.trim();
+    return `${t.currencyFixed} ${organization.default_currency_lock_reason ?? ""}`.trim();
   }
-  return "It can be changed only until the first item or order exists.";
+  return t.currencyChangeable;
 }
 
-function timezoneHint(organization: Organization): string {
-  if (organization.timezone === null) return `Not set: new dates default to today in UTC (${organization.today}). For example Europe/Stockholm.`;
-  return `New dates default to today in this time zone (${organization.today}).`;
+function timezoneHint(organization: Organization, t: (typeof SETTINGS)["en"]): string {
+  if (organization.timezone === null) return t.timezoneNotSet(organization.today);
+  return t.timezoneSet(organization.today);
 }
 
 function SettingsForm({ organization }: { organization: Organization }) {
+  const t = SETTINGS[useLanguage()];
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -135,28 +142,28 @@ function SettingsForm({ organization }: { organization: Organization }) {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex max-w-xl flex-col gap-4" aria-label="Organization settings">
-      <SettingsGroup title="Organization" description="Who you are in the app, and the defaults for money and dates.">
-      <TextField label="Name" name="name" value={state.name} onChange={(value) => set("name", value)} error={problems.byField.name} autoComplete="off" hint="Shown in the app." />
-      <TextField label="Legal name" name="legal_name" value={state.legal_name} onChange={(value) => set("legal_name", value)} error={problems.byField.legal_name} autoComplete="off" hint="For documents, if different from the name." />
+    <form onSubmit={onSubmit} noValidate className="flex max-w-xl flex-col gap-4" aria-label={t.formLabel}>
+      <SettingsGroup title={t.groups.organization[0]} description={t.groups.organization[1]}>
+      <TextField label={t.name} name="name" value={state.name} onChange={(value) => set("name", value)} error={problems.byField.name} autoComplete="off" hint={t.nameHint} />
+      <TextField label={t.legalName} name="legal_name" value={state.legal_name} onChange={(value) => set("legal_name", value)} error={problems.byField.legal_name} autoComplete="off" hint={t.legalNameHint} />
       <CurrencyField
-        label="Default currency"
+        label={t.currency}
         name="default_currency"
         value={state.default_currency}
         onChange={(value) => set("default_currency", value)}
         error={problems.byField.default_currency}
         disabled={record.default_currency_locked}
-        hint={currencyHint(record)}
+        hint={currencyHint(record, t)}
       />
       <TextField
-        label="Time zone"
+        label={t.timezone}
         name="timezone"
         value={state.timezone}
         onChange={(value) => set("timezone", value)}
         error={problems.byField.timezone}
         autoComplete="off"
         list="timezone-suggestions"
-        hint={timezoneHint(record)}
+        hint={timezoneHint(record, t)}
       />
       <datalist id="timezone-suggestions">
         {zones.map((zone) => (
@@ -164,16 +171,16 @@ function SettingsForm({ organization }: { organization: Organization }) {
         ))}
       </datalist>
       </SettingsGroup>
-      <SettingsGroup title="Business profile" description="Your company's address and registration, printed on documents.">
+      <SettingsGroup title={t.groups.profile[0]} description={t.groups.profile[1]}>
         <ProfileFields state={state.profile} onChange={setProfile} errors={problems.byField} />
       </SettingsGroup>
       <SellerFields state={state.seller} onChange={(seller) => set("seller", seller)} errors={problems.byField} />
       <ErrorSummary messages={problems.general} />
-      {notice === "saved" && <Notice testId="saved">Saved.</Notice>}
-      {notice === "unchanged" && <Notice testId="unchanged">No changes to save.</Notice>}
+      {notice === "saved" && <Notice testId="saved">{t.saved}</Notice>}
+      {notice === "unchanged" && <Notice testId="unchanged">{t.noChanges}</Notice>}
       <div>
         <Button type="submit" disabled={pending} data-testid="submit">
-          {pending ? "Saving…" : "Save settings"}
+          {pending ? t.saving : t.save}
         </Button>
       </div>
     </form>

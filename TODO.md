@@ -37,6 +37,13 @@ Test each slice as it is built. Run the final 1,000-user acceptance tests after 
 - [x] An organization on currency "ANA": moved to SEK by the owner 2026-12-28 (database script in the Coolify terminal). Invoice 1001 and its order stay in ANA (issued invoices are frozen). New codes are validated.
 - [ ] A horse shows as "Bob" in one place and "Guppa" in another (PC and phone): cause unknown. Waiting for the horse's history or the audit query.
 
+- [ ] App in Swedish or English (owner request and approval 2026-12-28; design and plan in `docs/superpowers/`). The "Default language" setting appears only when the whole app is translated.
+  - [x] Stage 1: the organization's default language, the app frame, the settings page and the shared form parts.
+  - [ ] Stage 2: customers, horses, journal, follow-ups.
+  - [ ] Stage 3: catalog, inventory, suppliers, orders, invoices, calendar, dashboard.
+  - [ ] Stage 4: history, members, account, support, sign-in and public pages, server messages and mail.
+  - [ ] Stage 5: the setting itself (Swedish by default) with "Document language" under it; Swedish browser tests.
+
 ## Security audit follow-ups (audit 2026-12-20, report in the git-excluded `Security.md`)
 
 Rows 1-9 of the audit are fixed. Still open:

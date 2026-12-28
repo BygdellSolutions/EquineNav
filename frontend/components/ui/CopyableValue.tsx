@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useLanguage } from "@/lib/i18n/language";
+import { COMMON } from "@/lib/i18n/common";
 
 /** A value people need to read out or paste elsewhere (an id): shown in full, selectable, with a Copy button. */
 export function CopyableValue({ label, value, testId, hint }: { label: string; value: string; testId: string; hint?: string }) {
+  const t = COMMON[useLanguage()];
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -23,7 +26,7 @@ export function CopyableValue({ label, value, testId, hint }: { label: string; v
           {value}
         </code>
         <button type="button" onClick={() => void copy()} className="rounded border border-zinc-400 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          {copied ? "Copied" : "Copy"}
+          {copied ? t.copied : t.copy}
         </button>
       </div>
       {hint && <span className="text-xs text-zinc-500">{hint}</span>}

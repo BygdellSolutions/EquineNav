@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useLanguage } from "@/lib/i18n/language";
+import { COMMON } from "@/lib/i18n/common";
 
 /**
  * A pop-up window over the page, built on the browser's own <dialog>: it traps the keyboard focus inside while open, Escape closes it, and
@@ -24,6 +26,7 @@ export function Modal({
   /** For tables: a wider window. */
   wide?: boolean;
 }) {
+  const t = COMMON[useLanguage()];
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const wanted = useRef(open);
@@ -63,7 +66,7 @@ export function Modal({
         <h2 id={titleId} className="text-lg font-semibold">
           {title}
         </h2>
-        <button type="button" onClick={onClose} aria-label="Close" data-testid="modal-close" className="rounded px-2 py-1 text-xl leading-none text-muted hover:bg-surface-hover hover:text-foreground">
+        <button type="button" onClick={onClose} aria-label={t.close} data-testid="modal-close" className="rounded px-2 py-1 text-xl leading-none text-muted hover:bg-surface-hover hover:text-foreground">
           ×
         </button>
       </div>

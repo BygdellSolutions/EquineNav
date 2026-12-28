@@ -49,7 +49,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ or
       </p>
       <RecordMeta record={appointment} people={history.history.people} timeZone={zone} />
       {canWriteRecords(role) ? (
-        <AppointmentForm key={`${appointment.id}-${appointment.version}`} appointment={appointment} zone={zone} people={people} today={formatDay(new Date().toISOString(), zone)} prefill={{ day, start: null, who: null }} />
+        <AppointmentForm key={appointment.id} appointment={appointment} zone={zone} people={people} today={formatDay(new Date().toISOString(), zone)} prefill={{ day, start: null, who: null }} />
       ) : (
         <AppointmentSummary appointment={appointment} zone={zone} language={language} />
       )}

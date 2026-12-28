@@ -20,6 +20,7 @@ All notable changes to `business-platform` will be documented in this file.
 - The bundled PDF fonts, the download filename helper and the PDF errors moved from the invoice module to `app/core/pdf`, so the invoice and journal PDFs share them without the horse module depending on invoicing. Behaviour is unchanged (the same invoice renders byte for byte the same); the invoice layer's source pin was re-pinned without a new template version, and the architecture boundary test now also holds the shared files to the "no database, no domain code" rules.
 
 ### Fixed
+- On a booking, "Saved." and "Draft order made." no longer disappear as soon as the page redraws itself.
 - A currency must be a real ISO 4217 code: any three letters were accepted before (an organization ended up with "ANA"). The new-organization form now starts with SEK.
 - Country code is chosen from a searchable list ("SE - Sweden") on the organization settings, customer and supplier forms, instead of being typed.
 - The currency is chosen the same way ("SEK - Swedish Krona"), on the new-organization form and in the settings.

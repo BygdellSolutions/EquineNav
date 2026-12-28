@@ -71,5 +71,5 @@ export function useMutation() {
     }
   }
 
-  return { pending, error, run };
+  return { pending, error, run, clearError: () => setError(null) };
 }

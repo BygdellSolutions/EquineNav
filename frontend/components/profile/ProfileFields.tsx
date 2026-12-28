@@ -1,6 +1,6 @@
 "use client";
 
-import { CountryField } from "@/components/profile/CountryField";
+import { CountryField } from "@/components/profile/CodeFields";
 import { TextField } from "@/components/ui/Field";
 import type { FieldErrors } from "@/lib/api/errors";
 import type { ProfileField } from "@/lib/api/types";

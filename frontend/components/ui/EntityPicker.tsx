@@ -192,7 +192,11 @@ export function EntityPicker({
                 }
                 if (interactive) openList();
               }}
-              onClick={() => interactive && openList()}
+              onClick={(event) => {
+                if (!interactive) return;
+                if (query === null) event.currentTarget.select(); // typing replaces the shown selection instead of adding to it
+                openList();
+              }}
               onKeyDown={onKeyDown}
               className={CONTROL}
             />

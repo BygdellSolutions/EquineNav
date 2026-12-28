@@ -19,14 +19,38 @@ const entity = (code: string): PickerEntity => ({ id: code, label: CODES.include
 const COUNTRIES = CODES.map(entity).sort((a, b) => a.label.slice(5).localeCompare(b.label.slice(5), "en"));
 
 /** An exact code comes first ("se" is Sweden, not Seychelles), then everything whose code or name contains the text. */
-export function matchingCountries(query: string): PickerEntity[] {
+function matching(entities: PickerEntity[], query: string): PickerEntity[] {
   const term = query.toLowerCase();
-  const found = COUNTRIES.filter((country) => country.label.toLowerCase().includes(term));
+  const found = entities.filter((entity) => entity.label.toLowerCase().includes(term));
   return found.sort((a, b) => Number(b.id.toLowerCase() === term) - Number(a.id.toLowerCase() === term));
 }
+
+export const matchingCountries = (query: string) => matching(COUNTRIES, query);
 
 const search = async (query: string) => ({ ok: true as const, status: 200, data: matchingCountries(query) });
 
 export function CountryField({ value, onChange, ...field }: FieldProps & { value: string; onChange: (code: string) => void }) {
   return <EntityPicker {...field} value={value ? entity(value) : null} onChange={(country) => onChange(country?.id ?? "")} search={search} clearable />;
+}
+
+// The same ISO 4217 list the backend accepts (a test keeps them equal).
+export const CURRENCIES = (
+  "AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY " +
+  "COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR " +
+  "ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK " +
+  "MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF " +
+  "SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU " +
+  "UZS VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG "
+).trim().split(" ");
+
+const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
+const currency = (code: string): PickerEntity => ({ id: code, label: CURRENCIES.includes(code) ? `${code} - ${currencyNames.of(code)}` : code });
+const MONEY = CURRENCIES.map(currency);
+
+export const matchingCurrencies = (query: string) => matching(MONEY, query);
+const searchCurrencies = async (query: string) => ({ ok: true as const, status: 200, data: matchingCurrencies(query) });
+
+/** No "Clear": an organization that has a currency keeps one. */
+export function CurrencyField({ value, onChange, ...field }: FieldProps & { value: string; onChange: (code: string) => void }) {
+  return <EntityPicker {...field} value={value ? currency(value) : null} onChange={(chosen) => onChange(chosen?.id ?? "")} search={searchCurrencies} />;
 }

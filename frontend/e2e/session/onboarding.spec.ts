@@ -32,6 +32,7 @@ test("through the real login page: sign in, create, land in the organization; th
   await page.getByTestId("create-organization-link").click();
   await page.getByLabel(/Organization name/).fill(name);
   await page.getByLabel(/Currency/).fill("EUR");
+  await page.getByRole("option", { name: "EUR - Euro" }).click();
   await page.getByTestId("submit").click();
 
   await expect(page).toHaveURL(UUID_URL);
@@ -91,6 +92,7 @@ test("the operator's grant and revoke take effect immediately for a signed-in us
   adminCli(["revoke-org-creation", "--email", me.email]);
   await page.getByLabel(/Organization name/).fill(unique("Too Late"));
   await page.getByLabel(/Currency/).fill("EUR");
+  await page.getByRole("option", { name: "EUR - Euro" }).click();
   await page.getByTestId("submit").click();
   await expect(page.getByTestId("creation-refused")).toBeVisible();
   expect(me.createdOrganizations()).toEqual([]);

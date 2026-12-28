@@ -26,7 +26,10 @@ function account(options: Parameters<typeof createAccount>[0]): Account {
 
 async function fillAndSubmit(page: import("@playwright/test").Page, name: string, currency: string) {
   await page.getByLabel(/Organization name/).fill(name);
-  await page.getByLabel(/Currency/).fill(currency);
+  if (currency) {
+    await page.getByLabel(/Currency/).fill(currency);
+    await page.getByRole("option", { name: new RegExp(`^${currency.toUpperCase()} - `) }).click();
+  }
   await page.getByTestId("submit").click();
 }
 
@@ -39,7 +42,7 @@ test("a newcomer with the right and no organization creates one, becomes its own
   await expect(page.getByTestId("no-organizations")).toBeVisible();
   await page.getByTestId("create-organization-link").click();
   await expect(page.getByRole("heading", { name: "Create an organization" })).toBeVisible();
-  await expect(page.getByLabel(/Currency/)).toHaveValue("SEK");
+  await expect(page.getByLabel(/Currency/)).toHaveValue("SEK - Swedish Krona");
 
   await fillAndSubmit(page, name, "eur");
 
@@ -140,30 +143,6 @@ test("a newcomer without the right and without organizations is told, and offere
   await page.goto("/");
   await expect(page.getByTestId("no-organizations")).toHaveText("You do not belong to any organization yet.");
   await expect(page.getByTestId("create-organization-link")).toHaveCount(0);
-});
-
-test("the currency starts as SEK; nothing is sent once it is cleared", async ({ page, context }) => {
-  const me = account({ canCreate: true });
-  await signIn(context, me.email);
-  const before = onboardingCounts();
-  let posts = 0;
-  await page.route("**/api/organizations", (route) => {
-    if (route.request().method() === "POST") posts += 1;
-    return route.continue();
-  });
-
-  await page.goto("/organizations/new");
-  await expect(page.getByLabel(/Currency/)).toHaveValue("SEK");
-  await fillAndSubmit(page, unique("No Currency"), "");
-
-  await expect(page.getByText("Choose the currency the organization works in.")).toBeVisible();
-  expect(posts).toBe(0);
-  expect(onboardingCounts()).toBe(before);
-
-  await page.getByLabel(/Currency/).fill("EURO"); // the backend judges the shape
-  await page.getByTestId("submit").click();
-  await expect(page.locator("[aria-invalid=true]")).toBeVisible();
-  expect(onboardingCounts()).toBe(before);
 });
 
 test("a lost response: the retry returns the organization that was already created, not a second one", async ({ page, context }) => {

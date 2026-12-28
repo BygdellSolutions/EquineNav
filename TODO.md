@@ -32,6 +32,11 @@ Test each slice as it is built. Run the final 1,000-user acceptance tests after 
 
 **Later unless required by the launch scope:** advanced supplier purchasing, bank matching/Swish, receipt-printer support, rich journal attachments, advanced admin reporting (A3–A5 and later dashboard items), a cache service and AI. Introduce object storage and PgBouncer when measured needs justify them.
 
+## Reported by the owner 2026-12-28
+
+- [ ] An organization on currency "ANA" (locked: prices exist): the owner runs the database fix in pgAdmin. New codes are validated since this release.
+- [ ] A horse shows as "Bob" in one place and "Guppa" in another (PC and phone): cause unknown. Waiting for the horse's history or the audit query.
+
 ## Security audit follow-ups (audit 2026-12-20, report in the git-excluded `Security.md`)
 
 Rows 1-9 of the audit are fixed. Still open:

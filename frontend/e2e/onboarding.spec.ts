@@ -26,7 +26,7 @@ function account(options: Parameters<typeof createAccount>[0]): Account {
 
 async function fillAndSubmit(page: import("@playwright/test").Page, name: string, currency: string) {
   await page.getByLabel(/Organization name/).fill(name);
-  if (currency) await page.getByLabel(/Currency/).fill(currency);
+  await page.getByLabel(/Currency/).fill(currency);
   await page.getByTestId("submit").click();
 }
 
@@ -39,7 +39,7 @@ test("a newcomer with the right and no organization creates one, becomes its own
   await expect(page.getByTestId("no-organizations")).toBeVisible();
   await page.getByTestId("create-organization-link").click();
   await expect(page.getByRole("heading", { name: "Create an organization" })).toBeVisible();
-  await expect(page.getByLabel(/Currency/)).toHaveValue(""); // nothing assumed
+  await expect(page.getByLabel(/Currency/)).toHaveValue("SEK");
 
   await fillAndSubmit(page, name, "eur");
 
@@ -142,7 +142,7 @@ test("a newcomer without the right and without organizations is told, and offere
   await expect(page.getByTestId("create-organization-link")).toHaveCount(0);
 });
 
-test("the currency must be chosen: nothing is sent without it, and the form never assumes one", async ({ page, context }) => {
+test("the currency starts as SEK; nothing is sent once it is cleared", async ({ page, context }) => {
   const me = account({ canCreate: true });
   await signIn(context, me.email);
   const before = onboardingCounts();
@@ -153,6 +153,7 @@ test("the currency must be chosen: nothing is sent without it, and the form neve
   });
 
   await page.goto("/organizations/new");
+  await expect(page.getByLabel(/Currency/)).toHaveValue("SEK");
   await fillAndSubmit(page, unique("No Currency"), "");
 
   await expect(page.getByText("Choose the currency the organization works in.")).toBeVisible();

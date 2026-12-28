@@ -112,7 +112,7 @@ describe("saving", () => {
     expect(screen.getByLabelText("Legal name")).toHaveValue("Acme AB");
     expect(screen.getByLabelText("Default currency")).toHaveValue("SEK");
     expect(screen.getByLabelText("City")).toHaveValue("Umeå");
-    expect(screen.getByLabelText("Country code")).toHaveValue("SE");
+    expect(screen.getByLabelText("Country code")).toHaveValue("SE - Sweden");
   });
 
   it("sends only what changed, to the organization of the scope, with no organization_id", async () => {

@@ -158,6 +158,11 @@ describe("creating a customer", () => {
   });
 });
 
+async function pickCountry(typed: string, option: string) {
+  await userEvent.type(screen.getByLabelText("Country code"), typed);
+  await userEvent.click(await screen.findByRole("option", { name: option }));
+}
+
 describe("the billing profile", () => {
   it("has a box for each of the seven optional fields, empty for a new customer", () => {
     mount(A);
@@ -173,14 +178,14 @@ describe("the billing profile", () => {
     await userEvent.type(screen.getByLabelText("Name"), "Umeå HK");
     await userEvent.type(screen.getByLabelText("Address line 1"), "Ridvägen 2");
     await userEvent.type(screen.getByLabelText("Address line 2"), "   ");
-    await userEvent.type(screen.getByLabelText("Country code"), "se"); // case and shape are the backend's business
+    await pickCountry("se", "SE - Sweden");
     await userEvent.type(screen.getByLabelText("VAT number"), "SE802000000101");
     await userEvent.click(screen.getByRole("button", { name: "Create customer" }));
 
     expect(mocked.mock.calls[0][2]?.body).toMatchObject({
       address_line1: "Ridvägen 2",
       address_line2: null,
-      country_code: "se",
+      country_code: "SE",
       vat_number: "SE802000000101",
       city: null,
     });
@@ -189,13 +194,13 @@ describe("the billing profile", () => {
   it("shows a backend refusal next to the box it is about and keeps what was typed", async () => {
     mocked.mockResolvedValue(fail(422, { detail: [{ loc: ["body", "country_code"], msg: "String should match pattern", type: "string_pattern_mismatch" }] }));
     mount(A);
-    await userEvent.type(screen.getByLabelText("Country code"), "SWE");
+    await pickCountry("swe", "SE - Sweden");
 
     await userEvent.click(screen.getByRole("button", { name: "Create customer" }));
 
     expect(await screen.findByTestId("error-country_code")).toHaveTextContent("String should match pattern");
     expect(screen.getByLabelText("Country code")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText("Country code")).toHaveValue("SWE");
+    expect(screen.getByLabelText("Country code")).toHaveValue("SE - Sweden");
     expect(screen.queryByTestId("form-error")).toBeNull();
   });
 
@@ -227,11 +232,11 @@ describe("the billing profile", () => {
   it("shows what the backend stored after saving (normalized)", async () => {
     mocked.mockResolvedValue(ok(customer({ country_code: "SE" })));
     mount(A, customer());
-    await userEvent.type(screen.getByLabelText("Country code"), "se");
+    await pickCountry("se", "SE - Sweden");
 
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-    await waitFor(() => expect(screen.getByLabelText("Country code")).toHaveValue("SE"));
+    await waitFor(() => expect(screen.getByLabelText("Country code")).toHaveValue("SE - Sweden"));
   });
 });
 

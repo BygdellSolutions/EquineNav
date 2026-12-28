@@ -178,7 +178,7 @@ def test_a_country_code_must_be_two_letters(client, db_session, country):
     assert org.country_code is None
 
 
-@pytest.mark.parametrize("currency", ["EURO", "SE", "S3K", "12E", "€", "", None])
+@pytest.mark.parametrize("currency", ["EURO", "SE", "S3K", "12E", "€", "ANA", "", None])
 def test_a_currency_must_be_three_letters_and_can_not_be_cleared(client, db_session, currency):
     response, org = patch(client, db_session, {"default_currency": currency})
     assert response.status_code == 422

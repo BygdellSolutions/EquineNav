@@ -73,12 +73,13 @@ test.describe("owner and admin", () => {
     await page.getByLabel("Postal code", { exact: true }).fill("903 26");
     await page.getByLabel("City", { exact: true }).fill("Umeå");
     await page.getByLabel("Country code", { exact: true }).fill("se");
+    await page.getByRole("option", { name: "SE - Sweden", exact: true }).click();
     await page.getByLabel("Registration number", { exact: true }).fill("556000-0001");
     await page.getByLabel("VAT number", { exact: true }).fill("SE556000000101");
     await page.getByTestId("submit").click();
 
     await expect(page.getByTestId("saved")).toBeVisible();
-    await expect(page.getByLabel("Country code", { exact: true })).toHaveValue("SE"); // the stored, normalized value
+    await expect(page.getByLabel("Country code", { exact: true })).toHaveValue("SE - Sweden");
     expect(orgRow(world.orgId, "legal_name || '|' || address_line1 || '|' || address_line2 || '|' || postal_code || '|' || city || '|' || country_code || '|' || registration_number || '|' || vat_number")).toBe(
       "Profile Hästterapi AB|Storgatan 1|c/o Anna|903 26|Umeå|SE|556000-0001|SE556000000101",
     );
@@ -110,19 +111,6 @@ test.describe("owner and admin", () => {
 
     await expect(page.getByTestId("saved")).toBeVisible();
     expect(orgRow(world.orgId, "city is null")).toBe("t");
-  });
-
-  test("a malformed country code is refused by the backend, shown at its box, and nothing is stored", async ({ page, context }) => {
-    world = createWorld({ label: "BadCode" });
-    await signIn(context, world.email);
-    await page.goto(settings(world.orgId));
-    await page.getByLabel("City", { exact: true }).fill("Umeå");
-    await page.getByLabel("Country code", { exact: true }).fill("SWE");
-    await page.getByTestId("submit").click();
-
-    await expect(page.getByTestId("error-country_code")).toBeVisible();
-    await expect(page.getByLabel("Country code", { exact: true })).toHaveValue("SWE"); // what was typed stays
-    expect(orgRow(world.orgId, "(city is null) || '|' || (country_code is null)")).toBe("true|true");
   });
 
   test("an admin can edit as well", async ({ page, context }) => {

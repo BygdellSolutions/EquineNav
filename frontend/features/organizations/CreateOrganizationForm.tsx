@@ -17,8 +17,8 @@ const CONTROLS = ["name", "default_currency"] as const;
  * Create an organization and become its owner. Deliberately small: a name and a currency; the rest of the
  * business profile is completed later in Settings (and invoicing keeps its own checks).
  *
- * The currency is chosen by the person: the field starts empty and nothing is assumed (no SEK, nothing from a
- * country or locale). It is the same typed three-letter code as in Settings; the backend judges it.
+ * The currency field starts as SEK (the owner's decision) and can be changed before creating. It is the same typed
+ * three-letter code as in Settings; the backend judges it.
  *
  * Retrying: each attempt carries a random request key. If the outcome is UNKNOWN (the network failed or the
  * server answered with an error after possibly committing) the same key and the same details are sent again, and
@@ -31,7 +31,7 @@ const CONTROLS = ["name", "default_currency"] as const;
 export function CreateOrganizationForm() {
   const { pending, error, run } = useMutation();
   const [name, setName] = useState("");
-  const [currency, setCurrency] = useState("");
+  const [currency, setCurrency] = useState("SEK");
   const [local, setLocal] = useState<Record<string, string[]>>({});
   const [unknownOutcome, setUnknownOutcome] = useState(false);
   const attempt = useRef<{ key: string; fingerprint: string } | null>(null);
@@ -79,7 +79,7 @@ export function CreateOrganizationForm() {
         required
         error={local.default_currency ?? problems.byField.default_currency}
         autoComplete="off"
-        hint="A three-letter code, for example EUR. It can be changed only until the first item or order exists."
+        hint="A three-letter code, such as SEK or EUR. It can be changed only until the first item or order exists."
       />
       {refused ? <Notice tone="error" testId="creation-refused">This account is not allowed to create organizations.</Notice> : <ErrorSummary messages={problems.general} />}
       {unknownOutcome && (

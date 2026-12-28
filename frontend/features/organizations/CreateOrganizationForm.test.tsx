@@ -29,7 +29,9 @@ afterEach(() => {
 
 async function fill(name: string, currency: string) {
   if (name) await userEvent.type(screen.getByLabelText(/Organization name/), name);
-  if (currency) await userEvent.type(screen.getByLabelText(/Currency/), currency);
+  if (!currency) return;
+  await userEvent.clear(screen.getByLabelText(/Currency/));
+  await userEvent.type(screen.getByLabelText(/Currency/), currency);
 }
 
 const submit = () => userEvent.click(screen.getByTestId("submit"));
@@ -47,14 +49,15 @@ describe("newRequestKey", () => {
 });
 
 describe("CreateOrganizationForm", () => {
-  it("starts empty: no currency is preselected or assumed", () => {
+  it("starts with an empty name and SEK as the currency", () => {
     render(<CreateOrganizationForm />);
-    expect(screen.getByLabelText(/Currency/)).toHaveValue("");
+    expect(screen.getByLabelText(/Currency/)).toHaveValue("SEK");
     expect(screen.getByLabelText(/Organization name/)).toHaveValue("");
   });
 
-  it("requires a name and an explicit currency, and sends nothing until both are given", async () => {
+  it("requires a name and a currency, and sends nothing until both are given", async () => {
     render(<CreateOrganizationForm />);
+    await userEvent.clear(screen.getByLabelText(/Currency/));
 
     await submit();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -63,7 +66,7 @@ describe("CreateOrganizationForm", () => {
 
     await fill("Fresh Org", "");
     await submit();
-    expect(fetchMock).not.toHaveBeenCalled(); // a name alone is not enough: there is no default currency
+    expect(fetchMock).not.toHaveBeenCalled(); // a name alone is not enough once the currency is cleared
   });
 
   it("sends exactly the name and the currency (no owner, role or id) with a retry key and the CSRF echo, then navigates to the new organization", async () => {

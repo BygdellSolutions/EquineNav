@@ -130,7 +130,7 @@ export function AppointmentForm({
   // so the redraw that follows it keeps the message about what was done.
   if (appointment && record && appointment.version > record.version) {
     setRecord(appointment);
-    setState(toState(zone, prefill, appointment));
+    setState(toState(t, zone, prefill, appointment));
     setNotice(null);
     setOrderNotice(null);
     clearError();

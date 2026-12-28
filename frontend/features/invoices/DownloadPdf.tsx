@@ -8,6 +8,9 @@ import { Notice } from "@/components/ui/Notice";
 import { apiDownloadPdf, type DownloadedFile } from "@/lib/api/client";
 import type { ApiError } from "@/lib/api/errors";
 import type { Invoice } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { COMMON } from "@/lib/i18n/common";
+import type { Language } from "@/lib/i18n/types";
 
 /**
  * "Download PDF" for an ISSUED invoice (a draft has no PDF and no control for one).
@@ -27,29 +30,30 @@ export interface PdfFailureText {
 
 const MAX_SHOWN = 8;
 
-export function pdfFailureText(error: ApiError, noun = "invoice"): PdfFailureText {
+export function pdfFailureText(error: ApiError, noun = "invoice", language: Language = "en"): PdfFailureText {
+  const t = COMMON[language].pdf;
   switch (error.kind) {
     case "not_found":
-      return { text: `This ${noun} no longer exists, or you do not have access to it.`, details: [] };
+      return { text: t.gone(t.nouns[noun] ?? noun), details: [] };
     case "conflict":
-      if (error.code === "journal_entry_not_final") return { text: "Only a finalized entry has a PDF. Reload the page to see the entry's current state.", details: [] };
-      if (error.code === "invoice_not_issued") return { text: "Only an issued invoice has a PDF. Reload the page to see the invoice's current state.", details: [] };
+      if (error.code === "journal_entry_not_final") return { text: t.entryNotFinal, details: [] };
+      if (error.code === "invoice_not_issued") return { text: t.invoiceNotIssued, details: [] };
       return { text: error.message, details: [] };
     case "validation":
       if (error.code === "unsupported_characters") {
         const shown = (error.characters ?? []).slice(0, MAX_SHOWN).map((c) => `${c.character}: ${c.reason}`);
         const more = (error.totalCharacters ?? shown.length) - shown.length;
-        if (more > 0) shown.push(`and ${more} more`);
+        if (more > 0) shown.push(t.more(more));
         return { text: error.message, details: shown };
       }
       return { text: error.message, details: [] };
     case "unauthorized":
-      return { text: "You are not signed in.", details: [] };
+      return { text: t.signedOut, details: [] };
     case "forbidden":
       return { text: error.message, details: [] };
     case "network":
     case "server":
-      return { text: "The PDF could not be prepared right now. Nothing was changed; try again.", details: [] };
+      return { text: t.failed, details: [] };
     default:
       return { text: error.message, details: [] };
   }
@@ -69,8 +73,11 @@ function saveFile(file: DownloadedFile) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function DownloadPdf({ invoice, path, label = "Download PDF", tonal = false, noun }: { invoice: Pick<Invoice, "id" | "status">; path?: string; label?: string; /** What is downloaded, for the failure messages ("entry"); an invoice by default. */ noun?: string; /** The invoice's own action row: drawn like the buttons beside it. */ tonal?: boolean }) {
+export function DownloadPdf({ invoice, path, label, tonal = false, noun }: { invoice: Pick<Invoice, "id" | "status">; path?: string; label?: string; /** What is downloaded, for the failure messages ("entry"); an invoice by default. */ noun?: string; /** The invoice's own action row: drawn like the buttons beside it. */ tonal?: boolean }) {
   const orgId = useOrgId();
+  const language = useLanguage();
+  const common = COMMON[language];
+  const t = common.pdf;
   const [preparing, setPreparing] = useState(false);
   const [failure, setFailure] = useState<PdfFailureText | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -96,7 +103,7 @@ export function DownloadPdf({ invoice, path, label = "Download PDF", tonal = fal
         saveFile(result.data);
         setDone(result.data.filename);
       } else {
-        setFailure(pdfFailureText(result.error, noun));
+        setFailure(pdfFailureText(result.error, noun, language));
       }
     } catch {
       // Only a cancelled request throws (the screen was left): there is nobody to tell.
@@ -107,15 +114,15 @@ export function DownloadPdf({ invoice, path, label = "Download PDF", tonal = fal
   }
 
   return (
-    <section aria-label="PDF" data-testid="pdf" className="flex flex-col gap-2">
+    <section aria-label={t.section} data-testid="pdf" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant={tonal ? "tonal" : undefined} disabled={preparing} aria-busy={preparing} onClick={() => void download()} data-testid="download-pdf">
           {tonal && <ButtonIcon path={ICONS.download} />}
-          {preparing ? "Preparing PDF…" : failure ? "Try again" : label}
+          {preparing ? t.preparing : failure ? common.tryAgain : (label ?? t.download)}
         </Button>
         {done && (
           <span role="status" data-testid="pdf-done" className="text-sm text-zinc-600 dark:text-zinc-400">
-            Downloaded {done}.
+            {t.downloaded(done)}
           </span>
         )}
       </div>

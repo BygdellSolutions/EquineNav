@@ -15,20 +15,23 @@ import { TONE } from "@/lib/status";
 import { formatDay } from "@/lib/timestamps";
 
 import { DownloadPdf } from "./DownloadPdf";
+import { COMMON } from "@/lib/i18n/common";
+import type { Language } from "@/lib/i18n/types";
 
 const CONTROLS = ["to", "subject", "note", "reminder_due_date", "reminder_fee"] as const;
 const DATE = "rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-900";
 
 /** What a failed attempt means to the person, in plain words (the code is the backend's short word, never the provider's text). */
-export function failureText(code: string | null): string {
+export function failureText(code: string | null, language: Language = "en"): string {
+  const t = COMMON[language].emailFailure;
   switch (code) {
     case "rejected":
-      return "The email address was refused. Check it and try again.";
+      return t.rejected;
     case "rate_limited":
     case "unavailable":
-      return "The email service did not accept it just now. Try again in a moment.";
+      return t.unavailable;
     default:
-      return "Email sending is not working right now. Download the PDF and send it yourself, or try again later.";
+      return t.broken;
   }
 }
 

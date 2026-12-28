@@ -113,12 +113,22 @@ export function AppointmentForm({
 }) {
   const orgId = useOrgId();
   const router = useRouter();
-  const { pending, error, run } = useMutation();
+  const { pending, error, run, clearError } = useMutation();
   const [record, setRecord] = useState<Appointment | undefined>(appointment);
   const [state, setState] = useState<FormState>(() => toState(zone, prefill, appointment));
   const [local, setLocal] = useState<string[]>([]);
   const [notice, setNotice] = useState<"saved" | "unchanged" | null>(null);
   const [orderNotice, setOrderNotice] = useState<string | null>(null);
+
+  // A newer version from the server (someone else's change, after Reload) replaces the form. Our own save already holds its version,
+  // so the redraw that follows it keeps the message about what was done.
+  if (appointment && record && appointment.version > record.version) {
+    setRecord(appointment);
+    setState(toState(zone, prefill, appointment));
+    setNotice(null);
+    setOrderNotice(null);
+    clearError();
+  }
 
   const problems = problemsFrom(error, CONTROLS);
   const stale = error?.kind === "conflict" && error.code === "stale_record";

@@ -16,13 +16,10 @@ import type { Customer, CustomerCreate, CustomerType, CustomerUpdate } from "@/l
 import { blankToNull, problemsFrom, useMutation } from "@/lib/forms";
 import { profileBody, profileChanges, profileState, type ProfileState } from "@/lib/profile";
 import type { ProfileField } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { CUSTOMERS } from "@/lib/i18n/customers";
 
 const CONTROLS = ["customer_type", "name", "email", "phone", "active", "default_discount_percent", ...PROFILE_CONTROLS] as const;
-
-const TYPES = [
-  { value: "person", label: "Person" },
-  { value: "company", label: "Company" },
-];
 
 interface FormState {
   customer_type: CustomerType;
@@ -53,6 +50,12 @@ function toState(customer?: Customer): FormState {
  * the URL.
  */
 export function CustomerForm({ customer, canSetDiscount = false, actions }: { customer?: Customer; canSetDiscount?: boolean; /** Buttons shown beside "Deactivate customer" (an existing customer only). */ actions?: ReactNode }) {
+  const all = CUSTOMERS[useLanguage()];
+  const t = all.form;
+  const types = [
+    { value: "person", label: all.types.person },
+    { value: "company", label: all.types.company },
+  ];
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -113,46 +116,45 @@ export function CustomerForm({ customer, canSetDiscount = false, actions }: { cu
         <ActiveToggle<Customer>
           path={`/customers/${record.id}`}
           active={record.active}
-          noun="customer"
+          noun={t.noun}
           onChanged={(updated) => setRecord((current) => (current ? { ...current, active: updated.active, updated_at: updated.updated_at } : updated))}
         >
           {actions}
         </ActiveToggle>
       )}
-      <form onSubmit={onSubmit} noValidate className="panel flex flex-col gap-4" aria-label={record ? "Edit customer" : "New customer"}>
-        <SelectField label="Type" name="customer_type" value={state.customer_type} onChange={(value) => set("customer_type", value as CustomerType)} options={TYPES} error={problems.byField.customer_type} />
-        <TextField label="Name" name="name" value={state.name} onChange={(value) => set("name", value)} error={problems.byField.name} autoComplete="off" />
-        <TextField label="Email" name="email" value={state.email} onChange={(value) => set("email", value)} error={problems.byField.email} inputMode="email" autoComplete="off" />
-        <TextField label="Phone" name="phone" value={state.phone} onChange={(value) => set("phone", value)} error={problems.byField.phone} inputMode="tel" autoComplete="off" />
+      <form onSubmit={onSubmit} noValidate className="panel flex flex-col gap-4" aria-label={record ? t.edit : all.new}>
+        <SelectField label={all.columns.type} name="customer_type" value={state.customer_type} onChange={(value) => set("customer_type", value as CustomerType)} options={types} error={problems.byField.customer_type} />
+        <TextField label={all.columns.name} name="name" value={state.name} onChange={(value) => set("name", value)} error={problems.byField.name} autoComplete="off" />
+        <TextField label={all.columns.email} name="email" value={state.email} onChange={(value) => set("email", value)} error={problems.byField.email} inputMode="email" autoComplete="off" />
+        <TextField label={all.columns.phone} name="phone" value={state.phone} onChange={(value) => set("phone", value)} error={problems.byField.phone} inputMode="tel" autoComplete="off" />
         {canSetDiscount ? (
           <DecimalField
-            label="Default discount %"
+            label={t.discount}
             name="default_discount_percent"
             value={state.discount}
             onChange={(value) => set("discount", value)}
             error={problems.byField.default_discount_percent}
-            hint="Applied to catalog items for this customer, after any campaign discount. Leave empty for none."
+            hint={t.discountHint}
           />
         ) : (
           <p className="text-sm" data-testid="discount-read-only">
-            Default discount: {record?.default_discount_percent ? `${record.default_discount_percent} %` : "none"}{" "}
-            <span className="text-zinc-500">(an owner or admin sets it)</span>
+            {t.discountReadOnly(record?.default_discount_percent ?? null)} <span className="text-zinc-500">{t.discountWho}</span>
           </p>
         )}
         <fieldset className="flex flex-col gap-4">
-          <legend className="pb-1 text-sm font-medium">Billing details</legend>
+          <legend className="pb-1 text-sm font-medium">{t.billing}</legend>
           <ProfileFields state={state.profile} onChange={setProfile} errors={problems.byField} />
         </fieldset>
-        {!record && <CheckboxField label="Active" name="active" checked={state.active} onChange={(checked) => set("active", checked)} error={problems.byField.active} />}
+        {!record && <CheckboxField label={t.active} name="active" checked={state.active} onChange={(checked) => set("active", checked)} error={problems.byField.active} />}
         <ErrorSummary messages={problems.general} />
-        {notice === "saved" && <Notice testId="saved">Saved.</Notice>}
-        {notice === "unchanged" && <Notice testId="unchanged">No changes to save.</Notice>}
+        {notice === "saved" && <Notice testId="saved">{t.saved}</Notice>}
+        {notice === "unchanged" && <Notice testId="unchanged">{t.noChanges}</Notice>}
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={pending} data-testid="submit">
-            {pending ? "Saving…" : record ? "Save changes" : "Create customer"}
+            {pending ? t.saving : record ? t.save : t.create}
           </Button>
           <Link href={`/o/${orgId}/customers`} className={SECONDARY_LINK}>
-            {record ? "Back to customers" : "Cancel"}
+            {record ? all.back : t.cancel}
           </Link>
         </div>
       </form>

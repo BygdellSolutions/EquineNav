@@ -1,9 +1,9 @@
 import type { JournalMark, MarkSide, MarkTool } from "@/lib/api/types";
+import { JOURNAL } from "@/lib/i18n/journal";
+import type { Language } from "@/lib/i18n/types";
 
 /** How many points each tool has (the backend refuses any other number). */
 export const POINTS_OF: Record<MarkTool, number> = { line: 2, arrow: 2, x: 1, o: 1 };
-export const TOOL_LABELS: Record<MarkTool, string> = { line: "Line", arrow: "Arrow", x: "X", o: "O" };
-export const SIDE_LABELS: Record<MarkSide, string> = { left: "Left side", right: "Right side" };
 export const MAX_MARKS = 200;
 const HISTORY_LIMIT = 100;
 /** A drag shorter than this (a fraction of the diagram) is a click, not a line. */
@@ -111,4 +111,4 @@ export function newMark(tool: MarkTool, side: MarkSide, points: number[][]): Jou
 export const length = (mark: JournalMark): number => (mark.points.length < 2 ? 0 : Math.hypot(mark.points[1][0] - mark.points[0][0], mark.points[1][1] - mark.points[0][1]));
 
 /** What a mark is, for the marks list. The side is the list's heading and the place is on the picture, so neither is repeated. */
-export const describe = (mark: JournalMark): string => TOOL_LABELS[mark.tool];
+export const describe = (mark: JournalMark, language: Language = "en"): string => JOURNAL[language].tools[mark.tool];

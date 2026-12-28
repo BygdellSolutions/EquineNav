@@ -1,6 +1,8 @@
 import type { PickerEntity, PickerSearch } from "@/components/ui/EntityPicker";
 import { apiFetch } from "@/lib/api/client";
 import type { Customer, CustomerRef } from "@/lib/api/types";
+import { CUSTOMERS } from "@/lib/i18n/customers";
+import type { Language } from "@/lib/i18n/types";
 
 /** How many choices one search shows; typing narrows it. */
 export const CUSTOMER_CHOICES = 20;
@@ -16,7 +18,7 @@ export function customerEntity(ref: CustomerRef): PickerEntity {
  * also find records of a customer that has since been deactivated. Which customers an
  * organization has is decided by the backend: this only asks.
  */
-export function customerSearch(orgId: string, options: { activeOnly: boolean }): PickerSearch {
+export function customerSearch(orgId: string, options: { activeOnly: boolean; language?: Language }): PickerSearch {
   return async (query, signal) => {
     const params = new URLSearchParams({ limit: String(CUSTOMER_CHOICES) });
     if (options.activeOnly) params.set("active", "true");
@@ -30,7 +32,7 @@ export function customerSearch(orgId: string, options: { activeOnly: boolean }):
       data: result.data.map((customer) => ({
         id: customer.id,
         label: customer.name,
-        detail: customer.email ?? customer.customer_type,
+        detail: customer.email ?? CUSTOMERS[options.language ?? "en"].listTypes[customer.customer_type],
         inactive: !customer.active,
       })),
     };

@@ -5,11 +5,13 @@ import Link from "next/link";
 import { DecimalText } from "@/components/ui/DecimalText";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { OrderCells, OrderHeaders } from "@/components/history/OrderColumns";
-import { PAYMENT_METHODS } from "@/features/invoices/payment-labels";
 import type { InvoiceStateOfOrder, TransactionSummary } from "@/lib/api/types";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { CUSTOMERS } from "@/lib/i18n/customers";
+import { COMMON } from "@/lib/i18n/common";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: TransactionSummary) => SortValue> = {
@@ -19,8 +21,6 @@ const SORT_COLUMNS: Record<string, (r: TransactionSummary) => SortValue> = {
   lines: (r) => ({ number: r.line_count }),
   total: (r) => ({ decimal: r.totals.gross_amount }),
 };
-
-const METHOD_LABELS = Object.fromEntries(PAYMENT_METHODS.map((method) => [method.value, method.label]));
 
 /**
  * The orders billed to a customer, newest first (the most recent `shown`; the Orders list has all of them): date,
@@ -44,12 +44,15 @@ export function CustomerOrders({
   const invoiceOf = new Map(invoices.map((state) => [state.transaction_id, state]));
   const allOrders = `/o/${orgId}/transactions?billing_customer_id=${customerId}`;
 
+  const language = useLanguage();
+  const t = CUSTOMERS[language].orders;
+  const methods = COMMON[language].paymentMethods;
   const sorted = useSortedRows(orders, SORT_COLUMNS);
   return (
-    <CollapsibleSection title={hasMore ? "Latest orders" : "Orders"} count={orders.length} testId="customer-orders" toggleTestId="orders-toggle" bare={bare}>
+    <CollapsibleSection title={hasMore ? t.latest : t.title} count={orders.length} testId="customer-orders" toggleTestId="orders-toggle" bare={bare}>
       {orders.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-orders">
-          No orders yet.
+          {t.none}
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -57,9 +60,9 @@ export function CustomerOrders({
             <thead>
               <tr className="border-b border-zinc-300 dark:border-zinc-700">
                 <OrderHeaders header={sorted.header} />
-                <th className="py-1 pr-4">Invoice / payment</th>
-                <SortHeader label="Lines" {...sorted.header("lines")} align="right" />
-                <SortHeader label="Total" {...sorted.header("total")} align="right" last />
+                <th className="py-1 pr-4">{t.invoicePayment}</th>
+                <SortHeader label={t.lines} {...sorted.header("lines")} align="right" />
+                <SortHeader label={t.total} {...sorted.header("total")} align="right" last />
               </tr>
             </thead>
             <tbody>
@@ -71,18 +74,19 @@ export function CustomerOrders({
                     <td className="py-1 pr-4" data-testid="customer-order-invoice">
                       {order.paid_at !== null ? (
                         <span data-testid="customer-order-paid">
-                          Paid directly{order.payment_method ? ` · ${METHOD_LABELS[order.payment_method] ?? order.payment_method}` : ""}
-                          {order.receipt_number_text && ` · receipt ${order.receipt_number_text}`}
+                          {t.paidDirectly}
+                          {order.payment_method ? ` · ${methods[order.payment_method] ?? order.payment_method}` : ""}
+                          {order.receipt_number_text && ` · ${t.receipt(order.receipt_number_text)}`}
                         </span>
                       ) : invoice && invoice.state !== "none" && invoice.invoice_id ? (
                         <Link href={`/o/${orgId}/invoices/${invoice.invoice_id}`} className="underline">
-                          {invoice.state === "draft" ? "Draft invoice" : `Invoice ${invoice.number_text ?? ""}`}
-                          {invoice.state === "partly" && " (partly; the rest when delivered)"}
+                          {invoice.state === "draft" ? t.draftInvoice : t.invoice(invoice.number_text ?? "")}
+                          {invoice.state === "partly" && ` ${t.partly}`}
                         </Link>
                       ) : invoice?.state === "waiting" ? (
-                        <span className="text-zinc-500">Waiting for delivery</span>
+                        <span className="text-zinc-500">{t.waiting}</span>
                       ) : order.status === "completed" ? (
-                        <span className="text-zinc-500">Not invoiced yet</span>
+                        <span className="text-zinc-500">{t.notInvoiced}</span>
                       ) : (
                         <span className="text-zinc-500">—</span>
                       )}
@@ -100,7 +104,7 @@ export function CustomerOrders({
       )}
       {hasMore && (
         <Link href={allOrders} className="text-sm underline" data-testid="all-customer-orders">
-          All orders of this customer
+          {t.all}
         </Link>
       )}
     </CollapsibleSection>

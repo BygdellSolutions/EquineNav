@@ -12,6 +12,8 @@ import { apiFetch } from "@/lib/api/client";
 import type { HorseNote } from "@/lib/api/types";
 import { problemsFrom, useMutation } from "@/lib/forms";
 import { formatDay } from "@/lib/timestamps";
+import { useLanguage } from "@/lib/i18n/language";
+import { HORSES } from "@/lib/i18n/horses";
 
 const CONTROLS = ["body"] as const;
 
@@ -20,6 +22,7 @@ const CONTROLS = ["body"] as const;
  * records add, edit and delete notes (each step is in the horse's history); everyone else reads them.
  */
 export function HorseNotes({ horseId, notes, canWrite, timeZone, bare = false }: { horseId: string; notes: HorseNote[]; canWrite: boolean; timeZone: string | null; bare?: boolean }) {
+  const t = HORSES[useLanguage()].notes;
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -50,14 +53,14 @@ export function HorseNotes({ horseId, notes, canWrite, timeZone, bare = false }:
   }
 
   return (
-    <section aria-label="Notes" data-testid="horse-notes" className={bare ? "flex flex-col gap-3" : "panel flex max-w-3xl flex-col gap-3"}>
-      {!bare && <h2 className="text-lg font-semibold">Notes</h2>}
+    <section aria-label={t.title} data-testid="horse-notes" className={bare ? "flex flex-col gap-3" : "panel flex max-w-3xl flex-col gap-3"}>
+      {!bare && <h2 className="text-lg font-semibold">{t.title}</h2>}
       {canWrite && (
-        <form onSubmit={add} noValidate aria-label="Add note" className="flex flex-col gap-2">
-          <TextAreaField label="New note" name="body" value={draft} onChange={setDraft} error={editing === null ? problems.byField.body : undefined} />
+        <form onSubmit={add} noValidate aria-label={t.addForm} className="flex flex-col gap-2">
+          <TextAreaField label={t.newNote} name="body" value={draft} onChange={setDraft} error={editing === null ? problems.byField.body : undefined} />
           <div>
             <Button type="submit" disabled={pending || draft.trim() === ""} data-testid="add-note">
-              {pending ? "Saving…" : "Add note"}
+              {pending ? t.saving : t.add}
             </Button>
           </div>
         </form>
@@ -65,30 +68,30 @@ export function HorseNotes({ horseId, notes, canWrite, timeZone, bare = false }:
       <ErrorSummary messages={problems.general} />
       {notes.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-notes">
-          No notes yet.
+          {t.none}
         </p>
       ) : (
         // Collapsed until asked for, so a long log never pushes the page down; adding a note above stays open.
         <details data-testid="notes-toggle">
-          <summary className="cursor-pointer select-none text-sm text-zinc-700 underline dark:text-zinc-300">Show notes ({notes.length})</summary>
+          <summary className="cursor-pointer select-none text-sm text-zinc-700 underline dark:text-zinc-300">{t.show(notes.length)}</summary>
         <ul className="mt-2 flex flex-col gap-2">
           {notes.map((note) => (
             <li key={note.id} data-testid="horse-note" className="rounded border border-zinc-200 p-3 dark:border-zinc-800">
               <div className="mb-1 text-xs text-zinc-500">
-                {formatDay(note.created_at, timeZone)} · {note.created_by_name ?? "not recorded"}
+                {formatDay(note.created_at, timeZone)} · {note.created_by_name ?? t.notRecorded}
                 {note.updated_at !== note.created_at && note.updated_by && (
-                  <> · changed {formatDay(note.updated_at, timeZone)} by {note.updated_by_name ?? "not recorded"}</>
+                  <> · {t.changed(formatDay(note.updated_at, timeZone), note.updated_by_name ?? t.notRecorded)}</>
                 )}
               </div>
               {editing?.id === note.id ? (
-                <form onSubmit={save} noValidate aria-label="Edit note" className="flex flex-col gap-2">
-                  <TextAreaField label="Note" name="body" value={editing.body} onChange={(body) => setEditing({ id: note.id, body })} error={problems.byField.body} />
+                <form onSubmit={save} noValidate aria-label={t.editForm} className="flex flex-col gap-2">
+                  <TextAreaField label={t.note} name="body" value={editing.body} onChange={(body) => setEditing({ id: note.id, body })} error={problems.byField.body} />
                   <div className="flex gap-2">
                     <Button type="submit" disabled={pending || editing.body.trim() === ""} data-testid="save-note">
-                      Save
+                      {t.save}
                     </Button>
                     <Button type="button" disabled={pending} onClick={() => setEditing(null)}>
-                      Cancel
+                      {t.cancel}
                     </Button>
                   </div>
                 </form>
@@ -100,9 +103,9 @@ export function HorseNotes({ horseId, notes, canWrite, timeZone, bare = false }:
                   {canWrite && (
                     <div className="mt-2 flex gap-2">
                       <Button type="button" disabled={pending} onClick={() => setEditing({ id: note.id, body: note.body })} data-testid="edit-note">
-                        Edit
+                        {t.edit}
                       </Button>
-                      <ConfirmButton label="Delete" question="Delete this note? It stays in the horse's history." confirmLabel="Yes, delete" disabled={pending} onConfirm={() => void remove(note.id)} testId="delete-note" />
+                      <ConfirmButton label={t.delete} question={t.deleteQuestion} confirmLabel={t.confirmDelete} disabled={pending} onConfirm={() => void remove(note.id)} testId="delete-note" />
                     </div>
                   )}
                 </>

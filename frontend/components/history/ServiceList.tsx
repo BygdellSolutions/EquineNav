@@ -9,6 +9,8 @@ import { formatDay } from "@/lib/timestamps";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { HISTORY } from "@/lib/i18n/history";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: ServiceRecord) => SortValue> = {
@@ -26,12 +28,13 @@ const SORT_COLUMNS: Record<string, (r: ServiceRecord) => SortValue> = {
  * and a link to the transaction. Amounts are the backend's strings; times are shown in the organization's zone.
  */
 export function ServiceList({ orgId, services, timeZone, title, bare = false }: { orgId: string; services: ServiceRecord[]; timeZone: string | null; title: string; bare?: boolean }) {
+  const t = HISTORY[useLanguage()];
   const sorted = useSortedRows(services, SORT_COLUMNS);
   const body = (
     <>
       {services.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-services">
-          No services yet.
+          {t.noServices}
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -39,10 +42,10 @@ export function ServiceList({ orgId, services, timeZone, title, bare = false }: 
             <thead>
               <tr className="border-b border-zinc-300 dark:border-zinc-700">
                 <OrderHeaders header={sorted.header} />
-                <SortHeader label="Service" {...sorted.header("service")} />
-                <SortHeader label="For" {...sorted.header("for")} />
-                <SortHeader label="By" {...sorted.header("by")} />
-                <SortHeader label="Amount" {...sorted.header("amount")} align="right" last />
+                <SortHeader label={t.service} {...sorted.header("service")} />
+                <SortHeader label={t.for} {...sorted.header("for")} />
+                <SortHeader label={t.performedBy} {...sorted.header("by")} />
+                <SortHeader label={t.amount} {...sorted.header("amount")} align="right" last />
               </tr>
             </thead>
             <tbody>
@@ -53,8 +56,8 @@ export function ServiceList({ orgId, services, timeZone, title, bare = false }: 
                     {service.description}
                     {service.notes && <span className="block text-xs italic text-zinc-500">{service.notes}</span>}
                   </td>
-                  <td className="py-1 pr-4">{service.subject_label ?? <span className="text-zinc-500">no longer exists</span>}</td>
-                  <td className="py-1 pr-4">{service.performed_by_name ?? <span className="text-zinc-500">not recorded</span>}</td>
+                  <td className="py-1 pr-4">{service.subject_label ?? <span className="text-zinc-500">{t.noLongerExists}</span>}</td>
+                  <td className="py-1 pr-4">{service.performed_by_name ?? <span className="text-zinc-500">{t.notRecorded}</span>}</td>
                   <td className="py-1 text-right">
                     <DecimalText value={service.gross_amount} /> {service.currency ?? ""}
                   </td>

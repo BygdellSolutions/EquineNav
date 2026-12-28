@@ -9,6 +9,8 @@ import { HorseDocuments } from "@/features/horses/HorseDocuments";
 import { HorseNotes } from "@/features/horses/HorseNotes";
 import { HorseJournalSection } from "@/features/journal/HorseJournalSection";
 import type { HorseDocument, HorseNote, JournalSummary, ServiceRecord } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { HORSES } from "@/lib/i18n/horses";
 
 type Window = "journal" | "documents" | "notes" | "services";
 
@@ -39,6 +41,7 @@ export function HorseDialogs({
   canWrite: boolean;
   timeZone: string | null;
 }) {
+  const t = HORSES[useLanguage()];
   const [open, setOpen] = useState<Window | null>(null);
   const close = () => setOpen(null);
   return (
@@ -46,34 +49,34 @@ export function HorseDialogs({
       {journal !== null && (
         <Button type="button" variant="tonal" onClick={() => setOpen("journal")} data-testid="open-journal">
           <ButtonIcon path={ICONS.journal} />
-          {`Journal (${journal.length}${journalHasMore ? "+" : ""})`}
+          {t.dialogs.journalButton(`${journal.length}${journalHasMore ? "+" : ""}`)}
         </Button>
       )}
       <Button type="button" variant="tonal" onClick={() => setOpen("documents")} data-testid="open-documents">
         <ButtonIcon path={ICONS.document} />
-        {`Documents (${documents.length})`}
+        {t.dialogs.documentsButton(documents.length)}
       </Button>
       <Button type="button" variant="tonal" onClick={() => setOpen("notes")} data-testid="open-notes">
         <ButtonIcon path={ICONS.note} />
-        {`Notes (${notes.length})`}
+        {t.dialogs.notesButton(notes.length)}
       </Button>
       <Button type="button" variant="tonal" onClick={() => setOpen("services")} data-testid="open-services">
         <ButtonIcon path={ICONS.service} />
-        {`Services performed (${services.length})`}
+        {t.dialogs.servicesButton(services.length)}
       </Button>
       {journal !== null && (
-        <Modal open={open === "journal"} onClose={close} title="Journal of visits and treatments" testId="journal-dialog" wide>
+        <Modal open={open === "journal"} onClose={close} title={t.dialogs.journal} testId="journal-dialog" wide>
           <HorseJournalSection orgId={orgId} horseId={horseId} entries={journal} hasMore={journalHasMore} timeZone={timeZone} bare />
         </Modal>
       )}
-      <Modal open={open === "documents"} onClose={close} title="Documents" testId="documents-dialog">
+      <Modal open={open === "documents"} onClose={close} title={t.documents.title} testId="documents-dialog">
         <HorseDocuments horseId={horseId} documents={documents} canWrite={canWrite} timeZone={timeZone} bare />
       </Modal>
-      <Modal open={open === "notes"} onClose={close} title="Notes" testId="notes-dialog">
+      <Modal open={open === "notes"} onClose={close} title={t.notes.title} testId="notes-dialog">
         <HorseNotes horseId={horseId} notes={notes} canWrite={canWrite} timeZone={timeZone} bare />
       </Modal>
-      <Modal open={open === "services"} onClose={close} title="Services performed on this horse" testId="services-dialog" wide>
-        <ServiceList orgId={orgId} services={services} timeZone={timeZone} title="Services performed on this horse" bare />
+      <Modal open={open === "services"} onClose={close} title={t.dialogs.services} testId="services-dialog" wide>
+        <ServiceList orgId={orgId} services={services} timeZone={timeZone} title={t.dialogs.services} bare />
       </Modal>
     </>
   );

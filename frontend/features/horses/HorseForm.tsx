@@ -16,17 +16,10 @@ import { apiFetch } from "@/lib/api/client";
 import type { FieldErrors } from "@/lib/api/errors";
 import type { Horse, HorseCreate, HorseSex, HorseUpdate } from "@/lib/api/types";
 import { blankToNull, problemsFrom, useMutation } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { HORSES } from "@/lib/i18n/horses";
 
 const CONTROLS = ["name", "owner_customer_id", "stable_customer_id", "birth_year", "sex", "breed", "active"] as const;
-
-const SEXES = [
-  { value: "", label: "Not set" },
-  { value: "mare", label: "Mare" },
-  { value: "stallion", label: "Stallion" },
-  { value: "gelding", label: "Gelding" },
-];
-
-const NOT_A_YEAR = "Enter a whole number, such as 2012.";
 
 interface FormState {
   name: string;
@@ -69,6 +62,10 @@ function wholeNumber(text: string): number | null | "invalid" {
  * edit never sends a reference that did not change).
  */
 export function HorseForm({ horse, initialOwner, actions }: { horse?: Horse; initialOwner?: PickerEntity; /** Buttons shown beside "Deactivate horse" (an existing horse only). */ actions?: ReactNode }) {
+  const language = useLanguage();
+  const all = HORSES[language];
+  const t = all.form;
+  const sexes = [{ value: "", label: t.notSet }, ...(["mare", "stallion", "gelding"] as const).map((value) => ({ value, label: all.sexNames[value] }))];
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -78,7 +75,7 @@ export function HorseForm({ horse, initialOwner, actions }: { horse?: Horse; ini
   const [notice, setNotice] = useState<"saved" | "unchanged" | null>(null);
 
   // One search function per organization; the picker drops every result when it changes.
-  const search = useMemo(() => customerSearch(orgId, { activeOnly: true }), [orgId]);
+  const search = useMemo(() => customerSearch(orgId, { activeOnly: true, language }), [orgId, language]);
 
   const problems = problemsFrom(error, CONTROLS);
   const errorsFor = (name: string) => local[name] ?? problems.byField[name];
@@ -87,7 +84,7 @@ export function HorseForm({ horse, initialOwner, actions }: { horse?: Horse; ini
   async function create() {
     const year = wholeNumber(state.birth_year);
     if (year === "invalid") {
-      setLocal({ birth_year: [NOT_A_YEAR] });
+      setLocal({ birth_year: [t.notAYear] });
       return;
     }
     const body: HorseCreate = {
@@ -109,7 +106,7 @@ export function HorseForm({ horse, initialOwner, actions }: { horse?: Horse; ini
   async function save(current: Horse) {
     const year = wholeNumber(state.birth_year);
     if (year === "invalid") {
-      setLocal({ birth_year: [NOT_A_YEAR] });
+      setLocal({ birth_year: [t.notAYear] });
       return;
     }
     // Only what changed is sent. An unchanged owner or stable is NOT sent, so a customer that
@@ -146,38 +143,38 @@ export function HorseForm({ horse, initialOwner, actions }: { horse?: Horse; ini
         <ActiveToggle<Horse>
           path={`/horses/${record.id}`}
           active={record.active}
-          noun="horse"
+          noun={t.noun}
           onChanged={(updated) => setRecord((current) => (current ? { ...current, active: updated.active, updated_at: updated.updated_at } : updated))}
         >
           {actions}
         </ActiveToggle>
       )}
-      <form onSubmit={onSubmit} noValidate className="panel flex flex-col gap-4" aria-label={record ? "Edit horse" : "New horse"}>
-        <TextField label="Name" name="name" value={state.name} onChange={(value) => set("name", value)} error={errorsFor("name")} autoComplete="off" />
-        <EntityPicker label="Owner" name="owner_customer_id" value={state.owner} onChange={(owner) => set("owner", owner)} search={search} error={errorsFor("owner_customer_id")} />
+      <form onSubmit={onSubmit} noValidate className="panel flex flex-col gap-4" aria-label={record ? t.edit : all.new}>
+        <TextField label={all.columns.name} name="name" value={state.name} onChange={(value) => set("name", value)} error={errorsFor("name")} autoComplete="off" />
+        <EntityPicker label={all.columns.owner} name="owner_customer_id" value={state.owner} onChange={(owner) => set("owner", owner)} search={search} error={errorsFor("owner_customer_id")} />
         <EntityPicker
-          label="Stable"
+          label={all.columns.stable}
           name="stable_customer_id"
           value={state.stable}
           onChange={(stable) => set("stable", stable)}
           search={search}
           clearable
           error={errorsFor("stable_customer_id")}
-          hint="Optional."
+          hint={t.optional}
         />
-        <TextField label="Birth year" name="birth_year" value={state.birth_year} onChange={(value) => set("birth_year", value)} error={errorsFor("birth_year")} inputMode="text" autoComplete="off" />
-        <SelectField label="Sex" name="sex" value={state.sex} onChange={(value) => set("sex", value as "" | HorseSex)} options={SEXES} error={errorsFor("sex")} />
-        <TextField label="Breed" name="breed" value={state.breed} onChange={(value) => set("breed", value)} error={errorsFor("breed")} autoComplete="off" />
-        {!record && <CheckboxField label="Active" name="active" checked={state.active} onChange={(checked) => set("active", checked)} error={errorsFor("active")} />}
+        <TextField label={all.columns.birthYear} name="birth_year" value={state.birth_year} onChange={(value) => set("birth_year", value)} error={errorsFor("birth_year")} inputMode="text" autoComplete="off" />
+        <SelectField label={all.columns.sex} name="sex" value={state.sex} onChange={(value) => set("sex", value as "" | HorseSex)} options={sexes} error={errorsFor("sex")} />
+        <TextField label={all.columns.breed} name="breed" value={state.breed} onChange={(value) => set("breed", value)} error={errorsFor("breed")} autoComplete="off" />
+        {!record && <CheckboxField label={t.active} name="active" checked={state.active} onChange={(checked) => set("active", checked)} error={errorsFor("active")} />}
         <ErrorSummary messages={problems.general} />
-        {notice === "saved" && <Notice testId="saved">Saved.</Notice>}
-        {notice === "unchanged" && <Notice testId="unchanged">No changes to save.</Notice>}
+        {notice === "saved" && <Notice testId="saved">{t.saved}</Notice>}
+        {notice === "unchanged" && <Notice testId="unchanged">{t.noChanges}</Notice>}
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={pending} data-testid="submit">
-            {pending ? "Saving…" : record ? "Save changes" : "Create horse"}
+            {pending ? t.saving : record ? t.save : t.create}
           </Button>
           <Link href={`/o/${orgId}/horses`} className={SECONDARY_LINK}>
-            {record ? "Back to horses" : "Cancel"}
+            {record ? all.back : t.cancel}
           </Link>
         </div>
       </form>

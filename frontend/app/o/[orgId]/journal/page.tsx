@@ -9,6 +9,8 @@ import { backendQuery, listHref, pageOf, parseListParams, sortHref } from "@/lib
 import { canUseJournal } from "@/lib/roles";
 import { serverRead } from "@/lib/server-api";
 import { SECONDARY_LINK } from "@/components/ui/Button";
+import { orgLanguage } from "@/lib/i18n/server";
+import { JOURNAL } from "@/lib/i18n/journal";
 
 const SORTS = ["number", "horse", "visit", "by", "marks", "follow_up"] as const;
 
@@ -25,14 +27,15 @@ export default async function DraftJournalPage({
 }) {
   const { orgId } = await params;
   const role = await readActiveRole(orgId);
+  const t = JOURNAL[await orgLanguage(orgId)];
   const base = `/o/${orgId}`;
   if (!canUseJournal(role)) {
     return (
       <div className="flex flex-col gap-2" data-testid="journal-not-allowed">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Draft journal entries</h1>
-        <p>Your role in this organization has no access to the horse journal.</p>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.drafts.title}</h1>
+        <p>{t.noAccess}</p>
         <Link href={base} className={`${SECONDARY_LINK} self-start`}>
-          Back to the dashboard
+          {t.backToDashboard}
         </Link>
       </div>
     );
@@ -49,18 +52,18 @@ export default async function DraftJournalPage({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Draft journal entries</h1>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.drafts.title}</h1>
         <Link href={base} className={SECONDARY_LINK}>
-          Back to the dashboard
+          {t.backToDashboard}
         </Link>
       </div>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        {role === "employee" ? "Your entries that are not finalized yet." : "Entries not finalized yet, of every horse."} Open one to finish or delete it.
+        {role === "employee" ? t.drafts.yours : t.drafts.all} {t.drafts.openOne}
       </p>
       <div className="panel flex flex-col gap-3">
         <ListFilters action={journalBase} params={list} activeStatus={false} />
         {entries.length === 0 ? (
-          <p data-testid="empty">{list.q ? "No draft entries match." : "No draft journal entries. Everything is finalized."}</p>
+          <p data-testid="empty">{list.q ? t.drafts.noneMatch : t.drafts.none}</p>
         ) : (
           <JournalTable
             orgId={orgId}

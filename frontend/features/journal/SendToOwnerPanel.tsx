@@ -13,11 +13,12 @@ import type { JournalEmailDraft, JournalEmailLog } from "@/lib/api/types";
 import { problemsFrom, useMutation } from "@/lib/forms";
 import { TONE } from "@/lib/status";
 import { formatDay } from "@/lib/timestamps";
+import { useLanguage } from "@/lib/i18n/language";
+import { JOURNAL } from "@/lib/i18n/journal";
 
 const CONTROLS = ["subject", "note"] as const;
 // "queued" is the mail service accepting the email to deliver it; the app never hears the final delivery, so for the person it is simply Sent.
 // "sending" left in the log means the request died before the mail service answered, so nobody knows.
-const STATUS_TEXT: Record<string, string> = { sending: "Unknown: may have been sent", sent: "Sent", queued: "Sent", failed: "Not sent" };
 
 /**
  * Email a FINALIZED entry's PDF to the horse's owner. Customers have no access to the journal; this is the practitioner's own decision,
@@ -26,6 +27,8 @@ const STATUS_TEXT: Record<string, string> = { sending: "Unknown: may have been s
  * Shown when the page's "Send to owner" button is pressed; every attempt, including a failed one, is listed.
  */
 export function SendToOwnerPanel({ horseId, entryId, timeZone }: { horseId: string; entryId: string; timeZone: string | null }) {
+  const language = useLanguage();
+  const t = JOURNAL[language].send;
   const orgId = useOrgId();
   const base = `/horses/${horseId}/journal/${entryId}`;
   const { pending, error, run } = useMutation();
@@ -70,56 +73,56 @@ export function SendToOwnerPanel({ horseId, entryId, timeZone }: { horseId: stri
   if (draft === null) {
     return (
       <div className="panel flex flex-col gap-2 text-sm" data-testid="send-to-owner">
-        {error === null ? <p className="text-secondary">Opening…</p> : <ErrorSummary messages={general} />}
+        {error === null ? <p className="text-secondary">{t.opening}</p> : <ErrorSummary messages={general} />}
       </div>
     );
   }
 
   return (
-    <section aria-label="Send the entry to the owner" data-testid="send-to-owner" className="panel flex flex-col gap-3">
-      <h3 className="text-sm font-medium">Send this entry to {draft.owner_name}</h3>
+    <section aria-label={t.section} data-testid="send-to-owner" className="panel flex flex-col gap-3">
+      <h3 className="text-sm font-medium">{t.heading(draft.owner_name)}</h3>
       <p className="text-xs text-secondary" data-testid="send-notice">
-        The whole entry goes to the owner as a PDF: the diagrams, your notes and any corrections. Customers cannot see the journal otherwise, so send it only when you mean the owner to have it.
+        {t.notice}
       </p>
-      <form onSubmit={submit} noValidate aria-label="Send the entry by email" className="flex flex-col gap-3">
+      <form onSubmit={submit} noValidate aria-label={t.form} className="flex flex-col gap-3">
         {draft.to === "" ? (
           <Notice tone="warning" testId="no-owner-email">
-            {draft.owner_name} has no email address on file. Add one to the customer, then come back to send the entry.
+            {t.noEmail(draft.owner_name)}
           </Notice>
         ) : (
           <p className="text-sm" data-testid="send-to">
-            <strong>To:</strong> {draft.owner_name} &lt;{draft.to}&gt;
+            <strong>{t.to}</strong> {draft.owner_name} &lt;{draft.to}&gt;
           </p>
         )}
-        <TextField label="Subject" name="subject" value={subject} onChange={setSubject} autoComplete="off" error={problems.byField.subject} />
-        <TextAreaField label="Message (optional)" name="note" value={note} onChange={setNote} rows={4} error={problems.byField.note} />
+        <TextField label={t.subject} name="subject" value={subject} onChange={setSubject} autoComplete="off" error={problems.byField.subject} />
+        <TextAreaField label={t.message} name="note" value={note} onChange={setNote} rows={4} error={problems.byField.note} />
         <ErrorSummary messages={general} />
         {result !== null &&
           (result.status === "failed" ? (
             <Notice tone="warning" testId="email-failed">
-              {failureText(result.error)}
+              {failureText(result.error, language)}
             </Notice>
           ) : (
-            <Notice testId="email-sent">Sent to {result.to_email}.</Notice>
+            <Notice testId="email-sent">{t.sentTo(result.to_email)}</Notice>
           ))}
         <div>
           <Button type="submit" disabled={pending || draft.to === ""} data-testid="send-entry-email">
-            {pending ? "Sending…" : "Send email"}
+            {pending ? t.sending : t.send}
           </Button>
         </div>
       </form>
       {emails.length === 0 ? (
         <p className="text-sm text-secondary" data-testid="no-entry-emails">
-          Not emailed yet.
+          {t.none}
         </p>
       ) : (
         <ul className="flex flex-col gap-1 text-sm" data-testid="entry-emails">
           {emails.map((email) => (
             <li key={email.id} data-testid="entry-email" className="flex flex-wrap gap-x-3">
-              <span className={email.status === "sending" ? `font-medium tone-text ${TONE.warning}` : "font-medium"}>{STATUS_TEXT[email.status] ?? email.status}</span>
+              <span className={email.status === "sending" ? `font-medium tone-text ${TONE.warning}` : "font-medium"}>{t.status[email.status] ?? email.status}</span>
               <span>{email.to_email}</span>
               <span className="text-secondary">
-                {formatDay(email.created_at, timeZone)} · {email.sent_by_name ?? "not recorded"}
+                {formatDay(email.created_at, timeZone)} · {email.sent_by_name ?? JOURNAL[language].view.notRecorded}
               </span>
             </li>
           ))}

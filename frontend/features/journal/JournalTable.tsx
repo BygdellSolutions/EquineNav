@@ -1,9 +1,13 @@
+"use client";
+
 import Link from "next/link";
 
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { JournalSummary } from "@/lib/api/types";
 import type { SortDir } from "@/lib/list-params";
 import { formatDay } from "@/lib/timestamps";
+import { useLanguage } from "@/lib/i18n/language";
+import { JOURNAL } from "@/lib/i18n/journal";
 
 /** How a table sorts: the column now in use, its direction, and the address that applies each column's next order. */
 export interface JournalSort {
@@ -32,6 +36,8 @@ export function JournalTable({
   sort?: JournalSort;
   showHorse?: boolean;
 }) {
+  const all = JOURNAL[useLanguage()];
+  const t = all.columns;
   const baseOf = (entry: JournalSummary) => `/o/${orgId}/horses/${entry.horse_id ?? horseId}/journal`;
   const heading = (label: string, key: string, align: "left" | "right" = "left", last = false) =>
     sort ? <SortHeader label={label} sortKey={key} current={sort.current} dir={sort.dir} href={sort.hrefs[key]} align={align} last={last} /> : <th className={`py-1 ${last ? "" : "pr-4"} ${align === "right" ? "text-right" : ""}`}>{label}</th>;
@@ -40,14 +46,14 @@ export function JournalTable({
       <table data-testid="journal-table" className="w-full max-w-5xl text-left text-sm">
         <thead>
           <tr className="border-b border-zinc-300 dark:border-zinc-700">
-            {heading("No.", "number", "right")}
-            {showHorse && heading("Horse", "horse")}
-            {heading("Visit", "visit")}
-            {heading("Follow-up", "follow_up")}
-            {heading("By", "by")}
-            {heading("Status", "status")}
-            {heading("Marks", "marks", "right")}
-            <th className="py-1">Notes</th>
+            {heading(t.number, "number", "right")}
+            {showHorse && heading(t.horse, "horse")}
+            {heading(t.visit, "visit")}
+            {heading(t.followUp, "follow_up")}
+            {heading(t.by, "by")}
+            {heading(t.status, "status")}
+            {heading(t.marks, "marks", "right")}
+            <th className="py-1">{t.notes}</th>
           </tr>
         </thead>
         <tbody>
@@ -73,7 +79,7 @@ export function JournalTable({
               </td>
               <td className="py-1 pr-4">{entry.practitioner_name}</td>
               <td className="py-1 pr-4" data-testid="entry-status">
-                {entry.status === "draft" ? <span className="badge tone-warning">Draft</span> : <span className="badge tone-success">Finalized</span>}
+                {entry.status === "draft" ? <span className="badge tone-warning">{all.draft}</span> : <span className="badge tone-success">{all.finalized}</span>}
               </td>
               <td className="py-1 pr-4 text-right">{entry.mark_count}</td>
               <td className="py-1 text-zinc-700 dark:text-zinc-300">{entry.preview}</td>

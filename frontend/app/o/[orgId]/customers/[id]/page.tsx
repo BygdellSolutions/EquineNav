@@ -10,6 +10,8 @@ import type { BoughtLine, Customer, Horse, InvoiceStateOfOrder, Organization, Se
 import { readRecordHistory } from "@/lib/history-server";
 import { canWriteRecords } from "@/lib/roles";
 import { requireUuid, serverRead } from "@/lib/server-api";
+import { orgLanguage } from "@/lib/i18n/server";
+import { CUSTOMERS } from "@/lib/i18n/customers";
 
 const ORDERS_SHOWN = 10;
 const BOUGHT_SHOWN = 50;
@@ -29,6 +31,7 @@ export default async function CustomerPage({
   const { orgId, id } = await params;
   const { created } = await searchParams;
   const recordId = requireUuid(id);
+  const t = CUSTOMERS[await orgLanguage(orgId)];
   const [customer, role, organization, history, services, orderRows, bought, owned, stabled] = await Promise.all([
     serverRead<Customer>(orgId, `/api/customers/${recordId}`),
     readActiveRole(orgId),
@@ -69,12 +72,12 @@ export default async function CustomerPage({
         {customer.name}
       </h1>
       <p className="text-sm text-zinc-500" data-testid="record-number">
-        Customer no. {customer.number}
+        {t.number(customer.number)}
       </p>
-      {created === "1" && <Notice testId="created">Customer created.</Notice>}
+      {created === "1" && <Notice testId="created">{t.created}</Notice>}
       <RecordMeta record={customer} people={history.history.people} timeZone={organization.timezone} />
-      <section aria-label="Customer information" data-testid="customer-info" className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Customer information</h2>
+      <section aria-label={t.information} data-testid="customer-info" className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">{t.information}</h2>
         {canWriteRecords(role) ? (
           <CustomerForm key={customer.id} customer={customer} canSetDiscount={role === "owner" || role === "admin"} actions={dialogs} />
         ) : (

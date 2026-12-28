@@ -3,6 +3,10 @@ import Link from "next/link";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { SECONDARY_LINK } from "@/components/ui/Button";
 import type { Horse } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { CUSTOMERS } from "@/lib/i18n/customers";
+import { COMMON } from "@/lib/i18n/common";
+import { HORSES } from "@/lib/i18n/horses";
 
 /** How many horses of each kind (owned, stabled) the customer page asks for; one more than shown tells there are more. */
 export const HORSES_SHOWN = 25;
@@ -20,8 +24,6 @@ export function horsesOfCustomer(owned: Horse[], stabled: Horse[]): HorseOfCusto
   for (const horse of stabled) found.set(horse.id, { horse, owner: found.has(horse.id), stable: true });
   return [...found.values()].sort((a, b) => a.horse.name.localeCompare(b.horse.name, "sv") || a.horse.number - b.horse.number);
 }
-
-const roleText = ({ owner, stable }: HorseOfCustomer) => (owner && stable ? "Owner and stable" : owner ? "Owner" : "Stable");
 
 /**
  * The horses that belong to this customer: those they own and those that stand at their stable (a person mostly owns, a company mostly
@@ -42,26 +44,30 @@ export function CustomerHorses({
   canWrite: boolean;
   bare?: boolean;
 }) {
+  const t = CUSTOMERS[useLanguage()].horses;
+  const inactive = COMMON[useLanguage()].inactiveSuffix;
+  const roleText = ({ owner, stable }: HorseOfCustomer) => (owner && stable ? t.ownerAndStable : owner ? t.owner : t.stable);
+  const sexShown = HORSES[useLanguage()].sexShown;
   const rows = horsesOfCustomer(owned.slice(0, HORSES_SHOWN), stabled.slice(0, HORSES_SHOWN));
   const moreOwned = owned.length > HORSES_SHOWN;
   const moreStabled = stabled.length > HORSES_SHOWN;
   const base = `/o/${orgId}/horses`;
   return (
-    <CollapsibleSection title="Horses" count={rows.length} testId="customer-horses" toggleTestId="horses-toggle" bare={bare}>
+    <CollapsibleSection title={t.title} count={rows.length} testId="customer-horses" toggleTestId="horses-toggle" bare={bare}>
       {rows.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-horses">
-          No horses owned by or stabled at this customer.
+          {t.none}
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="text-left text-sm">
             <thead>
               <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                <th scope="col" className="py-1 pr-4 text-right">No.</th>
-                <th scope="col" className="py-1 pr-4">Horse</th>
-                <th scope="col" className="py-1 pr-4">Role</th>
-                <th scope="col" className="py-1 pr-4">Sex</th>
-                <th scope="col" className="py-1 pr-4">Breed</th>
+                <th scope="col" className="py-1 pr-4 text-right">{t.number}</th>
+                <th scope="col" className="py-1 pr-4">{t.horse}</th>
+                <th scope="col" className="py-1 pr-4">{t.role}</th>
+                <th scope="col" className="py-1 pr-4">{t.sex}</th>
+                <th scope="col" className="py-1 pr-4">{t.breed}</th>
               </tr>
             </thead>
             <tbody>
@@ -72,10 +78,10 @@ export function CustomerHorses({
                     <Link href={`${base}/${row.horse.id}`} className="underline" data-testid="customer-horse-link">
                       {row.horse.name}
                     </Link>
-                    {!row.horse.active && <span className="ml-1 text-xs text-zinc-500">(inactive)</span>}
+                    {!row.horse.active && <span className="ml-1 text-xs text-zinc-500">{inactive}</span>}
                   </td>
                   <td className="py-1 pr-4 whitespace-nowrap" data-testid="customer-horse-role">{roleText(row)}</td>
-                  <td className="py-1 pr-4 whitespace-nowrap">{row.horse.sex ?? ""}</td>
+                  <td className="py-1 pr-4 whitespace-nowrap">{row.horse.sex ? sexShown[row.horse.sex] : ""}</td>
                   <td className="py-1 pr-4 whitespace-nowrap">{row.horse.breed ?? ""}</td>
                 </tr>
               ))}
@@ -87,12 +93,12 @@ export function CustomerHorses({
         <p className="flex flex-wrap gap-3 text-sm" data-testid="more-horses">
           {moreOwned && (
             <Link href={`${base}?owner_customer_id=${customerId}`} className="underline" data-testid="all-owned-horses">
-              All horses owned by this customer
+              {t.allOwned}
             </Link>
           )}
           {moreStabled && (
             <Link href={`${base}?stable_customer_id=${customerId}`} className="underline" data-testid="all-stabled-horses">
-              All horses stabled here
+              {t.allStabled}
             </Link>
           )}
         </p>
@@ -100,7 +106,7 @@ export function CustomerHorses({
       {canWrite && (
         <div>
           <Link href={`${base}/new?owner_customer_id=${customerId}`} className={SECONDARY_LINK} data-testid="new-customer-horse">
-            New horse
+            {t.new}
           </Link>
         </div>
       )}

@@ -14,21 +14,18 @@ import type { Colleague, JournalEntry, JournalUpdate, MarkSide, MarkTool, Servic
 import { problemsFrom, useMutation } from "@/lib/forms";
 import { DiagramCanvas, type ActiveTool } from "./DiagramCanvas";
 import { illustrationOf } from "./HorseDiagram";
-import { describe, editorReducer, initialState, MAX_NOTE, numberOf, sameMarks, SIDE_LABELS, TOOL_LABELS } from "./marks";
+import { describe, editorReducer, initialState, MAX_NOTE, numberOf, sameMarks } from "./marks";
+import { useLanguage } from "@/lib/i18n/language";
+import { JOURNAL } from "@/lib/i18n/journal";
 
 const CONTROLS = ["visit_at", "practitioner_user_id", "body", "follow_up_on", "order_id", "marks"] as const;
-const TOOLS: { tool: ActiveTool; label: string }[] = [
-  { tool: "select", label: "Select / move" },
-  ...(["line", "arrow", "x", "o"] as MarkTool[]).map((tool) => ({ tool, label: TOOL_LABELS[tool] })),
-];
-
 /** The orders this horse has had services on (one entry per order), plus the one already linked even when it is not among them. */
-function linkable(services: ServiceRecord[], saved: JournalEntry): { id: string; label: string }[] {
+function linkable(services: ServiceRecord[], saved: JournalEntry, t: (typeof JOURNAL)["en"]["editor"]): { id: string; label: string }[] {
   const options = new Map<string, string>();
   for (const service of services) {
-    if (!options.has(service.transaction_id)) options.set(service.transaction_id, `Order ${service.transaction_number} · ${service.description} · ${service.transaction_date}`);
+    if (!options.has(service.transaction_id)) options.set(service.transaction_id, `${t.order(service.transaction_number)} · ${service.description} · ${service.transaction_date}`);
   }
-  if (saved.order_id && !options.has(saved.order_id)) options.set(saved.order_id, saved.order_number !== null ? `Order ${saved.order_number}` : "Linked order (no longer exists)");
+  if (saved.order_id && !options.has(saved.order_id)) options.set(saved.order_id, saved.order_number !== null ? t.order(saved.order_number) : t.orderGone);
   return [...options].map(([id, label]) => ({ id, label }));
 }
 
@@ -55,6 +52,10 @@ const RETRY_MS = 10_000;
  * the server refuses as invalid is not sent again until it changes; a failed connection is tried again. `autosaveMs` null turns it off.
  */
 export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: JournalEntry; autosaveMs?: number | null }) {
+  const language = useLanguage();
+  const all = JOURNAL[language];
+  const t = all.editor;
+  const tools: { tool: ActiveTool; label: string }[] = [{ tool: "select", label: t.selectMove }, ...(["line", "arrow", "x", "o"] as MarkTool[]).map((tool) => ({ tool, label: all.tools[tool] }))];
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -156,7 +157,7 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
     const result = await run(() => apiFetch<JournalEntry>(orgId, `/horses/${entry.horse_id}/journal/${entry.id}`, { method: "PATCH", body: update, ifMatch: saved.version }));
     if (result === null) return null;
     setSaved(result);
-    setNotice(auto ? "Draft saved automatically." : "Draft saved.");
+    setNotice(auto ? t.savedAuto : t.saved);
     return result;
   }
 
@@ -200,20 +201,20 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
   }
 
   const marksHere = editor.marks.filter((mark) => mark.side === side);
-  const status = pending ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved";
+  const status = pending ? t.saving : dirty ? t.unsaved : t.allSaved;
 
   return (
     <div className="flex max-w-3xl flex-col gap-4" data-testid="journal-editor" onKeyDown={onKeyDown}>
       <div className="panel flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Visit</h2>
+        <h2 className="text-lg font-semibold">{t.visit}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
-          <FieldShell label="Visit date" name="visit_at" error={problems.byField.visit_at}>
+          <FieldShell label={t.visitDate} name="visit_at" error={problems.byField.visit_at}>
             {(control) => <input type="date" {...control} value={visitAt} onChange={(event) => setVisitAt(event.target.value)} className={CONTROL} />}
           </FieldShell>
-          <FieldShell label="Practitioner" name="practitioner_user_id" error={problems.byField.practitioner_user_id}>
+          <FieldShell label={t.practitioner} name="practitioner_user_id" error={problems.byField.practitioner_user_id}>
             {(control) => (
               <select {...control} value={practitioner} onChange={(event) => setPractitioner(event.target.value)} className={CONTROL}>
-                {saved.practitioner_user_id === null && <option value="">Choose a practitioner</option>}
+                {saved.practitioner_user_id === null && <option value="">{t.choosePractitioner}</option>}
                 {colleagues.length === 0 && saved.practitioner_user_id !== null && <option value={saved.practitioner_user_id}>{saved.practitioner_name}</option>}
                 {colleagues.map((colleague) => (
                   <option key={colleague.user_id} value={colleague.user_id}>
@@ -223,16 +224,16 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
               </select>
             )}
           </FieldShell>
-          <FieldShell label="Follow-up date (optional)" name="follow_up_on" error={problems.byField.follow_up_on}>
+          <FieldShell label={t.followUp} name="follow_up_on" error={problems.byField.follow_up_on}>
             {(control) => <input type="date" {...control} value={followUp} onChange={(event) => setFollowUp(event.target.value)} className={CONTROL} />}
           </FieldShell>
         </div>
         
-        <FieldShell label="Linked order (optional)" name="order_id" error={problems.byField.order_id} hint="An order this horse was treated on. The journal text is never copied into the order or its invoice.">
+        <FieldShell label={t.linkedOrder} name="order_id" error={problems.byField.order_id} hint={t.linkedOrderHint}>
           {(control) => (
             <select {...control} value={orderId} onChange={(event) => setOrderId(event.target.value)} className={CONTROL}>
-              <option value="">No linked order</option>
-              {linkable(services, saved).map((option) => (
+              <option value="">{t.noOrder}</option>
+              {linkable(services, saved, t).map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}
                 </option>
@@ -243,29 +244,29 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
       </div>
 
       <div className="panel flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Diagram</h2>
-        <div role="group" aria-label="Side of the horse" className="flex gap-2">
+        <h2 className="text-lg font-semibold">{t.diagram}</h2>
+        <div role="group" aria-label={t.sideGroup} className="flex gap-2">
           {(["left", "right"] as MarkSide[]).map((candidate) => (
             <Button key={candidate} type="button" aria-pressed={side === candidate} onClick={() => setSide(candidate)} data-testid={`side-${candidate}`} variant={side === candidate ? "primary" : "secondary"}>
-              {SIDE_LABELS[candidate]}
+              {all.sides[candidate]}
             </Button>
           ))}
         </div>
         {drawable && (
-        <div role="toolbar" aria-label="Drawing tools" className="flex flex-wrap gap-2">
-          {TOOLS.map((item) => (
+        <div role="toolbar" aria-label={t.toolbar} className="flex flex-wrap gap-2">
+          {tools.map((item) => (
             <Button key={item.tool} type="button" aria-pressed={tool === item.tool} onClick={() => setTool(item.tool)} data-testid={`tool-${item.tool}`} variant={tool === item.tool ? "primary" : "secondary"}>
               {item.label}
             </Button>
           ))}
           <Button type="button" disabled={selected === null} onClick={() => { if (selected !== null) dispatch({ type: "remove", id: selected }); setSelected(null); }} data-testid="delete-mark">
-            Delete selected
+            {t.deleteSelected}
           </Button>
           <Button type="button" disabled={editor.past.length === 0} onClick={() => dispatch({ type: "undo" })} data-testid="undo">
-            Undo
+            {t.undo}
           </Button>
           <Button type="button" disabled={editor.future.length === 0} onClick={() => dispatch({ type: "redo" })} data-testid="redo">
-            Redo
+            {t.redo}
           </Button>
         </div>
         )}
@@ -282,17 +283,17 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
         />
         <ErrorSummary messages={problems.byField.marks ?? []} />
         <div>
-          <h3 className="text-sm font-medium">Marks on the {side} side</h3>
+          <h3 className="text-sm font-medium">{t.marksOn(side)}</h3>
           {marksHere.length === 0 ? (
             <p className="text-sm text-zinc-500" data-testid="no-marks">
-              {drawable ? "No marks yet. Pick a tool and draw on the diagram." : "No marks."}
+              {drawable ? t.noMarksDraw : t.noMarks}
             </p>
           ) : (
             <ol className="flex flex-col gap-1 text-sm" data-testid="marks-list">
               {marksHere.map((mark) => (
                 <li key={mark.id} className="flex flex-wrap items-center gap-2">
                   <button type="button" className={`shrink-0 text-left underline ${mark.id === selected ? "font-semibold" : ""}`} onClick={() => { setTool("select"); setSelected(mark.id); }}>
-                    {numberOf(mark, editor.marks)}. {describe(mark)}
+                    {numberOf(mark, editor.marks)}. {describe(mark, language)}
                   </button>
                   <input
                     type="text"
@@ -301,8 +302,8 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
                     maxLength={MAX_NOTE}
                     onChange={(event) => dispatch({ type: "note", id: mark.id, note: event.target.value })}
                     onFocus={() => setSelected(mark.id)}
-                    aria-label={`Note for mark ${numberOf(mark, editor.marks)}`}
-                    placeholder="Short note (optional)"
+                    aria-label={t.noteFor(numberOf(mark, editor.marks))}
+                    placeholder={t.notePlaceholder}
                     data-testid="mark-note"
                     className={`${CONTROL} min-w-[10rem] flex-1`}
                   />
@@ -311,13 +312,13 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
                       type="checkbox"
                       checked={Boolean(mark.thick)}
                       onChange={() => dispatch({ type: "replace", mark: { ...mark, thick: !mark.thick } })}
-                      aria-label={`Thick line for mark ${numberOf(mark, editor.marks)}`}
+                      aria-label={t.thickFor(numberOf(mark, editor.marks))}
                       data-testid="mark-thick"
                     />
-                    Thick
+                    {t.thick}
                   </label>
-                  <Button type="button" onClick={() => { dispatch({ type: "remove", id: mark.id }); if (selected === mark.id) setSelected(null); }} aria-label={`Delete mark ${numberOf(mark, editor.marks)}`} data-testid="delete-listed-mark">
-                    Delete
+                  <Button type="button" onClick={() => { dispatch({ type: "remove", id: mark.id }); if (selected === mark.id) setSelected(null); }} aria-label={t.deleteMark(numberOf(mark, editor.marks))} data-testid="delete-listed-mark">
+                    {t.delete}
                   </Button>
                 </li>
               ))}
@@ -327,23 +328,23 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
       </div>
 
       <div className="panel flex flex-col gap-3">
-        <TextAreaField label="Observations, assessment, treatment, response, advice and follow-up" name="body" rows={10} value={body} onChange={setBody} error={problems.byField.body} />
-        <p className="text-xs text-zinc-500">{body.length.toLocaleString("en")} of 20,000 characters. Refer to a mark by its number, for example “mark 2”. Marks are numbered in the order they were placed; deleting one renumbers the rest, so check any “mark 2” in the text.</p>
+        <TextAreaField label={t.body} name="body" rows={10} value={body} onChange={setBody} error={problems.byField.body} />
+        <p className="text-xs text-zinc-500">{t.bodyCount(body.length)}</p>
       </div>
 
       <ErrorSummary messages={error?.kind === "validation" ? problems.general : []} />
       {stale && (
         <div role="alert" data-testid="stale" className="flex flex-col gap-2 tint tone-warning rounded p-3 text-sm">
-          <p>This entry was changed somewhere else, so nothing was saved. Reload to see the latest version (your unsaved changes here are lost).</p>
+          <p>{t.stale}</p>
           <div>
             <Button type="button" onClick={() => router.refresh()}>
-              Reload
+              {t.reload}
             </Button>
           </div>
         </div>
       )}
-      {finalError && <p role="alert">This entry has been finalized elsewhere and can no longer be changed.</p>}
-      {error && !stale && !finalError && error.kind !== "validation" && <p role="alert">{error.message}{retryLater && autosaveMs !== null ? " It will be tried again shortly." : ""}</p>}
+      {finalError && <p role="alert">{t.finalizedElsewhere}</p>}
+      {error && !stale && !finalError && error.kind !== "validation" && <p role="alert">{error.message}{retryLater && autosaveMs !== null ? t.retry : ""}</p>}
       {notice && !dirty && (
         <p role="status" data-testid="saved">
           {notice}
@@ -351,22 +352,22 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="primary" disabled={pending || !dirty} onClick={() => void save()} data-testid="save-draft">
-          Save draft
+          {t.saveDraft}
         </Button>
         <ConfirmButton
-          label="Finalize entry"
-          question="Finalize this entry? Its text and marks are then frozen; later corrections are added as dated notes."
-          confirmLabel="Yes, finalize"
-          declineLabel="No, back to the draft"
+          label={t.finalize}
+          question={t.finalizeQuestion}
+          confirmLabel={t.finalizeConfirm}
+          declineLabel={t.finalizeDecline}
           disabled={pending}
           onConfirm={() => void finalize()}
           testId="finalize"
         />
         <ConfirmButton
-          label="Delete draft"
-          question="Delete this draft for good? Only a draft can be deleted; once finalized an entry stays."
-          confirmLabel="Yes, delete it"
-          declineLabel="No, keep the draft"
+          label={t.deleteDraft}
+          question={t.deleteQuestion}
+          confirmLabel={t.deleteConfirm}
+          declineLabel={t.deleteDecline}
           disabled={pending}
           onConfirm={() => void deleteDraft()}
           testId="delete-draft"
@@ -376,7 +377,7 @@ export function JournalEditor({ entry, autosaveMs = AUTOSAVE_MS }: { entry: Jour
         </span>
         {autosaveMs !== null && !cannotSucceed && (
           <span className="text-xs text-zinc-500" data-testid="autosave-note">
-            Changes are saved automatically a moment after you stop.
+            {t.autosave}
           </span>
         )}
       </div>

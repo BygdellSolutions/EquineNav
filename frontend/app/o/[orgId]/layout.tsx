@@ -5,7 +5,7 @@ import { isUuid } from "@/lib/backend";
 import { authMode } from "@/lib/auth/config";
 import { loginPath, requireCredential } from "@/lib/auth/credential";
 import { getCurrentUser, getMemberships, needsMfaSetup } from "@/lib/orgs";
-import { LanguageProvider } from "@/lib/i18n/language";
+import { DocumentLanguage, LanguageProvider } from "@/lib/i18n/language";
 import { SHELL } from "@/lib/i18n/shell";
 import { OrgScope } from "@/components/shell/org-context";
 import { OrgMenu } from "@/components/shell/OrgMenu";
@@ -59,6 +59,7 @@ export default async function OrgLayout({
 
   return (
     <LanguageProvider language={language}>
+      <DocumentLanguage language={language} />
     <div lang={language} className="flex min-h-full flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col gap-5 border-b border-border bg-sidebar p-3 md:sticky md:top-0 md:h-screen md:w-60 md:overflow-y-auto md:border-r md:border-b-0">
         <div className="flex items-center gap-3 px-2 pt-1">

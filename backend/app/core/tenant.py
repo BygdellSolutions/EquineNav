@@ -1,13 +1,13 @@
 import uuid
 from dataclasses import dataclass
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.core.db import get_db
-from app.models import OrganizationUser, Role, User
+from app.models import Organization, OrganizationUser, Role, User
 
 ORGANIZATION_HEADER = "X-Organization-Id"
 
@@ -26,6 +26,7 @@ class TenantContext:
 
 
 def get_tenant_context(
+    request: Request,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     x_organization_id: str | None = Header(default=None),
@@ -36,11 +37,13 @@ def get_tenant_context(
     belongs to. It grants nothing: it is looked up in the user's own memberships
     and rejected with 404 (as if the organization did not exist) if absent.
     """
-    memberships = db.scalars(
-        select(OrganizationUser)
+    rows = db.execute(
+        select(OrganizationUser, Organization.default_language)
+        .join(Organization, Organization.id == OrganizationUser.organization_id)
         .where(OrganizationUser.user_id == user.id)
         .order_by(OrganizationUser.created_at, OrganizationUser.id)
     ).all()
+    memberships = [membership for membership, _ in rows]
 
     if x_organization_id is None:
         if not memberships:
@@ -61,6 +64,9 @@ def get_tenant_context(
         membership = next((m for m in memberships if m.organization_id == selected), None)
         if membership is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Organization not found")
+
+    # Errors from here on are answered in this organization's language (app.core.error_language).
+    request.scope["bp_language"] = next(language for m, language in rows if m is membership)
 
     context = TenantContext(user=user, organization_id=membership.organization_id, role=Role(membership.role))
     from app.core import mfa_policy

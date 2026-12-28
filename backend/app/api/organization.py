@@ -23,6 +23,7 @@ from app.core.organization_export import archive_name, stream_export
 from app.core.query import apply_update
 from app.core.security_events import client_source
 from app.core.tenant import TenantContext, get_tenant_context
+from app.core.translate import translate
 from app.models import Organization, OrganizationLogo, Role
 from app.schemas.members import OrganizationDeletion, OwnershipTransfer, RecentAuthentication
 from app.schemas.organization import LogoRead, LogoUpload, OrganizationRead, OrganizationUpdate
@@ -45,7 +46,7 @@ def read_organization_profile(db: Session, organization: Organization) -> Organi
         },
         has_logo=organization.logo_id is not None,
         default_currency_locked=reason is not None,
-        default_currency_lock_reason=reason,
+        default_currency_lock_reason=reason and translate(reason, organization.default_language or "en"),
         today=today_in(organization.timezone),
         recent_export=organization.last_export_at is not None and clock.utcnow() - organization.last_export_at <= EXPORT_VALID_FOR,
     )

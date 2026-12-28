@@ -8,7 +8,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app import registrations
 from app.api import auth, customers, health, history, invitations, items, me, members, metrics as metrics_api, mfa as mfa_api, organization, organizations, suppliers, support as support_api
-from app.core import metrics
+from app.core import error_language, metrics
 from app.core.admission import AdmissionMiddleware
 from app.core.config import settings
 from app.core.entity_registry import registry
@@ -41,6 +41,7 @@ def configure_middleware(application: FastAPI, cors_origins: list[str]) -> None:
 
 
 configure_middleware(app, settings.cors_origins or [])
+error_language.install(app)
 
 
 @app.exception_handler(OperationalError)

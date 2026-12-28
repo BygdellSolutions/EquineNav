@@ -26,6 +26,7 @@ from app.core import audit
 from app.core.authz import roles_required
 from app.core.db import get_db
 from app.core.entity_registry import registry
+from app.core.language import document_language
 from app.core.org_time import FALLBACK_ZONE, organization_today, organization_zone
 from app.core.query import commit_and_refresh, contains_pattern, number_matches
 from app.core import history_access, rate_limit
@@ -345,7 +346,7 @@ def _pdf_document(db: Session, ctx: TenantContext, entry: HorseJournalEntry) -> 
         for position, mark in enumerate(read.marks, start=1)
     )
     return journal_pdf.JournalPdfDocument(
-        language=organization.document_language or "sv",  # an organization that has chosen none prints Swedish, as its invoice mail does
+        language=document_language(organization, "sv"),  # an organization that has chosen none prints Swedish, as its invoice mail does
         organization_name=organization.name,
         number=entry.horse_number,
         horse_name=horse.name,

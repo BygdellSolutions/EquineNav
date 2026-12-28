@@ -107,6 +107,7 @@ class OrganizationUpdate(ProfileIn):
     bic: Bic = None
     payment_terms_days: PaymentTermsDays | None = None
     approved_for_f_tax: bool | None = None
+    default_language: DocumentLanguage | None = None
     document_language: DocumentLanguage | None = None
     invoice_email_subject: InvoiceEmailSubject = None
     invoice_email_message: InvoiceEmailMessage = None
@@ -158,6 +159,7 @@ class OrganizationRead(ProfileRead):
     bic: str | None
     payment_terms_days: int | None
     approved_for_f_tax: bool | None
+    default_language: str | None
     document_language: str | None
     invoice_email_subject: str | None = None
     invoice_email_message: str | None = None

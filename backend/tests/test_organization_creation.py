@@ -67,7 +67,7 @@ def test_the_new_organization_appears_in_the_ordinary_membership_reads_and_works
     created = client.post(URL, json=body("Fresh Org"), headers=as_user(user)).json()
 
     mine = client.get("/api/me/organizations", headers=as_user(user)).json()
-    assert mine == [{"id": created["id"], "name": "Fresh Org", "role": "owner"}]
+    assert mine == [{"id": created["id"], "name": "Fresh Org", "role": "owner", "default_language": None}]
 
     scoped = {**as_user(user), "X-Organization-Id": created["id"]}
     me = client.get("/api/me", headers=scoped).json()

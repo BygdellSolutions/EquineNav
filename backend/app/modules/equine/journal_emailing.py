@@ -28,6 +28,7 @@ from app.core import email as mail
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.email import sender_local_part
+from app.core.language import document_language
 from app.core.org_time import organization_zone
 from app.core.tenant import TenantContext
 from app.core.tenant_scope import create_scoped, get_scoped_or_404, scoped_select
@@ -71,7 +72,7 @@ class JournalEmailRead(BaseModel):
 class _Facts:
     def __init__(self, entry: HorseJournalEntry, horse: Horse, owner: Customer, organization: Organization):
         self.entry, self.horse, self.owner, self.organization = entry, horse, owner, organization
-        self.language = "en" if organization.document_language == "en" else "sv"  # an organization that chose none writes Swedish, as its invoice mail does
+        self.language = document_language(organization, "sv")  # an organization that chose none writes Swedish, as its invoice mail does
 
 
 def _facts(db: Session, ctx: TenantContext, horse_id: uuid.UUID, entry_id: uuid.UUID) -> _Facts:

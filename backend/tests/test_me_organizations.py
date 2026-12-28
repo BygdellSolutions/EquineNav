@@ -30,9 +30,9 @@ def test_lists_every_membership_with_the_role_in_that_organization(client: TestC
 
     assert response.status_code == 200
     assert response.json() == [  # ordered by name
-        {"id": str(a.id), "name": "Alpha", "role": "owner"},
-        {"id": str(c.id), "name": "Bravo", "role": "admin"},
-        {"id": str(b.id), "name": "Charlie", "role": "viewer"},
+        {"id": str(a.id), "name": "Alpha", "role": "owner", "default_language": None},
+        {"id": str(c.id), "name": "Bravo", "role": "admin", "default_language": None},
+        {"id": str(b.id), "name": "Charlie", "role": "viewer", "default_language": None},
     ]
 
 
@@ -68,11 +68,11 @@ def test_never_lists_organizations_the_user_is_not_a_member_of(client: TestClien
     assert str(theirs.id) not in str(body)
 
 
-def test_exposes_only_id_name_and_role(client: TestClient, db_session: Session):
+def test_exposes_only_id_name_role_and_language(client: TestClient, db_session: Session):
     user = make_user(db_session)
     add_member(db_session, make_org(db_session, "Only"), user)
 
-    assert set(client.get(URL, headers=headers(user)).json()[0]) == {"id", "name", "role"}
+    assert set(client.get(URL, headers=headers(user)).json()[0]) == {"id", "name", "role", "default_language"}
 
 
 def test_a_user_without_memberships_gets_an_empty_list(client: TestClient, db_session: Session):

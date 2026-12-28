@@ -15,7 +15,8 @@ import "server-only";
  */
 
 import type { Credential } from "@/lib/auth/credential";
-import { REQUEST_ID_HEADER, currentRequestId, errorType, logEvent, newRequestId } from "@/lib/observability";
+import { REQUEST_ID_HEADER, currentRequestId, errorType, logEvent, newRequestId, currentLanguage } from "@/lib/observability";
+import type { Language } from "@/lib/i18n/types";
 import { BFF_SECRET_HEADER, backendOrigin, bffSecret } from "@/lib/runtime-config";
 import { UUID, isUuid } from "@/lib/uuid";
 
@@ -94,6 +95,8 @@ export interface HeaderOptions {
   csrf?: string;
   /** The client address the BFF itself established (login and setup only); see `clientAddress`. */
   clientAddress?: string;
+  /** The browser's language, for messages that belong to no organization. */
+  language?: Language;
   /** A client-generated retry key, already validated by `isRequestKey` (organization creation only). */
   idempotencyKey?: string;
   /** The BFF-generated correlation id (never one the browser sent). */
@@ -124,6 +127,7 @@ export function buildBackendHeaders(identity: BackendIdentity, options: HeaderOp
   if (options.csrf) headers.set("x-csrf-token", options.csrf);
   if (options.clientAddress) headers.set("x-client-ip", options.clientAddress);
   if (options.idempotencyKey) headers.set("idempotency-key", options.idempotencyKey);
+  if (options.language === "sv") headers.set("accept-language", "sv");
   return headers;
 }
 
@@ -201,6 +205,7 @@ export async function backendFetch(
         clientAddress: request.clientAddress,
         idempotencyKey: request.idempotencyKey,
         requestId,
+        language: currentLanguage(),
       }),
       body: request.body,
       cache: "no-store",

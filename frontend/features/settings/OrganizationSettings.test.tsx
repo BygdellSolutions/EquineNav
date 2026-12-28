@@ -41,6 +41,7 @@ function organization(overrides: Partial<Organization> = {}): Organization {
     bic: null,
     payment_terms_days: null,
     approved_for_f_tax: null,
+    default_language: "en",
     document_language: null,
     invoice_email_subject: null,
     invoice_email_message: null,
@@ -441,5 +442,17 @@ describe("contact, payment and documents", () => {
     expect(screen.getByTestId("setting-iban")).toHaveTextContent("SE4550000000058398257466");
     expect(screen.getByTestId("setting-approved_for_f_tax")).toHaveTextContent("No");
     expect(screen.getByTestId("setting-document_language")).toHaveTextContent("Swedish");
+  });
+
+  it("has the default language with the document language following it unless one is chosen", async () => {
+    mocked.mockResolvedValue(ok(organization({ default_language: "sv" })));
+    mount(A, organization({ document_language: "en" }));
+    expect(screen.getByLabelText("Document language")).toHaveValue("en");
+
+    await userEvent.selectOptions(screen.getByLabelText("Default language"), "sv");
+    await userEvent.selectOptions(screen.getByLabelText("Document language"), "");
+    await userEvent.click(screen.getByTestId("submit"));
+
+    expect(mocked.mock.calls[0][2]?.body).toEqual({ default_language: "sv", document_language: null });
   });
 });

@@ -36,7 +36,7 @@ test("through the real login page: sign in, create, land in the organization; th
   await page.getByTestId("submit").click();
 
   await expect(page).toHaveURL(UUID_URL);
-  await expect(page.getByTestId("org-role")).toHaveText("owner");
+  await expect(page.getByTestId("org-role")).toHaveText("ägare"); // a new organization starts in Swedish
   expect((await context.cookies()).map((cookie) => cookie.name).sort()).toEqual(cookiesBefore); // no active-organization cookie
 
   const [orgId] = me.createdOrganizations();

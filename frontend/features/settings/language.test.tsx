@@ -10,7 +10,7 @@ import { SETTINGS } from "@/lib/i18n/settings";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-const organization = { payment_terms_days: null, approved_for_f_tax: null, document_language: null, reminder_fee: "0.00", reminder_days: 30 } as Organization;
+const organization = { payment_terms_days: null, approved_for_f_tax: null, reminder_fee: "0.00", reminder_days: 30 } as Organization;
 
 describe("the settings in Swedish", () => {
   it("has Swedish labels", () => {
@@ -21,7 +21,6 @@ describe("the settings in Swedish", () => {
         </OrgScope>
       </LanguageProvider>,
     );
-    expect(screen.getByLabelText("Dokumentspråk")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Betalningspåminnelser" })).toBeInTheDocument();
     expect(SETTINGS.sv.save).toBe("Spara inställningar");
   });

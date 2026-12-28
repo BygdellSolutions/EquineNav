@@ -114,7 +114,7 @@ class OrganizationUpdate(ProfileIn):
     reminder_fee: ReminderFee | None = None
     reminder_days: ReminderDays | None = None
 
-    @field_validator("name", "default_currency", "reminder_fee", "reminder_days")
+    @field_validator("name", "default_currency", "default_language", "reminder_fee", "reminder_days")
     @classmethod
     def not_null(cls, value):
         # Runs only for fields that were sent.
@@ -159,7 +159,7 @@ class OrganizationRead(ProfileRead):
     bic: str | None
     payment_terms_days: int | None
     approved_for_f_tax: bool | None
-    default_language: str | None
+    default_language: str
     document_language: str | None
     invoice_email_subject: str | None = None
     invoice_email_message: str | None = None

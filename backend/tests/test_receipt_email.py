@@ -35,7 +35,7 @@ def fresh_limits():
 
 @pytest.fixture
 def world(db_session: Session):
-    org = make_org(db_session, "Kalle Hästterapi")
+    org = make_org(db_session, "Kalle Hästterapi", default_language="sv")
     return org, member_of(db_session, org, Role.OWNER), make_customer(db_session, org, "Anna Andersson", email="anna@example.test")
 
 

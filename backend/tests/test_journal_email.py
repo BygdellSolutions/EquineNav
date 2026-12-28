@@ -33,7 +33,7 @@ def fresh_limits():
 
 @pytest.fixture
 def world(db_session: Session):
-    org = make_org(db_session, name="Kalle Hästterapi", timezone="Europe/Stockholm")
+    org = make_org(db_session, name="Kalle Hästterapi", timezone="Europe/Stockholm", default_language="sv")
     anna = make_customer(db_session, org, "Anna Andersson", email="anna@example.test")
     horse = make_horse(db_session, org, "Kalle", owner=anna)
     people = {role.value: _person(db_session, org, role, f"{role.value.title()} Person") for role in Role}

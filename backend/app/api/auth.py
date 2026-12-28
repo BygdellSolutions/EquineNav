@@ -13,6 +13,7 @@ from app.core import auth_service, clock, ownership, security_events, sessions
 from app.core.auth import get_current_user
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.error_language import request_language
 from app.models import User
 from app.models.auth import AuthSession
 from app.schemas.auth import AuthUser, ChangePasswordRequest, LoginRequest, MfaLoginRequest, MfaRequiredResponse, PasswordResetRequest, SessionInfo, SessionResponse, SessionsEnded, SetupRequest, SignInRequired
@@ -97,7 +98,7 @@ def login_with_second_factor(payload: MfaLoginRequest, request: Request, db: Ses
 @router.post("/password-reset", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(session_mode_only)])
 def request_password_reset(payload: PasswordResetRequest, request: Request, db: Session = Depends(get_db)) -> Response:
     """Ask for a reset link by email. The answer is the same whether or not the address has an account."""
-    auth_service.request_password_reset(db, address=payload.email, source=security_events.client_source(request))
+    auth_service.request_password_reset(db, address=payload.email, source=security_events.client_source(request), language=request_language(request))
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
@@ -113,6 +114,7 @@ def redeem_setup_link(payload: SetupRequest, request: Request, db: Session = Dep
             name=payload.name,
             source=security_events.client_source(request),
             user_agent=request.headers.get("user-agent"),
+            language=request_language(request),
         )
     except auth_service.PasswordProblem as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail={"code": "password_policy", "message": error.message})
@@ -157,6 +159,7 @@ def change_password(
             current_password=payload.current_password,
             new_password=payload.new_password,
             source=security_events.client_source(request),
+            language=request_language(request),
         )
     except auth_service.PasswordProblem as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail={"code": "password_policy", "message": error.message})

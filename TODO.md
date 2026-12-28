@@ -42,7 +42,7 @@ Test each slice as it is built. Run the final 1,000-user acceptance tests after 
   - [x] Stage 2: customers, horses, journal, follow-ups.
   - [x] Stage 3: catalog, inventory, suppliers, orders, invoices, calendar, dashboard.
   - [x] Stage 4: history, members, account, support, sign-in and public pages, server messages and mail.
-  - [ ] Stage 5: the setting itself (Swedish by default) with "Document language" under it; Swedish browser tests.
+  - [x] Stage 5: the setting itself (Swedish by default) with "Document language" under it; Swedish browser tests.
 
 ## Security audit follow-ups (audit 2026-12-20, report in the git-excluded `Security.md`)
 

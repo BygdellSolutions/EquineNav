@@ -29,8 +29,8 @@ export interface Membership {
   name: string;
 
   role: Role;
-  /** The language to show this organization in (null: English). */
-  default_language?: "sv" | "en" | null;
+  /** The language to show this organization in. */
+  default_language?: "sv" | "en";
 }
 
 
@@ -339,8 +339,9 @@ export interface Organization extends Profile {
 
   approved_for_f_tax: boolean | null;
 
-  /** The language of documents (invoice PDFs); null: English. */
-
+  /** The language of the app for this organization. */
+  default_language: DocumentLanguage;
+  /** The language of documents and their emails; null: the default language. */
   document_language: DocumentLanguage | null;
 
   /** The pre-made subject and message of an invoice email, with placeholders such as {customer} (null: the built-in subject, no message). */
@@ -421,6 +422,7 @@ export type OrganizationUpdate = Partial<Profile> & {
 
   approved_for_f_tax?: boolean | null;
 
+  default_language?: DocumentLanguage;
   document_language?: DocumentLanguage | null;
 
   invoice_email_subject?: string | null;

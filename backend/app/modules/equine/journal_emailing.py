@@ -72,7 +72,7 @@ class JournalEmailRead(BaseModel):
 class _Facts:
     def __init__(self, entry: HorseJournalEntry, horse: Horse, owner: Customer, organization: Organization):
         self.entry, self.horse, self.owner, self.organization = entry, horse, owner, organization
-        self.language = document_language(organization, "sv")  # an organization that chose none writes Swedish, as its invoice mail does
+        self.language = document_language(organization)
 
 
 def _facts(db: Session, ctx: TenantContext, horse_id: uuid.UUID, entry_id: uuid.UUID) -> _Facts:

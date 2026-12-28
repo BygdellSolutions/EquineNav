@@ -380,6 +380,11 @@ def _value(value: str, before: str) -> str:
     return translate(value, "sv")
 
 
+def preferred_language(accept_language: str | None) -> str:
+    """Swedish when the browser's first choice is Swedish, else English."""
+    return "sv" if (accept_language or "").strip().lower().startswith("sv") else "en"
+
+
 def translate(text: str, language: str) -> str:
     """`text` in `language`. A sentence with no Swedish is returned as it is."""
     if language != "sv":

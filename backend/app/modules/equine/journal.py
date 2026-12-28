@@ -346,7 +346,7 @@ def _pdf_document(db: Session, ctx: TenantContext, entry: HorseJournalEntry) -> 
         for position, mark in enumerate(read.marks, start=1)
     )
     return journal_pdf.JournalPdfDocument(
-        language=document_language(organization, "sv"),  # an organization that has chosen none prints Swedish, as its invoice mail does
+        language=document_language(organization),
         organization_name=organization.name,
         number=entry.horse_number,
         horse_name=horse.name,

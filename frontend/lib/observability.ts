@@ -5,6 +5,9 @@ import { randomBytes } from "node:crypto";
 
 import { NextResponse, type NextRequest } from "next/server";
 
+import { bffSwedish } from "@/lib/i18n/bff";
+import { preferredLanguage, type Language } from "@/lib/i18n/types";
+
 /**
  * The BFF's half of the logging and correlation policy (the backend's half is app/core/logging_config.py and
  * request_context.py; the two print the same JSON shape).
@@ -24,7 +27,7 @@ export const REQUEST_ID_HEADER = "x-request-id";
 const SERVICE = "frontend";
 const MAX_FIELD = 300;
 
-const requestContext = new AsyncLocalStorage<{ requestId: string }>();
+const requestContext = new AsyncLocalStorage<{ requestId: string; language: Language }>();
 
 export function newRequestId(): string {
   return randomBytes(16).toString("hex");
@@ -33,6 +36,19 @@ export function newRequestId(): string {
 /** The id of the BFF request being handled, or undefined outside a wrapped handler (a server-rendered page). */
 export function currentRequestId(): string | undefined {
   return requestContext.getStore()?.requestId;
+}
+
+/** The browser's language for the BFF request being handled; English outside a wrapped handler. */
+export function currentLanguage(): Language {
+  return requestContext.getStore()?.language ?? "en";
+}
+
+async function inSwedish<R extends Response>(response: R): Promise<R> {
+  const body: unknown = await response.clone().json().catch(() => null);
+  if (body === null) return response;
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new NextResponse(JSON.stringify(bffSwedish(body)), { status: response.status, headers }) as unknown as R;
 }
 
 export type LogLevel = "info" | "warn" | "error";
@@ -63,13 +79,15 @@ export function instrument<R extends Response>(handler: (...args: never[]) => R 
     const request = args[0];
     const requestId = newRequestId();
     const started = performance.now();
+    const language = preferredLanguage(request.headers.get("accept-language"));
     let response: R;
     try {
-      response = await requestContext.run({ requestId }, async () => (handler as (...a: unknown[]) => R | Promise<R>)(...args));
+      response = await requestContext.run({ requestId, language }, async () => (handler as (...a: unknown[]) => R | Promise<R>)(...args));
     } catch (error) {
       logEvent("error", "unhandled_error", { request_id: requestId, error_type: errorType(error) });
       response = NextResponse.json({ detail: "Internal error" }, { status: 500, headers: { "cache-control": "no-store" } }) as unknown as R;
     }
+    if (language === "sv" && response.status >= 400) response = await inSwedish(response);
     response.headers.set(REQUEST_ID_HEADER, requestId);
     logEvent(response.status >= 500 ? "error" : "info", "request", {
       request_id: requestId,

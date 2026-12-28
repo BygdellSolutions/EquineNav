@@ -16,12 +16,12 @@ def owner(db, org) -> dict[str, str]:
 
 @pytest.mark.parametrize(
     "chosen, default, expected",
-    [("en", "sv", "en"), (None, "sv", "sv"), ("sv", None, "sv"), (None, None, "fallback")],
+    [("en", "sv", "en"), (None, "sv", "sv"), ("sv", "en", "sv")],
 )
 def test_a_document_uses_the_chosen_language_then_the_default(chosen, default, expected):
     organization = Organization(document_language=chosen, default_language=default)
 
-    assert document_language(organization, "fallback") == expected
+    assert document_language(organization) == expected
 
 
 def test_an_invoice_keeps_the_language_that_was_decided(db_session):
@@ -30,7 +30,6 @@ def test_an_invoice_keeps_the_language_that_was_decided(db_session):
 
     assert issuer_snapshot(follows)["document_language"] == "sv"
     assert issuer_snapshot(overrides)["document_language"] == "en"
-    assert issuer_snapshot(make_org(db_session))["document_language"] is None
 
 
 def test_the_default_language_is_saved_and_listed_with_the_membership(client, db_session):

@@ -1,6 +1,6 @@
 # Design: app language (Swedish or English)
 
-Status: draft, waiting for the owner's approval. Nothing is built.
+Status: approved by the owner and built in five stages (2026-12-28).
 
 ## Intent
 

@@ -346,7 +346,7 @@ def test_party_snapshots_hold_only_fields_that_exist(client, db_session, sales):
         "address_line1": None, "address_line2": None, "postal_code": None, "city": "Umeå",
         "country_code": None, "registration_number": None, "vat_number": "SE556000000101",
         "registered_office": None, "phone": None, "email": None, "website": None, "bankgiro": None, "plusgiro": None, "iban": None, "bic": None,
-        "payment_terms_days": None, "approved_for_f_tax": None, "document_language": None,
+        "payment_terms_days": None, "approved_for_f_tax": None, "document_language": "en",
         "our_reference": body["issuer_snapshot"]["our_reference"],
     }
     assert body["customer_name"] == "Umeå HK"

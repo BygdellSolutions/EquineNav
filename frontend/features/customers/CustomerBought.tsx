@@ -10,6 +10,8 @@ import { trimQuantity } from "@/lib/decimal";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { CUSTOMERS } from "@/lib/i18n/customers";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: BoughtLine) => SortValue> = {
@@ -27,12 +29,13 @@ const SORT_COLUMNS: Record<string, (r: BoughtLine) => SortValue> = {
  * product and the order. Quantity and unit are separate columns; amounts are the backend's strings.
  */
 export function CustomerBought({ orgId, lines, bare = false }: { orgId: string; lines: BoughtLine[]; bare?: boolean }) {
+  const t = CUSTOMERS[useLanguage()].bought;
   const sorted = useSortedRows(lines, SORT_COLUMNS);
   return (
-    <CollapsibleSection title="Products and other lines bought" count={lines.length} testId="customer-bought" toggleTestId="bought-toggle" bare={bare}>
+    <CollapsibleSection title={t.title} count={lines.length} testId="customer-bought" toggleTestId="bought-toggle" bare={bare}>
       {lines.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-bought">
-          Nothing yet (services are listed separately).
+          {t.none}
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -40,10 +43,10 @@ export function CustomerBought({ orgId, lines, bare = false }: { orgId: string; 
             <thead>
               <tr className="border-b border-zinc-300 dark:border-zinc-700">
                 <OrderHeaders header={sorted.header} />
-                <SortHeader label="Description" {...sorted.header("description")} />
-                <SortHeader label="Qty" {...sorted.header("quantity")} align="right" />
-                <SortHeader label="Unit price" {...sorted.header("unit_price")} align="right" />
-                <SortHeader label="Amount" {...sorted.header("amount")} align="right" last />
+                <SortHeader label={t.description} {...sorted.header("description")} />
+                <SortHeader label={t.quantity} {...sorted.header("quantity")} align="right" />
+                <SortHeader label={t.unitPrice} {...sorted.header("unit_price")} align="right" />
+                <SortHeader label={t.amount} {...sorted.header("amount")} align="right" last />
               </tr>
             </thead>
             <tbody>

@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { useOrgId } from "@/components/shell/org-context";
 import { EntityPicker, type PickerEntity } from "@/components/ui/EntityPicker";
 import { customerSearch } from "@/features/customers/customer-picker";
+import { useLanguage } from "@/lib/i18n/language";
+import { CUSTOMERS } from "@/lib/i18n/customers";
 
 /**
  * A customer filter for the horse list, inside its plain GET form: the hidden field of the
@@ -15,11 +17,12 @@ import { customerSearch } from "@/features/customers/customer-picker";
 export function CustomerFilter({ name, label, initial }: { name: string; label: string; initial: PickerEntity | null }) {
   const orgId = useOrgId();
   const [value, setValue] = useState<PickerEntity | null>(initial);
-  const search = useMemo(() => customerSearch(orgId, { activeOnly: false }), [orgId]);
+  const language = useLanguage();
+  const search = useMemo(() => customerSearch(orgId, { activeOnly: false, language }), [orgId, language]);
 
   return (
     <div className="w-56">
-      <EntityPicker label={label} name={name} value={value} onChange={setValue} search={search} clearable placeholder="Any" />
+      <EntityPicker label={label} name={name} value={value} onChange={setValue} search={search} clearable placeholder={CUSTOMERS[language].anyCustomer} />
     </div>
   );
 }

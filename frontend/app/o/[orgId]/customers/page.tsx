@@ -12,6 +12,8 @@ import type { Customer } from "@/lib/api/types";
 import { backendQuery, listHref, sortHref, pageOf, parseListParams } from "@/lib/list-params";
 import { canWriteRecords } from "@/lib/roles";
 import { serverRead } from "@/lib/server-api";
+import { orgLanguage } from "@/lib/i18n/server";
+import { CUSTOMERS } from "@/lib/i18n/customers";
 
 const SORTS = ["number", "name", "type", "email", "phone", "active"] as const;
 
@@ -27,6 +29,7 @@ export default async function CustomersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
+  const t = CUSTOMERS[await orgLanguage(orgId)];
   const canWrite = canWriteRecords(await readActiveRole(orgId));
   const list = parseListParams(await searchParams, [], [], {}, SORTS);
   const { rows: customers, hasNext } = pageOf(await serverRead<Customer[]>(orgId, "/api/customers", backendQuery(list)));
@@ -36,12 +39,12 @@ export default async function CustomersPage({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Customers"
-        description="The people and companies you sell to."
+        title={t.title}
+        description={t.description}
         actions={
         canWrite && (
           <Link href={`${base}/new`} className={PRIMARY_LINK} data-testid="new-customer">
-            New customer
+            {t.new}
           </Link>
         )
         }
@@ -52,21 +55,21 @@ export default async function CustomersPage({
 
         {customers.length === 0 ? (
           <EmptyState
-            title={filtered ? "No customers match." : "No customers yet."}
-            hint={filtered ? "Try a different search or clear the filters." : "Customers are the people and companies you sell to. Add one to start creating orders."}
-            action={!filtered && canWrite ? <Link href={`${base}/new`} className={PRIMARY_LINK}>Add your first customer</Link> : undefined}
+            title={filtered ? t.noneMatch : t.none}
+            hint={filtered ? t.noneMatchHint : t.noneHint}
+            action={!filtered && canWrite ? <Link href={`${base}/new`} className={PRIMARY_LINK}>{t.addFirst}</Link> : undefined}
           />
         ) : (
           <div className="overflow-x-auto">
             <table data-testid="customers-table" className="w-full max-w-4xl text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <SortHeader label="No." sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} align="right" />
-                  <SortHeader label="Name" sortKey="name" current={list.sort} dir={list.dir} href={sortHref(base, list, "name")} />
-                  <SortHeader label="Type" sortKey="type" current={list.sort} dir={list.dir} href={sortHref(base, list, "type")} />
-                  <SortHeader label="Email" sortKey="email" current={list.sort} dir={list.dir} href={sortHref(base, list, "email")} />
-                  <SortHeader label="Phone" sortKey="phone" current={list.sort} dir={list.dir} href={sortHref(base, list, "phone")} />
-                  <SortHeader label="Status" sortKey="active" current={list.sort} dir={list.dir} href={sortHref(base, list, "active")} last />
+                  <SortHeader label={t.columns.number} sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} align="right" />
+                  <SortHeader label={t.columns.name} sortKey="name" current={list.sort} dir={list.dir} href={sortHref(base, list, "name")} />
+                  <SortHeader label={t.columns.type} sortKey="type" current={list.sort} dir={list.dir} href={sortHref(base, list, "type")} />
+                  <SortHeader label={t.columns.email} sortKey="email" current={list.sort} dir={list.dir} href={sortHref(base, list, "email")} />
+                  <SortHeader label={t.columns.phone} sortKey="phone" current={list.sort} dir={list.dir} href={sortHref(base, list, "phone")} />
+                  <SortHeader label={t.columns.status} sortKey="active" current={list.sort} dir={list.dir} href={sortHref(base, list, "active")} last />
                 </tr>
               </thead>
               <tbody>
@@ -80,7 +83,7 @@ export default async function CustomersPage({
                         {customer.name}
                       </Link>
                     </td>
-                    <td className="py-1 pr-4">{customer.customer_type}</td>
+                    <td className="py-1 pr-4">{t.listTypes[customer.customer_type]}</td>
                     <td className="py-1 pr-4">{customer.email}</td>
                     <td className="py-1 pr-4">{customer.phone}</td>
                     <td className="py-1">

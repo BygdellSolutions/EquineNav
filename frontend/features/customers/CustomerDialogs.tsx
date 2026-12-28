@@ -9,6 +9,8 @@ import { CustomerBought } from "@/features/customers/CustomerBought";
 import { CustomerHorses } from "@/features/customers/CustomerHorses";
 import { CustomerOrders } from "@/features/customers/CustomerOrders";
 import type { BoughtLine, Horse, InvoiceStateOfOrder, ServiceRecord, TransactionSummary } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { CUSTOMERS } from "@/lib/i18n/customers";
 
 type Window = "horses" | "orders" | "bought" | "services";
 
@@ -45,37 +47,38 @@ export function CustomerDialogs({
   canWrite: boolean;
   timeZone: string | null;
 }) {
+  const t = CUSTOMERS[useLanguage()];
   const [open, setOpen] = useState<Window | null>(null);
   const close = () => setOpen(null);
   return (
     <>
       <Button type="button" variant="tonal" onClick={() => setOpen("horses")} data-testid="open-horses">
         <ButtonIcon path={ICONS.horse} />
-        {`Horses (${horseCount})`}
+        {t.horses.button(horseCount)}
       </Button>
       <Button type="button" variant="tonal" onClick={() => setOpen("orders")} data-testid="open-orders">
         <ButtonIcon path={ICONS.invoice} />
-        {`${ordersHaveMore ? "Latest orders" : "Orders"} (${orders.length})`}
+        {`${ordersHaveMore ? t.orders.latest : t.orders.title} (${orders.length})`}
       </Button>
       <Button type="button" variant="tonal" onClick={() => setOpen("bought")} data-testid="open-bought">
         <ButtonIcon path={ICONS.stock} />
-        {`Products bought (${bought.length})`}
+        {t.bought.button(bought.length)}
       </Button>
       <Button type="button" variant="tonal" onClick={() => setOpen("services")} data-testid="open-services">
         <ButtonIcon path={ICONS.service} />
-        {`Services billed (${services.length})`}
+        {t.services.button(services.length)}
       </Button>
-      <Modal open={open === "horses"} onClose={close} title="Horses" testId="horses-dialog" wide>
+      <Modal open={open === "horses"} onClose={close} title={t.horses.title} testId="horses-dialog" wide>
         <CustomerHorses orgId={orgId} customerId={customerId} owned={owned} stabled={stabled} canWrite={canWrite} bare />
       </Modal>
-      <Modal open={open === "orders"} onClose={close} title={ordersHaveMore ? "Latest orders" : "Orders"} testId="orders-dialog" wide>
+      <Modal open={open === "orders"} onClose={close} title={ordersHaveMore ? t.orders.latest : t.orders.title} testId="orders-dialog" wide>
         <CustomerOrders orgId={orgId} customerId={customerId} orders={orders} invoices={invoices} hasMore={ordersHaveMore} bare />
       </Modal>
-      <Modal open={open === "bought"} onClose={close} title="Products and other lines bought" testId="bought-dialog" wide>
+      <Modal open={open === "bought"} onClose={close} title={t.bought.title} testId="bought-dialog" wide>
         <CustomerBought orgId={orgId} lines={bought} bare />
       </Modal>
-      <Modal open={open === "services"} onClose={close} title="Services billed to this customer" testId="services-dialog" wide>
-        <ServiceList orgId={orgId} services={services} timeZone={timeZone} title="Services billed to this customer" bare />
+      <Modal open={open === "services"} onClose={close} title={t.services.title} testId="services-dialog" wide>
+        <ServiceList orgId={orgId} services={services} timeZone={timeZone} title={t.services.title} bare />
       </Modal>
     </>
   );

@@ -36,6 +36,10 @@ const en = {
   customerDiscount: "customer",
   discount: "discount",
   profile: PROFILE_LABELS,
+  serviceFor: "Service for",
+  goneRecord: "a record that no longer exists",
+  byPerson: (name: string) => `by ${name}`,
+  paymentMethods: { bankgiro: "Bankgiro", plusgiro: "Plusgiro", bank_transfer: "Bank transfer", swish: "Swish", card: "Card", cash: "Cash", other: "Other" } as Record<string, string>,
 };
 
 const sv: typeof en = {
@@ -72,6 +76,10 @@ const sv: typeof en = {
   campaign: "kampanj",
   customerDiscount: "kundrabatt",
   discount: "rabatt",
+  serviceFor: "Tjänst för",
+  goneRecord: "en post som inte längre finns",
+  byPerson: (name) => `av ${name}`,
+  paymentMethods: { bankgiro: "Bankgiro", plusgiro: "Plusgiro", bank_transfer: "Banköverföring", swish: "Swish", card: "Kort", cash: "Kontant", other: "Annat" },
   profile: {
     address_line1: "Adressrad 1",
     address_line2: "Adressrad 2",

@@ -1,16 +1,15 @@
 """Optional address and business identifiers, shared by the Organization and Customer schemas.
 
 Everything is optional free text. Blank input means "not set" (stored as NULL) so the
-database never holds the two different "empty"s. The only structure checked is the SHAPE of a
-country code (two capital letters) and of a currency code (three capital letters), and the
-input is upper-cased first so `se` is accepted as `SE`. There is deliberately no check of
-whether a code is assigned, or of what a registration or VAT number looks like: that is
-jurisdiction policy, not a platform rule.
+database never holds the two different "empty"s. A country code is only checked for SHAPE (two
+capital letters); a currency code must be one in use in ISO 4217, because amounts are stored in it
+for good. Input is upper-cased first so `se` is accepted as `SE`. There is deliberately no check of
+what a registration or VAT number looks like: that is jurisdiction policy, not a platform rule.
 """
 
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
 
 def _blank_to_none(value):
@@ -40,8 +39,25 @@ VatNumber = optional_text(64)
 CountryCode = Annotated[
     Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")] | None, BeforeValidator(_code)
 ]
-# Required wherever it is used (never blank); the shape is the only rule.
-CurrencyCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$"), BeforeValidator(_code)]
+# ISO 4217 currencies in use (no funds, metals or test codes).
+ISO_CURRENCIES = frozenset("""
+AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY
+COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR
+ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK
+MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF
+SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU
+UZS VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG
+""".split())
+
+
+def _known_currency(value: str) -> str:
+    if value not in ISO_CURRENCIES:
+        raise ValueError("must be a currency code such as SEK, EUR or NOK")
+    return value
+
+
+# Required wherever it is used (never blank).
+CurrencyCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$"), BeforeValidator(_code), AfterValidator(_known_currency)]
 
 
 class ProfileIn(BaseModel):

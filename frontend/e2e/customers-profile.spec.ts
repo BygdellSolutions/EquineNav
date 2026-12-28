@@ -18,7 +18,7 @@ const PROFILE = {
   "Address line 2": "Box 17",
   "Postal code": "903 30",
   City: "Umeå",
-  "Country code": "SE",
+  "Country code": "SE - Sweden",
   "Registration number": "802000-0001",
   "VAT number": "SE802000000101",
 };
@@ -29,7 +29,10 @@ test("a customer is created with a billing profile, which persists and survives 
   await page.goto(`${list}/new`);
   await page.getByLabel("Type", { exact: true }).selectOption("company");
   await page.getByLabel("Name", { exact: true }).fill(name);
-  for (const [label, value] of Object.entries(PROFILE)) await page.getByLabel(label, { exact: true }).fill(label === "Country code" ? value.toLowerCase() : value);
+  for (const [label, value] of Object.entries(PROFILE)) {
+    await page.getByLabel(label, { exact: true }).fill(value);
+    if (label === "Country code") await page.getByRole("option", { name: value, exact: true }).click();
+  }
   await page.getByTestId("submit").click();
 
   await expect(page.getByTestId("created")).toBeVisible();
@@ -56,19 +59,6 @@ test("a customer without a profile stores no values, and a field can be cleared 
   await page.getByTestId("submit").click();
   await expect(page.getByTestId("saved")).toBeVisible();
   expect(testRow(`select city is null from customers where name = ${sql(name)}`)).toBe("t");
-});
-
-test("a malformed country code is refused at its box and nothing is saved", async ({ page }) => {
-  const name = unique("Bad Country");
-  await page.goto(`${list}/new`);
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  await page.getByLabel("Country code", { exact: true }).fill("SWE");
-  await page.getByTestId("submit").click();
-
-  await expect(page.getByTestId("error-country_code")).toBeVisible();
-  await expect(page.getByLabel("Country code", { exact: true })).toHaveValue("SWE");
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(name);
-  expect(testRow(`select count(*) from customers where name = ${sql(name)}`)).toBe("0");
 });
 
 test("editing a profile saves only the changed field", async ({ page }) => {

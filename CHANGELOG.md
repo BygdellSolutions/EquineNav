@@ -19,6 +19,8 @@ All notable changes to `business-platform` will be documented in this file.
 - The bundled PDF fonts, the download filename helper and the PDF errors moved from the invoice module to `app/core/pdf`, so the invoice and journal PDFs share them without the horse module depending on invoicing. Behaviour is unchanged (the same invoice renders byte for byte the same); the invoice layer's source pin was re-pinned without a new template version, and the architecture boundary test now also holds the shared files to the "no database, no domain code" rules.
 
 ### Fixed
+- A currency must be a real ISO 4217 code: any three letters were accepted before (an organization ended up with "ANA"). The new-organization form now starts with SEK.
+- Country code is chosen from a searchable list ("SE - Sweden") on the organization settings, customer and supplier forms, instead of being typed.
 - A reminder fee can be recorded as paid: a payment has its own `fee_amount` beside the money toward the invoice, so what a reminder asked for no longer is refused as overpaid (migration `b2c4d6e8f0a1`).
 - Making an invoice PDF released the daily email limit's lock too early, so parallel sends could pass the limit.
 - Invoice, receipt and journal emails are recorded before they are sent. If the request dies while sending, the log says "Unknown: may have been sent" instead of nothing (migration `a1b3c5d7e9f2`).

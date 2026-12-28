@@ -214,7 +214,7 @@ def test_the_currency_must_be_chosen_explicitly_there_is_no_default(client, db_s
     user = creator(db_session)
     before = snapshot(db_session)
     missing = {"name": "No currency"}
-    for payload in (missing, {**missing, "default_currency": None}, {**missing, "default_currency": ""}, {**missing, "default_currency": "SEKK"}, {**missing, "default_currency": "S3K"}):
+    for payload in (missing, {**missing, "default_currency": None}, {**missing, "default_currency": ""}, {**missing, "default_currency": "SEKK"}, {**missing, "default_currency": "S3K"}, {**missing, "default_currency": "ANA"}):
         assert client.post(URL, json=payload, headers=as_user(user)).status_code == 422, payload
     assert snapshot(db_session) == before
     assert count(db_session, Organization, Organization.default_currency == "SEK", Organization.name == "No currency") == 0

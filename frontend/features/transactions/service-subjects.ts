@@ -1,6 +1,7 @@
 import type { PickerSearch } from "@/components/ui/EntityPicker";
 import { customerSearch } from "@/features/customers/customer-picker";
 import { horseSearch } from "@/features/horses/horse-picker";
+import type { Language } from "@/lib/i18n/types";
 
 /**
  * Who or what a service can be performed for, as the Add line form offers it. The key is the backend's registry
@@ -9,10 +10,10 @@ import { horseSearch } from "@/features/horses/horse-picker";
  */
 export interface SubjectKind {
   type: string;
-  search: (orgId: string) => PickerSearch;
+  search: (orgId: string, language?: Language) => PickerSearch;
 }
 
 export const SUBJECT_KINDS: readonly SubjectKind[] = [
   { type: "horse", search: horseSearch },
-  { type: "customer", search: (orgId) => customerSearch(orgId, { activeOnly: true }) },
+  { type: "customer", search: (orgId, language) => customerSearch(orgId, { activeOnly: true, language }) },
 ];

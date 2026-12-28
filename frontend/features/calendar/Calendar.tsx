@@ -20,6 +20,8 @@ import {
   isoWeek,
   type CalendarView,
 } from "@/lib/calendar";
+import { CALENDAR } from "@/lib/i18n/calendar";
+import type { Language } from "@/lib/i18n/types";
 
 /** One tint per person, in the order of the people list (the same person has the same colour in every view). */
 const TONES = ["tone-primary", "tone-success", "tone-warning", "tone-purple", "tone-info", "tone-orange", "tone-danger", "tone-neutral"] as const;
@@ -40,6 +42,7 @@ export interface CalendarProps {
   appointments: Appointment[];
   zone: string | null;
   canWrite: boolean;
+  language?: Language;
 }
 
 export function calendarHref(orgId: string, view: CalendarView, day: string, who: string | null): string {
@@ -77,17 +80,16 @@ export function isDone(appointment: Pick<Appointment, "status" | "ends_at">): bo
   return appointment.status === "scheduled" && new Date(appointment.ends_at).getTime() < Date.now();
 }
 
-const DONE_HINT = "Done. Moving it asks for confirmation.";
-
 /** The names of the horses an appointment is about, "Kalle, Storm" (empty when none). */
-export function horsesOf(appointment: Appointment): string {
-  return appointment.subjects.map((subject) => subject.label ?? "a horse").join(", ");
+export function horsesOf(appointment: Appointment, language: Language = "en"): string {
+  return appointment.subjects.map((subject) => subject.label ?? CALENDAR[language].aHorse).join(", ");
 }
 
 const NAV_BUTTON = `${BUTTON_VARIANTS.secondary}`;
 
 export function Calendar(props: CalendarProps) {
-  const { orgId, view, day, who, people, appointments, canWrite } = props;
+  const { orgId, view, day, who, people, appointments, canWrite, language = "en" } = props;
+  const t = CALENDAR[language];
   const link = (nextView: CalendarView, nextDay: string, nextWho: string | null = who) => calendarHref(orgId, nextView, nextDay, nextWho);
   const clashes = clashing(appointments);
 
@@ -96,23 +98,23 @@ export function Calendar(props: CalendarProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Link href={link(view, props.today)} className={NAV_BUTTON} data-testid="calendar-today">
-            Today
+            {t.today}
           </Link>
-          <Link href={link(view, step(view, day, -1))} className={NAV_BUTTON} aria-label="Previous" data-testid="calendar-previous">
+          <Link href={link(view, step(view, day, -1))} className={NAV_BUTTON} aria-label={t.previous} data-testid="calendar-previous">
             ‹
           </Link>
-          <Link href={link(view, step(view, day, 1))} className={NAV_BUTTON} aria-label="Next" data-testid="calendar-next">
+          <Link href={link(view, step(view, day, 1))} className={NAV_BUTTON} aria-label={t.next} data-testid="calendar-next">
             ›
           </Link>
           <h2 className="px-2 text-lg font-semibold" data-testid="calendar-title">
-            {titleOf(view, day)}
+            {titleOf(view, day, language)}
           </h2>
           <span className="rounded-md border border-border bg-surface-hover px-2 py-0.5 text-sm text-secondary" data-testid="calendar-week">
-            {weekLabel(view, day)}
+            {weekLabel(view, day, language)}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="View" className="flex gap-1">
+          <div role="group" aria-label={t.view} className="flex gap-1">
             {VIEWS.map((option) => (
               <Link
                 key={option}
@@ -121,22 +123,22 @@ export function Calendar(props: CalendarProps) {
                 className={option === view ? BUTTON_VARIANTS.primary : BUTTON_VARIANTS.secondary}
                 data-testid={`view-${option}`}
               >
-                {option[0].toUpperCase() + option.slice(1)}
+                {t.views[option]}
               </Link>
             ))}
           </div>
           {canWrite && (
             <Link href={newHref(orgId, view === "month" ? props.today : day, null, who)} className={PRIMARY_LINK} data-testid="new-appointment">
-              New appointment
+              {t.newTitle}
             </Link>
           )}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="calendar-people">
-        <span className="text-secondary">Show:</span>
+        <span className="text-secondary">{t.show}</span>
         <Link href={link(view, day, null)} aria-current={who === null ? "true" : undefined} className={who === null ? BUTTON_VARIANTS.primary : BUTTON_VARIANTS.secondary}>
-          Everyone
+          {t.everyone}
         </Link>
         {people.map((person) => (
           <Link
@@ -163,7 +165,7 @@ export function Calendar(props: CalendarProps) {
             key: columnDay,
             heading: (
               <Link href={link("day", columnDay)} className={columnDay === props.today ? "font-semibold text-accent" : ""}>
-                {weekdayName(columnDay)} {dayOfMonth(columnDay)}
+                {weekdayName(columnDay, language)} {dayOfMonth(columnDay)}
               </Link>
             ),
             day: columnDay,
@@ -188,7 +190,7 @@ export function Calendar(props: CalendarProps) {
                 items: appointments.filter((a) => a.practitioner_user_id === person.user_id),
               })),
             ...(who === null && appointments.some((a) => a.practitioner_user_id === null)
-              ? [{ key: "none", heading: <span className="text-secondary">Nobody in particular</span>, day, who: null, items: appointments.filter((a) => a.practitioner_user_id === null) }]
+              ? [{ key: "none", heading: <span className="text-secondary">{t.nobody}</span>, day, who: null, items: appointments.filter((a) => a.practitioner_user_id === null) }]
               : []),
           ]}
           showPerson={false}
@@ -207,7 +209,8 @@ interface Column {
 }
 
 function TimeGrid(props: CalendarProps & { columns: Column[]; clashes: Set<string>; showPerson: boolean; assign: boolean }) {
-  const { orgId, zone, columns, canWrite, clashes, showPerson, assign } = props;
+  const { orgId, zone, columns, canWrite, clashes, showPerson, assign, language = "en" } = props;
+  const t = CALENDAR[language];
   const placed = columns.map((column) => ({ column, blocks: place(column.items, column.day, zone) }));
   // The whole day, from midnight, so any hour can be booked; the grid scrolls and opens at the morning (or an earlier booking).
   const [first, last] = [0, 24];
@@ -220,7 +223,7 @@ function TimeGrid(props: CalendarProps & { columns: Column[]; clashes: Set<strin
   const now = localParts(new Date().toISOString(), zone);
   const nowShown = now.minutes >= first * 60 && now.minutes < last * 60;
 
-  if (columns.length === 0) return <p data-testid="calendar-empty">There is nobody to show. Add colleagues under Members.</p>;
+  if (columns.length === 0) return <p data-testid="calendar-empty">{t.empty}</p>;
 
   return (
     <CalendarDnD orgId={orgId} zone={zone} mode="time" firstHour={first} hourPx={HOUR_PX} enabled={canWrite}>
@@ -250,7 +253,7 @@ function TimeGrid(props: CalendarProps & { columns: Column[]; clashes: Set<strin
                   key={minutes}
                   href={newHref(orgId, column.day, timeText(minutes), column.who)}
                   tabIndex={-1}
-                  aria-label={`New appointment ${column.day} ${timeText(minutes)}`}
+                  aria-label={t.newAt(column.day, timeText(minutes))}
                   className="absolute inset-x-0 hover:bg-surface-hover"
                   style={{ top: px(minutes), height: (SLOT_MINUTES / 60) * HOUR_PX }}
                   data-testid="slot"
@@ -285,12 +288,14 @@ function Block({
   lanes,
   clash,
   showPerson,
+  language = "en",
 }: CalendarProps & { day: string; appointment: Appointment; top: number; height: number; lane: number; lanes: number; clash: boolean; showPerson: boolean }) {
   const start = localParts(appointment.starts_at, zone);
   const end = localParts(appointment.ends_at, zone);
   const range = `${timeText(start.minutes)}–${timeText(end.minutes)}`;
   const who = showPerson && appointment.practitioner_name ? ` · ${appointment.practitioner_name}` : "";
-  const horses = horsesOf(appointment);
+  const t = CALENDAR[language];
+  const horses = horsesOf(appointment, language);
   // A booking can be moved from the day it starts on, and its end dragged when it also ends on that day (a clipped one is changed in the form).
   const done = isDone(appointment);
   const movable = canWrite && start.day === day;
@@ -300,7 +305,7 @@ function Block({
       href={`/o/${orgId}/calendar/${appointment.id}`}
       className={`${toneOf({ people }, appointment.practitioner_user_id)} tint absolute overflow-hidden rounded px-1.5 py-0.5 text-xs leading-tight hover:brightness-95 ${clash ? "ring-2 ring-(--danger)" : ""} ${done ? "opacity-60" : ""}`}
       style={{ top, height, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)`, color: "var(--tone-text)", touchAction: movable ? "none" : undefined }}
-      title={clash ? "Overlaps another booking of the same person" : done ? DONE_HINT : undefined}
+      title={clash ? t.clash : done ? t.doneHint : undefined}
       draggable={false}
       data-testid="appointment"
       data-clash={clash ? "true" : undefined}
@@ -328,7 +333,7 @@ function Block({
       {appointment.order_number !== null && height > 68 && (
         <>
           <br />
-          <span data-testid="appointment-order-mark">Order {appointment.order_number}</span>
+          <span data-testid="appointment-order-mark">{t.order(appointment.order_number)}</span>
         </>
       )}
       {resizable && <span data-resize aria-hidden className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" />}
@@ -337,7 +342,8 @@ function Block({
 }
 
 function MonthGrid(props: CalendarProps & { link: (view: CalendarView, day: string) => string; clashes: Set<string> }) {
-  const { orgId, day, today, zone, appointments, people, link, clashes } = props;
+  const { orgId, day, today, zone, appointments, people, link, clashes, language = "en" } = props;
+  const t = CALENDAR[language];
   const days = daysOf("month", day);
   const byDay = new Map<string, Appointment[]>();
   for (const appointment of appointments) {
@@ -355,7 +361,7 @@ function MonthGrid(props: CalendarProps & { link: (view: CalendarView, day: stri
       <div className="grid min-w-[44rem] grid-cols-7">
         {days.slice(0, 7).map((name) => (
           <div key={name} className="border-b border-border-strong px-2 py-1 text-center text-xs font-medium text-secondary">
-            {weekdayName(name)}
+            {weekdayName(name, language)}
           </div>
         ))}
         {days.map((cell) => {
@@ -364,8 +370,8 @@ function MonthGrid(props: CalendarProps & { link: (view: CalendarView, day: stri
           return (
             <div key={cell} className={`min-h-24 border-t border-l border-border-strong p-1 ${inMonth ? "" : "bg-surface-hover/40 text-secondary"}`} data-testid="month-day" data-month-day data-day={cell}>
               {days.indexOf(cell) % 7 === 0 && (
-                <span className="float-right text-[11px] text-muted" data-testid="month-week-number" title={`Week ${isoWeek(cell)}`}>
-                  W{isoWeek(cell)}
+                <span className="float-right text-[11px] text-muted" data-testid="month-week-number" title={t.weekTitle(isoWeek(cell))}>
+                  {t.weekShort(isoWeek(cell))}
                 </span>
               )}
               <Link href={link("day", cell)} className={`text-xs ${cell === today ? "rounded bg-accent px-1.5 py-0.5 font-semibold text-white" : "font-medium"}`}>
@@ -380,14 +386,14 @@ function MonthGrid(props: CalendarProps & { link: (view: CalendarView, day: stri
                       href={`/o/${orgId}/calendar/${appointment.id}`}
                       className={`${toneOf({ people }, appointment.practitioner_user_id)} tint relative block truncate rounded px-1 text-xs ${clashes.has(appointment.id) ? "ring-1 ring-(--danger)" : ""} ${done ? "opacity-60" : ""}`}
                       style={{ color: "var(--tone-text)", touchAction: props.canWrite ? "none" : undefined }}
-                      title={[appointment.title, horsesOf(appointment), done ? DONE_HINT : ""].filter(Boolean).join(" · ")}
+                      title={[appointment.title, horsesOf(appointment, language), done ? t.doneHint : ""].filter(Boolean).join(" · ")}
                       draggable={false}
                       data-testid="appointment"
                       data-done={done ? "true" : undefined}
                       {...(props.canWrite ? dragData(appointment) : {})}
                     >
                       {done ? "✓ " : ""}{timeText(localParts(appointment.starts_at, zone).minutes)} {appointment.title}
-                      {horsesOf(appointment) && <span className="opacity-75"> · {horsesOf(appointment)}</span>}
+                      {horsesOf(appointment, language) && <span className="opacity-75"> · {horsesOf(appointment, language)}</span>}
                     </Link>
                   </li>
                   );
@@ -395,7 +401,7 @@ function MonthGrid(props: CalendarProps & { link: (view: CalendarView, day: stri
                 {items.length > 3 && (
                   <li>
                     <Link href={link("day", cell)} className="text-xs text-secondary underline">
-                      +{items.length - 3} more
+                      {t.more(items.length - 3)}
                     </Link>
                   </li>
                 )}

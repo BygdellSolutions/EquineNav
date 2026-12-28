@@ -7,6 +7,8 @@ import { canWriteRecords } from "@/lib/roles";
 import { serverRead } from "@/lib/server-api";
 import { formatDay } from "@/lib/timestamps";
 import { isUuid } from "@/lib/uuid";
+import { orgLanguage } from "@/lib/i18n/server";
+import { CALENDAR } from "@/lib/i18n/calendar";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -18,8 +20,9 @@ export default async function NewAppointmentPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
+  const t = CALENDAR[await orgLanguage(orgId)];
   if (!canWriteRecords(await readActiveRole(orgId))) {
-    return <NotAllowed what="appointments" back={`/o/${orgId}/calendar`} backLabel="Back to the calendar" />;
+    return <NotAllowed what={t.what} back={`/o/${orgId}/calendar`} backLabel={t.back} />;
   }
   const raw = await searchParams;
   const [organization, people, me] = await Promise.all([
@@ -33,7 +36,7 @@ export default async function NewAppointmentPage({
   const who = first(raw.who) ?? "";
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">New appointment</h1>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.newTitle}</h1>
       <AppointmentForm
         zone={organization.timezone}
         people={people}

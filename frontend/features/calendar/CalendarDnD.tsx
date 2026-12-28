@@ -7,6 +7,8 @@ import { BUTTON_VARIANTS } from "@/components/ui/Button";
 import { apiFetch } from "@/lib/api/client";
 import type { Appointment, AppointmentUpdate } from "@/lib/api/types";
 import { SNAP_MINUTES, dayDifference, movedTo, resizedTo, shiftedByDays, snapMinutes, timeText } from "@/lib/calendar";
+import { useLanguage } from "@/lib/i18n/language";
+import { CALENDAR } from "@/lib/i18n/calendar";
 
 /** Pixels moved before a press becomes a drag (below it the press is a click that opens the booking). */
 const DRAG_THRESHOLD = 5;
@@ -56,6 +58,7 @@ export function CalendarDnD({
   enabled: boolean;
   children: ReactNode;
 }) {
+  const t = CALENDAR[useLanguage()].drag;
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
   const root = useRef<HTMLDivElement>(null);
@@ -103,7 +106,7 @@ export function CalendarDnD({
         const from = press.element.closest<HTMLElement>("[data-month-day]")?.dataset.day;
         if (!cell?.dataset.day || !from) return { change: null, text: "" };
         const days = dayDifference(from, cell.dataset.day);
-        return { change: days === 0 ? null : shiftedByDays(press.startsAt, press.endsAt, days, zone), text: `Move to ${cell.dataset.day}` };
+        return { change: days === 0 ? null : shiftedByDays(press.startsAt, press.endsAt, days, zone), text: t.moveTo(cell.dataset.day) };
       }
       if (press.kind === "resize") {
         const column = press.element.closest<HTMLElement>("[data-column]");
@@ -111,19 +114,19 @@ export function CalendarDnD({
         const raw = firstHour * 60 + ((event.clientY - column.getBoundingClientRect().top) / hourPx) * 60;
         const minutes = Math.min(24 * 60, Math.max(0, Math.round(raw / SNAP_MINUTES) * SNAP_MINUTES));
         const end = resizedTo(press.startsAt, column.dataset.day, minutes, zone); // the column a booking is in is the day it starts on
-        return { change: end && end !== new Date(press.endsAt).toISOString() ? { ends_at: end } : null, text: `Ends ${timeText(minutes % (24 * 60))}` };
+        return { change: end && end !== new Date(press.endsAt).toISOString() ? { ends_at: end } : null, text: t.ends(timeText(minutes % (24 * 60))) };
       }
       const column = targetAt(event, "[data-column]");
       if (!column?.dataset.day) return { change: null, text: "" };
       // Nobody is not a person to give a booking to (an older booking that has none may still move within its own column).
-      if (column.dataset.assign === "true" && (column.dataset.who ?? "") === "" && press.who !== "") return { change: null, text: "Drop it in a person's column" };
+      if (column.dataset.assign === "true" && (column.dataset.who ?? "") === "" && press.who !== "") return { change: null, text: t.personColumn };
       const raw = firstHour * 60 + ((event.clientY - (press.y - press.top) - column.getBoundingClientRect().top) / hourPx) * 60;
       const minutes = snapMinutes(raw);
       const moved = movedTo(press.startsAt, press.endsAt, column.dataset.day, minutes, zone);
       const body: AppointmentUpdate = { ...moved };
       if (column.dataset.assign === "true" && (column.dataset.who ?? "") !== press.who) body.practitioner_user_id = column.dataset.who || null;
       const same = moved.starts_at === new Date(press.startsAt).toISOString() && moved.ends_at === new Date(press.endsAt).toISOString() && body.practitioner_user_id === undefined;
-      return { change: same ? null : body, text: `${column.dataset.day} ${timeText(minutes)}${body.practitioner_user_id !== undefined ? " · other person" : ""}` };
+      return { change: same ? null : body, text: `${column.dataset.day} ${timeText(minutes)}${body.practitioner_user_id !== undefined ? ` · ${t.otherPerson}` : ""}` };
     }
 
     function down(event: PointerEvent) {
@@ -162,7 +165,7 @@ export function CalendarDnD({
         else element.style.transform = `translate(${dx}px, ${dy}px)`;
         const { change, text } = changeFor(press, moveEvent);
         press.change = change;
-        setHint({ x: moveEvent.clientX, y: moveEvent.clientY, text: text || "Drop on the calendar" });
+        setHint({ x: moveEvent.clientX, y: moveEvent.clientY, text: text || t.drop });
       };
 
       const end = async (endEvent: PointerEvent) => {
@@ -182,14 +185,14 @@ export function CalendarDnD({
           const result = await apiFetch<Appointment>(orgId, `/appointments/${press.id}`, { method: "PATCH", body: change, ifMatch: press.version });
           if (result.ok) {
             settled.current.push(element);
-            setMessage({ text: "Saved.", problem: false });
+            setMessage({ text: t.saved, problem: false });
             startTransition(() => router.refresh());
             return;
           }
           clear(element);
           const stale = result.error.kind === "conflict" && result.error.code === "stale_record";
           setMessage({
-            text: stale ? "This booking was changed by someone else, so it was not moved. The calendar has been reloaded." : `It was not moved: ${result.error.message}`,
+            text: stale ? t.stale : t.notMoved(result.error.message),
             problem: true,
           });
           startTransition(() => router.refresh());
@@ -224,7 +227,7 @@ export function CalendarDnD({
       container.removeEventListener("pointerdown", down);
       container.removeEventListener("click", keepClickFromOpening, true);
     };
-  }, [enabled, mode, orgId, zone, firstHour, hourPx, router]);
+  }, [enabled, mode, orgId, zone, firstHour, hourPx, router, t]);
 
   return (
     <div ref={root} className="flex flex-col gap-2" data-testid="calendar-dnd">
@@ -245,15 +248,15 @@ export function CalendarDnD({
             onKeyDown={(event) => event.key === "Escape" && asking.no()}
           >
             <h2 id="finished-title" className="text-base font-semibold">
-              This appointment is already finished
+              {t.finished}
             </h2>
-            <p className="text-sm text-secondary">{asking.resize ? "Do you want to change when it ended?" : "Do you want to move it?"}</p>
+            <p className="text-sm text-secondary">{asking.resize ? t.changeEnd : t.move}</p>
             <div className="flex gap-3">
               <button type="button" onClick={asking.yes} className={BUTTON_VARIANTS.primary} data-testid="finished-yes">
-                Yes, {asking.resize ? "change it" : "move it"}
+                {asking.resize ? t.yesChange : t.yesMove}
               </button>
               <button type="button" autoFocus onClick={asking.no} className={BUTTON_VARIANTS.secondary} data-testid="finished-no">
-                No, leave it
+                {t.no}
               </button>
             </div>
           </div>

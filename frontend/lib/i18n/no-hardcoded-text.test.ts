@@ -133,6 +133,16 @@ const TRANSLATED = [
   "features/invoices/PaymentsPanel.tsx",
   "features/invoices/ReturnCell.tsx",
   "features/invoices/ReturnsPanel.tsx",
+  "app/o/[orgId]/calendar/page.tsx",
+  "app/o/[orgId]/calendar/new/page.tsx",
+  "app/o/[orgId]/calendar/[id]/page.tsx",
+  "features/calendar/AppointmentForm.tsx",
+  "features/calendar/Calendar.tsx",
+  "features/calendar/CalendarDnD.tsx",
+  "components/custom-fields/CustomFieldControl.tsx",
+  "components/custom-fields/CustomFieldsPanel.tsx",
+  "components/custom-fields/FieldValue.tsx",
+  "components/snapshots/FieldSnapshots.tsx",
 ];
 
 const SHOWN = new Set(["label", "title", "hint", "placeholder", "aria-label", "description", "alt"]);

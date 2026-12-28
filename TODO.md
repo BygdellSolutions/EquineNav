@@ -40,7 +40,7 @@ Test each slice as it is built. Run the final 1,000-user acceptance tests after 
 - [ ] App in Swedish or English (owner request and approval 2026-12-28; design and plan in `docs/superpowers/`). The "Default language" setting appears only when the whole app is translated.
   - [x] Stage 1: the organization's default language, the app frame, the settings page and the shared form parts.
   - [x] Stage 2: customers, horses, journal, follow-ups.
-  - [ ] Stage 3: catalog, inventory, suppliers, orders, invoices, calendar, dashboard.
+  - [x] Stage 3: catalog, inventory, suppliers, orders, invoices, calendar, dashboard.
   - [ ] Stage 4: history, members, account, support, sign-in and public pages, server messages and mail.
   - [ ] Stage 5: the setting itself (Swedish by default) with "Document language" under it; Swedish browser tests.
 

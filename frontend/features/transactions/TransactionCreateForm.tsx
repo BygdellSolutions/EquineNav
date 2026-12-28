@@ -26,7 +26,8 @@ const CONTROLS = ["billing_customer_id", "transaction_date"] as const;
  * required, on the picker.
  */
 export function TransactionCreateForm({ today }: { today: string }) {
-  const t = ORDERS[useLanguage()];
+  const language = useLanguage();
+  const t = ORDERS[language];
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -34,7 +35,7 @@ export function TransactionCreateForm({ today }: { today: string }) {
   const [typedDate, setTypedDate] = useState<string | null>(null);
   const date = typedDate ?? today;
 
-  const search = useMemo(() => customerSearch(orgId, { activeOnly: true }), [orgId]);
+  const search = useMemo(() => customerSearch(orgId, { activeOnly: true, language }), [orgId, language]);
   const problems = problemsFrom(error, CONTROLS);
   const dateError = problems.byField.transaction_date ?? (date !== "" && !isDateShape(date) ? [t.enterDate] : undefined);
 

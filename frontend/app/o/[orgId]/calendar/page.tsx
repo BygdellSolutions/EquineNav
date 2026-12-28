@@ -9,6 +9,8 @@ import { canWriteRecords } from "@/lib/roles";
 import { serverRead } from "@/lib/server-api";
 import { formatDay } from "@/lib/timestamps";
 import { isUuid } from "@/lib/uuid";
+import { orgLanguage } from "@/lib/i18n/server";
+import { CALENDAR } from "@/lib/i18n/calendar";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -22,6 +24,7 @@ export default async function CalendarPage({
 }) {
   const { orgId } = await params;
   const raw = await searchParams;
+  const language = await orgLanguage(orgId);
   const [role, organization, people] = await Promise.all([
     readActiveRole(orgId),
     serverRead<Organization>(orgId, "/api/organization"),
@@ -42,11 +45,11 @@ export default async function CalendarPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Scheduling</h1>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{CALENDAR[language].title}</h1>
       <Suspense fallback={null}>
         <PhoneDefaultView />
       </Suspense>
-      <Calendar orgId={orgId} view={view} day={day} today={today} who={who} people={people} appointments={appointments} zone={zone} canWrite={canWriteRecords(role)} />
+      <Calendar orgId={orgId} view={view} day={day} today={today} who={who} people={people} appointments={appointments} zone={zone} canWrite={canWriteRecords(role)} language={language} />
     </div>
   );
 }

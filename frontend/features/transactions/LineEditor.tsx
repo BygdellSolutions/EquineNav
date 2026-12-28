@@ -87,7 +87,7 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
   const [subjectType, setSubjectType] = useState(line.subject_type ?? SUBJECT_KINDS[0].type);
   const [subject, setSubject] = useState<PickerEntity | null>(startSubject);
   const subjectKind = SUBJECT_KINDS.find((entry) => entry.type === subjectType) ?? SUBJECT_KINDS[0];
-  const subjectSearch = useMemo(() => subjectKind.search(orgId), [subjectKind, orgId]);
+  const subjectSearch = useMemo(() => subjectKind.search(orgId, language), [subjectKind, orgId, language]);
   const search = useMemo(() => itemSearch(orgId, kind === "service" ? { type: "service" } : {}), [orgId, kind]);
   const [colleagues, setColleagues] = useState<Colleague[]>([]);
   useEffect(() => {

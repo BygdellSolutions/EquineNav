@@ -53,7 +53,8 @@ export function AddLineForm() {
 }
 
 function AddLinePanel({ onClose }: { onClose: () => void }) {
-  const all = ORDERS[useLanguage()];
+  const language = useLanguage();
+  const all = ORDERS[language];
   const t = all.line;
   useRegisterEditor();
   const orgId = useOrgId();
@@ -70,7 +71,7 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
   const [subjectType, setSubjectType] = useState(SUBJECT_KINDS[0].type);
   const [subject, setSubject] = useState<PickerEntity | null>(null);
   const subjectKind = SUBJECT_KINDS.find((kind) => kind.type === subjectType) ?? SUBJECT_KINDS[0];
-  const subjectSearch = useMemo(() => subjectKind.search(orgId), [subjectKind, orgId]);
+  const subjectSearch = useMemo(() => subjectKind.search(orgId, language), [subjectKind, orgId, language]);
   const [service, setService] = useState({ performed_by_user_id: "", performed_at: "", notes: "" });
   const [colleagues, setColleagues] = useState<Colleague[]>([]);
   const [availability, setAvailability] = useState<ItemAvailability | null>(null);

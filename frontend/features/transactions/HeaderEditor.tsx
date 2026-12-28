@@ -70,7 +70,8 @@ export function HeaderEditor() {
 }
 
 function HeaderForm({ onClose }: { onClose: () => void }) {
-  const t = ORDERS[useLanguage()];
+  const language = useLanguage();
+  const t = ORDERS[language];
   useRegisterEditor();
   const orgId = useOrgId();
   const { transaction, busy, mutate, report, refresh } = useEditor();
@@ -89,7 +90,7 @@ function HeaderForm({ onClose }: { onClose: () => void }) {
   const [refused, setRefused] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const search = useMemo(() => customerSearch(orgId, { activeOnly: true }), [orgId]);
+  const search = useMemo(() => customerSearch(orgId, { activeOnly: true, language }), [orgId, language]);
   const changedElsewhere = refused || transaction.header_version !== base.headerVersion;
   const errorsFor = (name: string) => local[name] ?? problems.byField[name];
 

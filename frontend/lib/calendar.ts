@@ -4,6 +4,7 @@
  */
 
 import { addDays } from "@/lib/dates";
+import type { Language } from "@/lib/i18n/types";
 
 export type CalendarView = "day" | "week" | "month";
 
@@ -92,11 +93,11 @@ export function isoWeek(day: string): number {
 }
 
 /** "Week 43" for a day or a week, "Weeks 40–44" for the weeks a month touches. */
-export function weekLabel(view: CalendarView, day: string): string {
-  if (view !== "month") return `Week ${isoWeek(day)}`;
+export function weekLabel(view: CalendarView, day: string, language: Language = "en"): string {
+  if (view !== "month") return `${language === "sv" ? "Vecka" : "Week"} ${isoWeek(day)}`;
   const first = firstOfMonth(day);
   const last = addDays(firstOfMonth(addDays(first, 31)), -1);
-  return `Weeks ${isoWeek(first)}–${isoWeek(last)}`;
+  return `${language === "sv" ? "Veckor" : "Weeks"} ${isoWeek(first)}–${isoWeek(last)}`;
 }
 
 /** What to ask the backend for: from the start of the first day to the start of the day after the last. */
@@ -112,27 +113,32 @@ export function step(view: CalendarView, day: string, direction: -1 | 1): string
   return monthsFrom(day, direction);
 }
 
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONTH_NAMES: Record<Language, string[]> = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  sv: ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"],
+};
+const WEEKDAY_NAMES: Record<Language, string[]> = { en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], sv: ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"] };
 
-export function weekdayName(day: string): string {
-  return WEEKDAY_NAMES[weekday(day)];
+export function weekdayName(day: string, language: Language = "en"): string {
+  return WEEKDAY_NAMES[language][weekday(day)];
 }
 
 export function dayOfMonth(day: string): number {
   return Number(day.slice(8));
 }
 
-export function monthName(day: string): string {
-  return MONTH_NAMES[Number(day.slice(5, 7)) - 1];
+export function monthName(day: string, language: Language = "en"): string {
+  return MONTH_NAMES[language][Number(day.slice(5, 7)) - 1];
 }
 
-export function titleOf(view: CalendarView, day: string): string {
-  if (view === "month") return `${monthName(day)} ${day.slice(0, 4)}`;
-  if (view === "day") return `${weekdayName(day)} ${dayOfMonth(day)} ${monthName(day)} ${day.slice(0, 4)}`;
+export function titleOf(view: CalendarView, day: string, language: Language = "en"): string {
+  const month = (value: string) => monthName(value, language);
+  // A heading starts with a capital; Swedish month names otherwise do not.
+  if (view === "month") return `${month(day)[0].toUpperCase()}${month(day).slice(1)} ${day.slice(0, 4)}`;
+  if (view === "day") return `${weekdayName(day, language)} ${dayOfMonth(day)} ${month(day)} ${day.slice(0, 4)}`;
   const days = daysOf("week", day);
   const [first, last] = [days[0], days[6]];
-  const span = first.slice(0, 7) === last.slice(0, 7) ? `${dayOfMonth(first)}–${dayOfMonth(last)} ${monthName(last)}` : `${dayOfMonth(first)} ${monthName(first).slice(0, 3)} – ${dayOfMonth(last)} ${monthName(last).slice(0, 3)}`;
+  const span = first.slice(0, 7) === last.slice(0, 7) ? `${dayOfMonth(first)}–${dayOfMonth(last)} ${month(last)}` : `${dayOfMonth(first)} ${month(first).slice(0, 3)} – ${dayOfMonth(last)} ${month(last).slice(0, 3)}`;
   return `${span} ${last.slice(0, 4)}`;
 }
 

@@ -31,7 +31,9 @@ def make_org(
     db: Session, name: str = "Test Org", default_currency: str | None = "SEK", **fields
 ) -> Organization:
     """An organization. Test organizations EXPLICITLY use SEK by default (the platform assumes
-    no currency); pass default_currency=None for one that has not configured it."""
+    no currency); pass default_currency=None for one that has not configured it. They are English, so
+    that tests can read the messages and documents."""
+    fields.setdefault("default_language", "en")
     org = Organization(name=name, default_currency=default_currency, **fields)
     db.add(org)
     db.flush()

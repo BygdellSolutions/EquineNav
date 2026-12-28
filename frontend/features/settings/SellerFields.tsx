@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 
 import { DecimalField, SelectField, TextField } from "@/components/ui/Field";
 import type { FieldErrors } from "@/lib/api/errors";
-import type { DocumentLanguage, Organization, OrganizationUpdate, SellerTextField } from "@/lib/api/types";
+import type { Organization, OrganizationUpdate, SellerTextField } from "@/lib/api/types";
 import { blankToNull } from "@/lib/forms";
 import { useLanguage } from "@/lib/i18n/language";
 import { SETTINGS } from "@/lib/i18n/settings";
 import { COMMON } from "@/lib/i18n/common";
 
 export const SELLER_TEXT_FIELDS: readonly SellerTextField[] = ["phone", "email", "registered_office", "website", "bankgiro", "plusgiro", "iban", "bic"];
-export const SELLER_CONTROLS = [...SELLER_TEXT_FIELDS, "payment_terms_days", "reminder_fee", "reminder_days", "approved_for_f_tax", "document_language"] as const;
+export const SELLER_CONTROLS = [...SELLER_TEXT_FIELDS, "payment_terms_days", "reminder_fee", "reminder_days", "approved_for_f_tax"] as const;
 
 type Text = (typeof SETTINGS)["en"];
 
@@ -23,7 +23,6 @@ export interface SellerState {
   reminder_fee: string;
   reminder_days: string;
   approved_for_f_tax: "" | "yes" | "no";
-  document_language: "" | DocumentLanguage;
 }
 
 export function sellerState(organization: Organization): SellerState {
@@ -33,7 +32,6 @@ export function sellerState(organization: Organization): SellerState {
     reminder_fee: organization.reminder_fee,
     reminder_days: String(organization.reminder_days),
     approved_for_f_tax: organization.approved_for_f_tax === null ? "" : organization.approved_for_f_tax ? "yes" : "no",
-    document_language: organization.document_language ?? "",
   };
 }
 
@@ -53,8 +51,6 @@ export function sellerChanges(state: SellerState, record: Organization): Organiz
   if (reminderDays !== String(record.reminder_days)) body.reminder_days = /^\d+$/.test(reminderDays) ? Number.parseInt(reminderDays, 10) : (reminderDays as unknown as number); // typed text goes as is: the backend says what is wrong
   const fTax = state.approved_for_f_tax === "" ? null : state.approved_for_f_tax === "yes";
   if (fTax !== record.approved_for_f_tax) body.approved_for_f_tax = fTax;
-  const language = state.document_language === "" ? null : state.document_language;
-  if (language !== record.document_language) body.document_language = language;
   return body;
 }
 
@@ -82,18 +78,6 @@ export function SellerFields({ state, onChange, errors }: { state: SellerState; 
         ))}
       </SettingsGroup>
       <SettingsGroup title={t.groups.invoices[0]} description={t.groups.invoices[1]}>
-        <SelectField
-          label={t.documentLanguage}
-          name="document_language"
-          value={state.document_language}
-          onChange={(value) => onChange({ ...state, document_language: value as SellerState["document_language"] })}
-          options={[
-            { value: "", label: t.documentLanguageNotSet },
-            { value: "sv", label: t.swedish },
-            { value: "en", label: t.english },
-          ]}
-          error={errors.document_language}
-        />
         <TextField
           label={t.paymentTerms}
           name="payment_terms_days"
@@ -145,6 +129,5 @@ export function sellerRows(organization: Organization, t: Text): [string, string
     ...SELLER_TEXT_FIELDS.map((field): [string, string, string | null] => [field, t.seller[field], organization[field]]),
     ["payment_terms_days", t.paymentTerms, organization.payment_terms_days === null ? null : String(organization.payment_terms_days)],
     ["approved_for_f_tax", t.fTaxShort, organization.approved_for_f_tax === null ? null : organization.approved_for_f_tax ? "Yes" : "No"],
-    ["document_language", t.documentLanguage, organization.document_language === "sv" ? t.swedish : organization.document_language === "en" ? t.english : null],
   ];
 }

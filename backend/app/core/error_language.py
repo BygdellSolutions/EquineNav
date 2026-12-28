@@ -7,7 +7,7 @@ from fastapi.exception_handlers import http_exception_handler, request_validatio
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 
-from app.core.translate import translate
+from app.core.translate import preferred_language, translate
 
 # The keys of a structured error that hold a sentence of ours. Everything else (codes, ids, the text a person typed) is left alone.
 _SENTENCES = ("detail", "message", "msg")
@@ -15,8 +15,8 @@ _PYDANTIC_PREFIX = "Value error, "
 
 
 def request_language(request: Request) -> str:
-    """The organization's language once the request has resolved one (see app.core.tenant)."""
-    return request.scope.get("bp_language") or "en"
+    """The organization's language once the request has resolved one (see app.core.tenant), else the browser's."""
+    return request.scope.get("bp_language") or preferred_language(request.headers.get("accept-language"))
 
 
 def in_language(value: Any, language: str, key: str = "detail") -> Any:

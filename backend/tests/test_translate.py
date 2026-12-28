@@ -3,7 +3,8 @@
 import ast
 import pathlib
 
-from app.core.translate import SV, translate
+from app.core import auth_service
+from app.core.translate import SV, preferred_language, translate
 from app.models import Role
 from tests.factories import add_member, make_org, make_user
 
@@ -102,7 +103,7 @@ def _member(db, language):
 
 
 def test_errors_answer_in_the_organizations_language(client, db_session):
-    swedish, english = _member(db_session, "sv"), _member(db_session, None)
+    swedish, english = _member(db_session, "sv"), _member(db_session, "en")
     path = "/api/customers/00000000-0000-4000-8000-000000000000"
     assert client.get(path, headers=swedish).json()["detail"] == "Hittades inte"
     assert client.get(path, headers=english).json()["detail"] == "Not found"
@@ -110,3 +111,20 @@ def test_errors_answer_in_the_organizations_language(client, db_session):
     refused = client.post("/api/customers", headers=swedish, json={})
     assert refused.status_code == 422
     assert "Fältet är obligatoriskt" in [item["msg"] for item in refused.json()["detail"]]
+
+
+def test_the_browsers_first_choice_decides_before_an_organization_is_known(client, db_session):
+    assert [preferred_language(h) for h in (None, "", "sv-SE,sv;q=0.9", "en-US,en;q=0.9,sv;q=0.8")] == ["en", "en", "sv", "en"]
+    refused = client.post("/api/customers", headers={"Accept-Language": "sv"}, json={})
+    assert refused.json()["detail"] != client.post("/api/customers", json={}).json()["detail"]
+
+
+def test_the_password_mails_are_written_in_the_language_asked_for(db_session, monkeypatch):
+    sent = []
+    monkeypatch.setattr(auth_service, "_deliver", sent.append)
+    user = make_user(db_session)
+    auth_service.send_password_reset(db_session, user.id, "sv")
+    auth_service.send_password_changed(db_session, user.id, "sv")
+    assert [mail.subject for mail in sent] == ["Återställ ditt lösenord", "Ditt lösenord har bytts"]
+    assert "Välj ett nytt lösenord här:\nhttp" in sent[0].text
+    assert sent[1].text.startswith("Lösenordet till ditt konto")

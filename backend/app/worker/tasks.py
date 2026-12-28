@@ -61,13 +61,13 @@ EMAIL_RETRY = procrastinate.RetryStrategy(max_attempts=5, wait=60, linear_wait=2
 
 
 @app.task(name="auth.send_password_reset", queue="email", retry=EMAIL_RETRY)
-def send_password_reset(user_id: str) -> None:
+def send_password_reset(user_id: str, language: str = "en") -> None:
     """Running it twice sends two emails and only the newest link works, which is harmless: no `jobs.once` needed."""
     with SessionLocal() as db:
-        auth_service.send_password_reset(db, user_id)
+        auth_service.send_password_reset(db, user_id, language)
 
 
 @app.task(name="auth.send_password_changed", queue="email", retry=EMAIL_RETRY)
-def send_password_changed(user_id: str) -> None:
+def send_password_changed(user_id: str, language: str = "en") -> None:
     with SessionLocal() as db:
-        auth_service.send_password_changed(db, user_id)
+        auth_service.send_password_changed(db, user_id, language)

@@ -198,7 +198,7 @@ def seed(db: Session) -> None:
     """Create any missing seed rows. Does not commit."""
     for org_id, name in ORGANIZATIONS.items():
         if db.get(Organization, org_id) is None:
-            db.add(Organization(id=org_id, name=name))
+            db.add(Organization(id=org_id, name=name, default_language="en"))  # the browser tests read English
     db.flush()
     for org_id, profile in ORGANIZATION_PROFILES.items():
         organization = db.get(Organization, org_id)

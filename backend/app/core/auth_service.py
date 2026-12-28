@@ -29,6 +29,7 @@ from app.core import clock, email, jobs, mfa_service, passwords, rate_limit, sec
 from app.core.config import settings
 from app.core.passwords import AuthBusy, admission
 from app.core.tokens import hash_token, looks_like_token, new_token
+from app.core.translate import translate
 from app.models import User
 from app.models.auth import UserCredential, UserSetupToken
 
@@ -168,7 +169,7 @@ def login(db: Session, *, email: str, password: str, source: str, user_agent: st
     raise LoginFailed()
 
 
-def change_password(db: Session, *, user: User, session, current_password: str, new_password: str, source: str) -> None:
+def change_password(db: Session, *, user: User, session, current_password: str, new_password: str, source: str, language: str = "en") -> None:
     now = clock.utcnow()
     throttle.check_actor_failures(db, now, "password_change_failure", settings.password_change_max_failures, user.id)
     problem = passwords.policy_problem(new_password, user.email)
@@ -195,7 +196,7 @@ def change_password(db: Session, *, user: User, session, current_password: str, 
     db.execute(update(UserCredential).where(UserCredential.user_id == user.id).values(password_hash=new_hash, password_changed_at=now))
     sessions.revoke_all_for_user(db, user.id, "password_changed", now, except_session_id=session.id)
     _revoke_links(db, user.id, now)
-    jobs.enqueue(db, "auth.send_password_changed", queue="email", args={"user_id": str(user.id)})
+    jobs.enqueue(db, "auth.send_password_changed", queue="email", args=_mail_args(user.id, language))
     security_events.record(db, "password_changed", now, actor_user_id=user.id, source=source)
     db.commit()
 
@@ -237,7 +238,7 @@ class EmailNotSent(Exception):
     """Delivery failed in a way that may work later: the job raises so that it is retried."""
 
 
-def request_password_reset(db: Session, *, address: str, source: str) -> None:
+def request_password_reset(db: Session, *, address: str, source: str, language: str = "en") -> None:
     """Queue the reset email. A known and an unknown address do the same work and leave no visible difference: one job
     carrying a user id (a random one when there is no account), which sends nothing for an id it does not know."""
     address = address.strip().lower()
@@ -249,7 +250,7 @@ def request_password_reset(db: Session, *, address: str, source: str) -> None:
         # none of the links already sent still works, one more is allowed (at most as many again as the budget, so twice in all: the inbox stays bounded).
         allowed = rate_limit.allow("reset_email_retry", address, settings.password_reset_per_email_per_hour, window=3600.0)
     if allowed:
-        jobs.enqueue(db, "auth.send_password_reset", queue="email", args={"user_id": str(account_id or uuid.uuid4())})
+        jobs.enqueue(db, "auth.send_password_reset", queue="email", args=_mail_args(account_id or uuid.uuid4(), language))
         db.commit()
 
 
@@ -259,13 +260,18 @@ def _has_live_reset_link(db: Session, user_id: uuid.UUID) -> bool:
     ) is not None
 
 
+def _mail_args(user_id, language: str) -> dict[str, str]:
+    """What a mail job carries. The language is the browser's that asked, and is left out when English."""
+    return {"user_id": str(user_id)} | ({"language": language} if language != "en" else {})
+
+
 def _deliver(message: email.EmailMessage) -> None:
     result = email.send(message)
     if result.code in ("unavailable", "rate_limited", "unauthorized"):
         raise EmailNotSent(result.code)
 
 
-def send_password_reset(db: Session, user_id) -> None:
+def send_password_reset(db: Session, user_id, language: str = "en") -> None:
     """The worker's half: make the link (it exists nowhere but in the email) and send it."""
     now = clock.utcnow()
     user = lock_user(db, user_id)
@@ -277,26 +283,28 @@ def send_password_reset(db: Session, user_id) -> None:
     db.commit()
     _deliver(email.EmailMessage(
         to=[address],
-        subject="Reset your password",
-        text=(
+        subject=translate("Reset your password", language),
+        text=translate(
             "Someone asked to reset the password of your account.\n\n"
             f"Choose a new password here:\n{link}\n\n"
             f"The link works once, for {settings.password_reset_ttl_minutes} minutes.\n"
-            "If you did not ask for this, you can ignore this email: your password has not changed."
+            "If you did not ask for this, you can ignore this email: your password has not changed.",
+            language,
         ),
     ))
 
 
-def send_password_changed(db: Session, user_id) -> None:
+def send_password_changed(db: Session, user_id, language: str = "en") -> None:
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         return
     _deliver(email.EmailMessage(
         to=[user.email],
-        subject="Your password was changed",
-        text=(
+        subject=translate("Your password was changed", language),
+        text=translate(
             "The password of your account was just changed.\n\n"
-            "If this was not you, use \"Forgot password?\" on the sign-in page at once and contact support."
+            "If this was not you, use \"Forgot password?\" on the sign-in page at once and contact support.",
+            language,
         ),
     ))
 
@@ -307,7 +315,7 @@ def _setup_failure(db: Session, now: datetime, source: str) -> InvalidSetupLink:
     return InvalidSetupLink()
 
 
-def redeem_setup(db: Session, *, token: str, password: str, name: str | None = None, source: str, user_agent: str | None) -> SessionIssued | None:
+def redeem_setup(db: Session, *, token: str, password: str, name: str | None = None, source: str, user_agent: str | None, language: str = "en") -> SessionIssued | None:
     """Use a set-password link: sets the password, ends the user's other sessions, signs the user in.
 
     The link is consumed by one conditional UPDATE, so two simultaneous redemptions cannot both succeed.
@@ -360,7 +368,7 @@ def redeem_setup(db: Session, *, token: str, password: str, name: str | None = N
             sessions.revoke_all_for_user(db, user.id, "setup", now)
             _revoke_links(db, user.id, now)
             if credential is not None:
-                jobs.enqueue(db, "auth.send_password_changed", queue="email", args={"user_id": str(user.id)})
+                jobs.enqueue(db, "auth.send_password_changed", queue="email", args=_mail_args(user.id, language))
             issued = None if mfa_service.is_enabled(db, user.id) else _issue(db, user, now, user_agent=user_agent, source=source)
             security_events.record(db, "setup_redeemed", now, actor_user_id=user.id, source=source, detail=purpose)
     except InvalidSetupLink:

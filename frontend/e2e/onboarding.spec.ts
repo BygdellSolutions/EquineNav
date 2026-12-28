@@ -48,7 +48,9 @@ test("a newcomer with the right and no organization creates one, becomes its own
 
   await expect(page).toHaveURL(UUID_URL);
   await expect(page.getByTestId("org-name")).toHaveText(name);
-  await expect(page.getByTestId("org-role")).toHaveText("owner");
+  // A new organization starts in Swedish, whatever the browser's language.
+  await expect(page.locator("html")).toHaveAttribute("lang", "sv");
+  await expect(page.getByTestId("org-role")).toHaveText("ägare");
   await expect(page.getByTestId("user-email")).toHaveText(me.email);
 
   const [orgId] = me.createdOrganizations();
@@ -196,6 +198,14 @@ test("forged bodies cannot name an owner, a role or an organization; the owner i
   expect(created.id).not.toBe(ORG_A.id);
   expect(membersOf(created.id)).toEqual([`${me.email}:owner`]);
   expect(testRow(`select count(*) from organization_users where user_id = ${sql(other.id)}`)).toBe("0");
+});
+
+test("a Swedish browser gets the pages outside an organization in Swedish", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: BASE_URL, locale: "sv-SE" });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "sv");
+  await context.close();
 });
 
 test("without a session nothing is created", async ({ playwright }) => {

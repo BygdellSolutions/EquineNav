@@ -60,7 +60,7 @@ def _facts(db: Session, ctx: TenantContext, transaction_id: uuid.UUID) -> _Facts
     lines = list(db.scalars(scoped_select(TransactionLine, ctx).where(TransactionLine.transaction_id == order.id)))
     organization = db.execute(select(Organization).where(Organization.id == ctx.organization_id)).scalar_one()
     customer = get_scoped(db, ctx, Customer, order.billing_customer_id)
-    language = document_language(organization, "sv")
+    language = document_language(organization)
     return _Facts(order, organization, customer, calculate_totals(lines).gross_amount, language)
 
 

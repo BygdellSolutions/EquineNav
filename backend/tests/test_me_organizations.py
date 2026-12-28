@@ -30,9 +30,9 @@ def test_lists_every_membership_with_the_role_in_that_organization(client: TestC
 
     assert response.status_code == 200
     assert response.json() == [  # ordered by name
-        {"id": str(a.id), "name": "Alpha", "role": "owner", "default_language": None},
-        {"id": str(c.id), "name": "Bravo", "role": "admin", "default_language": None},
-        {"id": str(b.id), "name": "Charlie", "role": "viewer", "default_language": None},
+        {"id": str(a.id), "name": "Alpha", "role": "owner", "default_language": "en"},
+        {"id": str(c.id), "name": "Bravo", "role": "admin", "default_language": "en"},
+        {"id": str(b.id), "name": "Charlie", "role": "viewer", "default_language": "en"},
     ]
 
 

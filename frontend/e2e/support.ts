@@ -360,7 +360,8 @@ export function createWorld(options: { currency?: string | null; label?: string 
     return email;
   };
 
-  testRow(`insert into organizations (id, name, default_currency) values (${sql(orgId)}, ${sql(name)}, ${currency === null ? "null" : sql(currency)})`);
+  // English: the specs read the screens. A new organization would otherwise be Swedish.
+  testRow(`insert into organizations (id, name, default_currency, default_language) values (${sql(orgId)}, ${sql(name)}, ${currency === null ? "null" : sql(currency)}, 'en')`);
   const email = addUser("owner", "owner");
 
   return {

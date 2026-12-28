@@ -11,7 +11,7 @@ class MyOrganization(BaseModel):
     id: uuid.UUID
     name: str
     role: Role
-    default_language: str | None  # the language to show this organization in (None: English)
+    default_language: str  # the language to show this organization in
 
 
 class MeUser(BaseModel):

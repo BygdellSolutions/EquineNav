@@ -83,7 +83,7 @@ Same steps per area, including status badges (`lib/status.ts`), VAT and accounti
 
 ## Stage 5: switch on
 
-- [ ] Migration: set `default_language = 'sv'` where empty, `NOT NULL`, default `'sv'`.
-- [ ] Settings: "Default language", and under it "Document language" with Default / Swedish / English.
-- [ ] `browserLanguage()` and the backend read `Accept-Language` (forwarded by the proxy); the password mails use it; the guard covers every screen file.
-- [ ] A few browser tests in Swedish; test organizations keep English. CHANGELOG, TODO, merge.
+- [x] Migration: set `default_language = 'sv'` where empty, `NOT NULL`, default `'sv'`.
+- [x] Settings: "Default language", and under it "Document language" with Default / Swedish / English.
+- [x] `browserLanguage()` and the backend read `Accept-Language` (forwarded by the proxy); the password mails use it; the guard covers every screen file.
+- [x] A few browser tests in Swedish; test organizations keep English. CHANGELOG, TODO, merge.

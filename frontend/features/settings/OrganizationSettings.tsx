@@ -8,10 +8,10 @@ import { PROFILE_CONTROLS, ProfileFields } from "@/components/profile/ProfileFie
 import { useOrgId } from "@/components/shell/org-context";
 import { Button } from "@/components/ui/Button";
 import { ErrorSummary } from "@/components/ui/ErrorSummary";
-import { TextField } from "@/components/ui/Field";
+import { SelectField, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { apiFetch } from "@/lib/api/client";
-import type { Organization, OrganizationUpdate, ProfileField } from "@/lib/api/types";
+import type { DocumentLanguage, Organization, OrganizationUpdate, ProfileField } from "@/lib/api/types";
 import { useLanguage } from "@/lib/i18n/language";
 import { SETTINGS } from "@/lib/i18n/settings";
 import { COMMON } from "@/lib/i18n/common";
@@ -21,7 +21,7 @@ import { PROFILE_FIELDS, profileChanges, profileState, type ProfileState } from 
 import { YesNo } from "@/components/ui/YesNo";
 import { SELLER_CONTROLS, SellerFields, SettingsGroup, sellerChanges, sellerRows, sellerState, type SellerState } from "./SellerFields";
 
-const CONTROLS = ["name", "legal_name", "default_currency", "timezone", ...PROFILE_CONTROLS, ...SELLER_CONTROLS] as const;
+const CONTROLS = ["name", "legal_name", "default_currency", "timezone", "default_language", "document_language", ...PROFILE_CONTROLS, ...SELLER_CONTROLS] as const;
 
 // Zone names the browser knows, offered as suggestions (the backend decides what is valid). Read only in the
 // browser: the server renders none, so the lists can never differ between the server's and the browser's render.
@@ -48,6 +48,8 @@ function ReadOnlySettings({ organization }: { organization: Organization }) {
     ["legal_name", t.legalName, organization.legal_name],
     ["default_currency", t.currency, organization.default_currency],
     ["timezone", t.timezone, organization.timezone],
+    ["default_language", t.defaultLanguage, organization.default_language === "sv" ? t.swedish : t.english],
+    ["document_language", t.documentLanguage, organization.document_language === "sv" ? t.swedish : organization.document_language === "en" ? t.english : t.documentLanguageDefault],
     ...PROFILE_FIELDS.map((field): [string, string, string | null] => [field, common.profile[field], organization[field]]),
     ...sellerRows(organization, t),
   ];
@@ -71,6 +73,8 @@ interface FormState {
   legal_name: string;
   default_currency: string;
   timezone: string;
+  default_language: DocumentLanguage;
+  document_language: "" | DocumentLanguage;
   profile: ProfileState;
   seller: SellerState;
 }
@@ -81,6 +85,8 @@ function toState(organization: Organization): FormState {
     legal_name: organization.legal_name ?? "",
     default_currency: organization.default_currency ?? "",
     timezone: organization.timezone ?? "",
+    default_language: organization.default_language,
+    document_language: organization.document_language ?? "",
     profile: profileState(organization),
     seller: sellerState(organization),
   };
@@ -122,6 +128,8 @@ function SettingsForm({ organization }: { organization: Organization }) {
     if (blankToNull(state.legal_name) !== record.legal_name) body.legal_name = blankToNull(state.legal_name);
     if (state.default_currency !== (record.default_currency ?? "")) body.default_currency = state.default_currency;
     if (blankToNull(state.timezone.trim()) !== record.timezone) body.timezone = blankToNull(state.timezone.trim());
+    if (state.default_language !== record.default_language) body.default_language = state.default_language;
+    if ((state.document_language || null) !== record.document_language) body.document_language = state.document_language || null;
     Object.assign(body, profileChanges(state.profile, record), sellerChanges(state.seller, record));
     if (Object.keys(body).length === 0) {
       setNotice("unchanged");
@@ -170,6 +178,31 @@ function SettingsForm({ organization }: { organization: Organization }) {
           <option key={zone} value={zone} />
         ))}
       </datalist>
+      <SelectField
+        label={t.defaultLanguage}
+        name="default_language"
+        value={state.default_language}
+        onChange={(value) => set("default_language", value as DocumentLanguage)}
+        options={[
+          { value: "sv", label: t.swedish },
+          { value: "en", label: t.english },
+        ]}
+        error={problems.byField.default_language}
+        hint={t.defaultLanguageHint}
+      />
+      <SelectField
+        label={t.documentLanguage}
+        name="document_language"
+        value={state.document_language}
+        onChange={(value) => set("document_language", value as FormState["document_language"])}
+        options={[
+          { value: "", label: t.documentLanguageDefault },
+          { value: "sv", label: t.swedish },
+          { value: "en", label: t.english },
+        ]}
+        error={problems.byField.document_language}
+        hint={t.documentLanguageHint}
+      />
       </SettingsGroup>
       <SettingsGroup title={t.groups.profile[0]} description={t.groups.profile[1]}>
         <ProfileFields state={state.profile} onChange={setProfile} errors={problems.byField} />

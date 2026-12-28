@@ -76,10 +76,11 @@ def test_the_build_output_has_no_prerendered_page_that_depends_on_configuration(
         import json
 
         routes = sorted(json.loads(manifest)["routes"])
-        assert routes == ["/_global-error", "/_not-found", "/favicon.ico"], (name, routes)
-        for route in ("setup", "dev-login", "login", "invite"):
+        # Every page reads the browser's language per request (the root layout), "not found" included.
+        assert routes == ["/_global-error", "/favicon.ico"], (name, routes)
+        for route in ("setup", "dev-login", "login", "invite", "_not-found"):
             assert sh(image, f"test -e /app/.next/server/app/{route}.html && echo baked").strip() == "", (name, route)  # control below
-    assert sh(frontend_images["bare"], "test -e /app/.next/server/app/_not-found.html && echo baked").strip() == "baked"
+    assert sh(frontend_images["bare"], "test -e /app/.next/server/app/_global-error.html && echo baked").strip() == "baked"
 
 
 @pytest.mark.parametrize(

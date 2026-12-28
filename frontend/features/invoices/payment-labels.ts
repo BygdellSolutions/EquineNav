@@ -1,11 +1,14 @@
+/** Invoice rules for display in a plain module (not a client component), so server pages can use them too. The words are in lib/i18n. */
 import type { Invoice, ReturnState } from "@/lib/api/types";
 
-/** Payment words, in a plain module (not a client component) so server pages can use them too. */
-export const PAYMENT_STATES: Record<NonNullable<Invoice["payment_status"]>, string> = {
-  unpaid: "Unpaid",
-  partially_paid: "Partially paid",
-  paid: "Paid",
-};
+/** An issued invoice still owing money whose due date has passed (the backend's "overdue" payment filter). `today` is the organization's day. */
+export function isOverdue(invoice: Pick<Invoice, "status" | "due_date" | "payment_status" | "credit_status">, today: string): boolean {
+  // The server's payment state is already after credit notes; no amounts are compared here.
+  return invoice.status === "issued" && invoice.due_date !== null && invoice.due_date < today && invoice.payment_status !== "paid" && invoice.credit_status !== "credited";
+}
+
+/** An open return case: one look wherever it is shown (the invoice's badges, the invoice list's Return column). */
+export const RETURN_OPEN_CLASS = "badge tone-orange";
 
 /** The badge tone of each return state: waiting on us (amber), approved and about to be credited (blue), done (green), turned down (grey). */
 export const RETURN_TONES: Record<ReturnState, string> = {
@@ -16,20 +19,4 @@ export const RETURN_TONES: Record<ReturnState, string> = {
   credited: "tone-success",
 };
 
-export const RETURN_STATES: Record<ReturnState, string> = {
-  requested: "Requested",
-  goods_received: "Goods received",
-  approved: "Approved, to credit",
-  rejected: "Rejected",
-  credited: "Credited",
-};
-
-export const PAYMENT_METHODS = [
-  { value: "bankgiro", label: "Bankgiro" },
-  { value: "plusgiro", label: "Plusgiro" },
-  { value: "bank_transfer", label: "Bank transfer" },
-  { value: "swish", label: "Swish" },
-  { value: "card", label: "Card" },
-  { value: "cash", label: "Cash" },
-  { value: "other", label: "Other" },
-];
+export const PAYMENT_METHODS = ["bankgiro", "plusgiro", "bank_transfer", "swish", "card", "cash", "other"] as const;

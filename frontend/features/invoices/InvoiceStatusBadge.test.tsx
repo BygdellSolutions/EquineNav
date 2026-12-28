@@ -2,7 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { InvoiceStatusBadge, isOverdue } from "@/features/invoices/InvoiceStatusBadge";
+import { InvoiceStatusBadge } from "@/features/invoices/InvoiceStatusBadge";
+import { isOverdue } from "@/features/invoices/payment-labels";
 
 describe("the Sent badge", () => {
   it("shows next to Unpaid and Partially paid once the invoice was emailed", () => {

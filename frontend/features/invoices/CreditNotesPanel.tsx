@@ -17,6 +17,9 @@ import { formatDay } from "@/lib/timestamps";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { INVOICES } from "@/lib/i18n/invoices";
+import { COMMON } from "@/lib/i18n/common";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: CreditNoteSummary) => SortValue> = {
@@ -66,6 +69,8 @@ export function CreditNotesPanel({
   /** An approved return case to credit: the form opens with its lines and reason, and the credit note closes it. */
   creditReturnId?: string;
 }) {
+  const language = useLanguage();
+  const t = INVOICES[language].credit;
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -73,7 +78,7 @@ export function CreditNotesPanel({
   const start = approved.find((item) => item.id === creditReturnId);
   const [returnId, setReturnId] = useState<string | null>(start?.id ?? null);
   const [open, setOpen] = useState(start !== undefined);
-  const [reason, setReason] = useState(start ? `Return: ${start.reason}` : "");
+  const [reason, setReason] = useState(start ? t.returnReason(start.reason) : "");
   const [rows, setRows] = useState<Record<string, Row>>(start ? fromReturn(start) : {});
   const [created, setCreated] = useState<string | null>(null);
 
@@ -94,7 +99,7 @@ export function CreditNotesPanel({
 
   function creditReturn(item: InvoiceReturn) {
     setReturnId(item.id);
-    setReason(`Return: ${item.reason}`);
+    setReason(t.returnReason(item.reason));
     setRows(fromReturn(item));
     setOpen(true);
   }
@@ -123,27 +128,27 @@ export function CreditNotesPanel({
   if (invoice.credit_notes.length === 0 && !canCredit) return null;
 
   return (
-    <section id="credit-notes" aria-label="Credit notes" data-testid="credit-notes" className={bare ? "flex flex-col gap-3" : "panel flex max-w-4xl flex-col gap-3"}>
-      {!bare && <h2 className="text-lg font-semibold">Credit notes</h2>}
+    <section id="credit-notes" aria-label={t.title} data-testid="credit-notes" className={bare ? "flex flex-col gap-3" : "panel flex max-w-4xl flex-col gap-3"}>
+      {!bare && <h2 className="text-lg font-semibold">{t.title}</h2>}
       {created && (
         <p role="status" data-testid="credit-created" className="text-sm tone-success tone-text">
-          Credit note {created} created.
+          {t.created(created)}
         </p>
       )}
       {invoice.credit_notes.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-credit-notes">
-          None. Credit lines here when goods come back or a charge was wrong; the invoice itself never changes.
+          {t.none}
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="text-left text-sm">
             <thead>
               <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                <SortHeader label="Number" {...sorted.header("number")} />
-                <SortHeader label="Date" {...sorted.header("date")} />
-                <SortHeader label="Reason" {...sorted.header("reason")} />
-                <SortHeader label="Credited" {...sorted.header("gross")} align="right" />
-                <SortHeader label="Created" {...sorted.header("created")} />
+                <SortHeader label={t.number} {...sorted.header("number")} />
+                <SortHeader label={t.date} {...sorted.header("date")} />
+                <SortHeader label={t.reason} {...sorted.header("reason")} />
+                <SortHeader label={t.credited} {...sorted.header("gross")} align="right" />
+                <SortHeader label={t.createdColumn} {...sorted.header("created")} />
                 <th />
               </tr>
             </thead>
@@ -160,7 +165,7 @@ export function CreditNotesPanel({
                   </td>
                   <td className="py-1 pr-4 text-xs text-zinc-500">
                     {formatDay(note.issued_at, timeZone)}
-                    {note.issued_by_name && ` by ${note.issued_by_name}`}
+                    {note.issued_by_name && ` ${COMMON[language].byPerson(note.issued_by_name)}`}
                   </td>
                   <td className="py-1">
                     <DownloadPdf invoice={{ id: note.id, status: "issued" }} path={`/invoices/credit-notes/${note.id}/pdf`} label="PDF" />
@@ -176,34 +181,34 @@ export function CreditNotesPanel({
         <div className="flex flex-wrap gap-3">
           {approved.map((item) => (
             <Button key={item.id} type="button" onClick={() => creditReturn(item)} data-testid="credit-return">
-              Credit the approved return ({item.reason})
+              {t.creditReturn(item.reason)}
             </Button>
           ))}
           <Button type="button" onClick={() => { setReturnId(null); setOpen(true); }} data-testid="open-credit">
-            Credit…
+            {t.open}
           </Button>
         </div>
       )}
-      {canCredit && creditable.length === 0 && invoice.credit_notes.length > 0 && <p className="text-sm text-zinc-500">Everything on this invoice is credited.</p>}
+      {canCredit && creditable.length === 0 && invoice.credit_notes.length > 0 && <p className="text-sm text-zinc-500">{t.everything}</p>}
 
       {canCredit && open && creditable.length > 0 && (
-        <form onSubmit={submit} noValidate aria-label="Credit lines" className="flex flex-col gap-3 rounded border border-zinc-300 p-3 dark:border-zinc-700">
+        <form onSubmit={submit} noValidate aria-label={t.form} className="flex flex-col gap-3 rounded border border-zinc-300 p-3 dark:border-zinc-700">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="font-medium">{returnId ? "Credit note for the approved return" : "New credit note"}</h3>
+            <h3 className="font-medium">{returnId ? t.fromReturn : t.newNote}</h3>
             <Button type="button" onClick={creditAll} data-testid="credit-all">
-              Credit all
+              {t.all}
             </Button>
           </div>
           <div className="overflow-x-auto">
             <table className="text-left text-sm">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <th className="py-1 pr-4">Line</th>
-                  <th className="py-1 pr-4 text-right">Invoiced</th>
-                  <th className="py-1 pr-4 text-right">Credited</th>
-                  <th className="py-1 pr-4 text-right">Unit price</th>
-                  <th className="py-1 pr-4 text-right">Credit</th>
-                  <th className="py-1 pr-4">Returned to stock</th>
+                  <th className="py-1 pr-4">{t.line}</th>
+                  <th className="py-1 pr-4 text-right">{t.invoiced}</th>
+                  <th className="py-1 pr-4 text-right">{t.credited}</th>
+                  <th className="py-1 pr-4 text-right">{t.unitPrice}</th>
+                  <th className="py-1 pr-4 text-right">{t.credit}</th>
+                  <th className="py-1 pr-4">{t.returned}</th>
                 </tr>
               </thead>
               <tbody>
@@ -222,8 +227,8 @@ export function CreditNotesPanel({
                         <input
                           type="text"
                           inputMode="decimal"
-                          aria-label={`Credit quantity of ${line.description}`}
-                          placeholder={`max ${trimQuantity(line.creditable_quantity ?? "")}`}
+                          aria-label={t.quantityOf(line.description)}
+                          placeholder={t.max(trimQuantity(line.creditable_quantity ?? ""))}
                           value={row(line).quantity}
                           onChange={(event) => set(line, { quantity: event.target.value })}
                           className={`${CELL} w-28`}
@@ -244,9 +249,9 @@ export function CreditNotesPanel({
                               checked={row(line).returned}
                               onChange={(event) => set(line, { returned: event.target.checked })}
                               data-testid="credit-returned"
-                              aria-label={`${line.description} returned to stock`}
+                              aria-label={t.returnedOf(line.description)}
                             />
-                            <span className="text-xs text-zinc-500">up to {trimQuantity(line.stock_returnable ?? "")}</span>
+                            <span className="text-xs text-zinc-500">{t.upTo(trimQuantity(line.stock_returnable ?? ""))}</span>
                           </label>
                         ) : (
                           <span className="text-xs text-zinc-500">—</span>
@@ -258,15 +263,15 @@ export function CreditNotesPanel({
               </tbody>
             </table>
           </div>
-          <TextAreaField label="Reason" name="reason" value={reason} onChange={setReason} error={problems.byField.reason} required rows={2} />
-          <p className="text-xs text-zinc-500">The amounts are the invoice&apos;s own prices; the credit note gets the next number and cannot be changed afterwards.</p>
+          <TextAreaField label={t.reason} name="reason" value={reason} onChange={setReason} error={problems.byField.reason} required rows={2} />
+          <p className="text-xs text-zinc-500">{t.fixed}</p>
           <ErrorSummary messages={problems.general} />
           <div className="flex gap-3">
             <Button type="submit" disabled={pending} data-testid="create-credit-note">
-              {pending ? "Creating…" : "Create credit note"}
+              {pending ? t.creating : t.submit}
             </Button>
             <Button type="button" onClick={() => setOpen(false)} disabled={pending} className="bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
-              Cancel
+              {t.cancel}
             </Button>
           </div>
         </form>

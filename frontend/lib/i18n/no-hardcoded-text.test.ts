@@ -118,6 +118,21 @@ const TRANSLATED = [
   "features/transactions/TransactionEditor.tsx",
   "features/transactions/TransactionFields.tsx",
   "features/transactions/TransactionStatusBadge.tsx",
+  "app/o/[orgId]/invoices/page.tsx",
+  "app/o/[orgId]/invoices/new/page.tsx",
+  "app/o/[orgId]/invoices/[invoiceId]/page.tsx",
+  "features/invoices/CreditNotesPanel.tsx",
+  "features/invoices/DraftHeader.tsx",
+  "features/invoices/EmailInvoicePanel.tsx",
+  "features/invoices/InvoiceActions.tsx",
+  "features/invoices/InvoiceCreateForm.tsx",
+  "features/invoices/InvoiceDialogs.tsx",
+  "features/invoices/InvoiceDocument.tsx",
+  "features/invoices/InvoiceStatusBadge.tsx",
+  "features/invoices/InvoiceView.tsx",
+  "features/invoices/PaymentsPanel.tsx",
+  "features/invoices/ReturnCell.tsx",
+  "features/invoices/ReturnsPanel.tsx",
 ];
 
 const SHOWN = new Set(["label", "title", "hint", "placeholder", "aria-label", "description", "alt"]);

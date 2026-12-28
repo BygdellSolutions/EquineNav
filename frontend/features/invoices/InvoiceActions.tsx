@@ -10,6 +10,8 @@ import { classify } from "@/features/invoices/failures";
 import { useInvoice } from "@/features/invoices/invoice-context";
 import { apiFetch } from "@/lib/api/client";
 import type { Invoice } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { INVOICES } from "@/lib/i18n/invoices";
 
 /**
  * Issue and Delete draft. They appear only for a draft the user's role may change (presentation:
@@ -20,6 +22,7 @@ import type { Invoice } from "@/lib/api/types";
  * checked, never retried with a newer version on the user's behalf.
  */
 export function InvoiceActions() {
+  const t = INVOICES[useLanguage()].actions;
   const orgId = useOrgId();
   const router = useRouter();
   const { invoice, canMutate, editable, busy, unverified, editorsOpen, mutate, report, announce, verify, isMounted } = useInvoice();
@@ -31,7 +34,7 @@ export function InvoiceActions() {
     const result = await mutate(() => apiFetch<Invoice>(orgId, `/invoices/${invoice.id}/issue`, { method: "POST", ifMatch: invoice.version }));
     setRunning(null);
     if (result === null) return;
-    if (result.ok) announce({ tone: "info", text: "Invoice issued." });
+    if (result.ok) announce({ tone: "info", text: t.issued });
     else report(classify(result.error));
   }
 
@@ -54,26 +57,26 @@ export function InvoiceActions() {
   if (!canMutate) {
     return (
       <p data-testid="no-mutation" className="text-sm text-zinc-600 dark:text-zinc-400">
-        You can read this invoice. Only owners, admins and accountants can issue or delete a draft.
+        {t.readOnly}
       </p>
     );
   }
   if (!editable) return null;
   return (
-    <section aria-label="Actions" data-testid="invoice-actions" className="flex flex-col gap-2">
+    <section aria-label={t.section} data-testid="invoice-actions" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         <ConfirmButton
-          label={running === "issue" ? "Issuing…" : "Issue invoice"}
-          question="Issue this invoice? It gets its invoice number now and, once issued, cannot be edited or deleted."
-          confirmLabel="Yes, issue it"
+          label={running === "issue" ? t.issuing : t.issue}
+          question={t.issueQuestion}
+          confirmLabel={t.issueConfirm}
           disabled={blocked}
           onConfirm={() => void issue()}
           testId="issue"
         />
         <ConfirmButton
-          label={running === "delete" ? "Deleting…" : "Delete draft"}
-          question="Delete this draft? Its orders become invoiceable again."
-          confirmLabel="Yes, delete it"
+          label={running === "delete" ? t.deleting : t.delete}
+          question={t.deleteQuestion}
+          confirmLabel={t.deleteConfirm}
           disabled={blocked}
           onConfirm={() => void remove()}
           testId="delete-draft"
@@ -81,14 +84,14 @@ export function InvoiceActions() {
       </div>
       {editorsOpen > 0 && (
         <p data-testid="actions-hint" className="text-sm text-zinc-500">
-          Save or cancel your open edit first.
+          {t.saveFirst}
         </p>
       )}
       {unverified && (
         <p data-testid="unverified-hint" className="flex flex-wrap items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-          We could not confirm the last request, so no new attempt is offered yet.
+          {t.unverified}
           <Button type="button" disabled={busy} onClick={() => void verify()} data-testid="check-again">
-            Check again
+            {t.checkAgain}
           </Button>
         </p>
       )}

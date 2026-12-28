@@ -1,10 +1,15 @@
+"use client";
+
 import { DecimalText } from "@/components/ui/DecimalText";
 import { DiscountSteps } from "@/components/ui/DiscountSteps";
 import { ServiceSummary } from "@/components/ui/ServiceSummary";
 import { FieldSnapshots } from "@/components/snapshots/FieldSnapshots";
-import { InvoiceStatusBadge, isOverdue } from "@/features/invoices/InvoiceStatusBadge";
+import { InvoiceStatusBadge } from "@/features/invoices/InvoiceStatusBadge";
+import { isOverdue } from "@/features/invoices/payment-labels";
 import type { Invoice, PartySnapshot } from "@/lib/api/types";
 import { formatDay } from "@/lib/timestamps";
+import { useLanguage } from "@/lib/i18n/language";
+import { INVOICES } from "@/lib/i18n/invoices";
 
 /**
  * The invoice as a DOCUMENT: every word and every amount on it is the invoice's own stored
@@ -15,10 +20,11 @@ import { formatDay } from "@/lib/timestamps";
  * document ("This invoice is for"); the document itself only shows what the invoice recorded of each order, its custom fields.
  */
 export function InvoiceDocument({ invoice, timeZone = null, today = null }: { invoice: Invoice; timeZone?: string | null; today?: string | null }) {
+  const t = INVOICES[useLanguage()].document;
   // The number is said once, in the heading (it used to be said again in a box beside it).
-  const heading = invoice.number_text !== null ? <>Invoice <span data-testid="invoice-number">{invoice.number_text}</span></> : "Draft invoice (no number yet)";
+  const heading = invoice.number_text !== null ? <>{t.invoice} <span data-testid="invoice-number">{invoice.number_text}</span></> : t.draftHeading;
   return (
-    <article aria-label="Invoice" data-testid="invoice-document" data-status={invoice.status} className="panel flex flex-col gap-5">
+    <article aria-label={t.invoice} data-testid="invoice-document" data-status={invoice.status} className="panel flex flex-col gap-5">
       <header className="flex flex-wrap items-center gap-3">
         <h2 data-testid="invoice-heading" className="text-xl font-semibold">
           {heading}
@@ -29,59 +35,59 @@ export function InvoiceDocument({ invoice, timeZone = null, today = null }: { in
         </span>
       </header>
 
-      <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm" aria-label="Invoice details">
-        <dt>Invoice date</dt>
+      <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm" aria-label={t.details}>
+        <dt>{t.invoiceDate}</dt>
         <dd data-testid="invoice-date">{invoice.invoice_date}</dd>
-        <dt>Due date</dt>
+        <dt>{t.dueDate}</dt>
         <dd data-testid="invoice-due-date">{invoice.due_date ?? "—"}</dd>
-        <dt>Description</dt>
+        <dt>{t.description}</dt>
         <dd data-testid="invoice-description">{invoice.description ?? "—"}</dd>
         {invoice.vat_exemption_reason !== null && (
           <>
-            <dt>No VAT because</dt>
+            <dt>{t.noVat}</dt>
             <dd data-testid="invoice-vat-exemption">{invoice.vat_exemption_reason}</dd>
           </>
         )}
         {invoice.vat_amount_sek !== null && (
           <>
-            <dt>VAT in SEK</dt>
+            <dt>{t.vatSek}</dt>
             <dd data-testid="invoice-vat-sek">
-              {invoice.vat_amount_sek} (rate {invoice.vat_exchange_rate} SEK per {invoice.currency})
+              {invoice.vat_amount_sek} {t.rate(invoice.vat_exchange_rate, invoice.currency)}
             </dd>
           </>
         )}
         {invoice.issued_at !== null && (
           <>
-            <dt>Issued</dt>
+            <dt>{t.issued}</dt>
             <dd data-testid="invoice-issued-at">{formatDay(invoice.issued_at, timeZone)}</dd>
           </>
         )}
-        <dt>Version</dt>
+        <dt>{t.version}</dt>
         <dd data-testid="invoice-version">{invoice.version}</dd>
       </dl>
 
       <div className="grid gap-6 sm:grid-cols-2">
-        <Party title="From" testId="issuer" party={invoice.issuer_snapshot} />
-        <Party title="Billed to" testId="customer" party={invoice.customer_snapshot} />
+        <Party title={t.from} testId="issuer" party={invoice.issuer_snapshot} />
+        <Party title={t.billedTo} testId="customer" party={invoice.customer_snapshot} />
       </div>
 
-      <section aria-label="Lines" className="flex flex-col gap-2">
-        <h3 className="text-lg font-medium">Lines</h3>
+      <section aria-label={t.lines} className="flex flex-col gap-2">
+        <h3 className="text-lg font-medium">{t.lines}</h3>
         {invoice.lines.length === 0 ? (
-          <p data-testid="no-lines">This invoice has no lines.</p>
+          <p data-testid="no-lines">{t.noLines}</p>
         ) : (
           <div className="overflow-x-auto">
             <table data-testid="invoice-lines" className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
                   <th className="py-1 pr-3">#</th>
-                  <th className="py-1 pr-3">Description</th>
-                  <th className="py-1 pr-3 text-right">Quantity</th>
-                  <th className="py-1 pr-3 text-right">Unit price</th>
-                  <th className="py-1 pr-3 text-right">VAT %</th>
-                  <th className="py-1 pr-3 text-right">Net</th>
-                  <th className="py-1 pr-3 text-right">VAT</th>
-                  <th className="py-1 text-right">Gross</th>
+                  <th className="py-1 pr-3">{t.description}</th>
+                  <th className="py-1 pr-3 text-right">{t.quantity}</th>
+                  <th className="py-1 pr-3 text-right">{t.unitPrice}</th>
+                  <th className="py-1 pr-3 text-right">{t.vatPercent}</th>
+                  <th className="py-1 pr-3 text-right">{t.net}</th>
+                  <th className="py-1 pr-3 text-right">{t.vat}</th>
+                  <th className="py-1 text-right">{t.gross}</th>
                 </tr>
               </thead>
               <tbody>
@@ -93,10 +99,10 @@ export function InvoiceDocument({ invoice, timeZone = null, today = null }: { in
                       {/* Invoicing by delivery: a part of an order line says so, from the stored snapshot (nothing computed). */}
                       {line.ordered_quantity && line.ordered_quantity !== line.quantity && (
                         <div className="text-xs text-secondary" data-testid="line-delivery">
-                          Ordered <DecimalText value={line.ordered_quantity} />
+                          {t.ordered} <DecimalText value={line.ordered_quantity} />
                           {line.backordered_quantity && line.backordered_quantity !== "0.000" && (
                             <>
-                              {" "}· Backordered <DecimalText value={line.backordered_quantity} />
+                              {" "}· {t.backordered} <DecimalText value={line.backordered_quantity} />
                             </>
                           )}
                         </div>
@@ -104,7 +110,7 @@ export function InvoiceDocument({ invoice, timeZone = null, today = null }: { in
                       {line.service && (
                         <ServiceSummary subject={line.service.subject_label} when={line.service.performed_at_local.slice(0, 10)} by={line.service.performed_by} notes={line.service.notes} />
                       )}
-                      <FieldSnapshots fields={line.fields} label={`Fields of line ${line.position}`} testId="line-fields" />
+                      <FieldSnapshots fields={line.fields} label={t.lineFields(line.position)} testId="line-fields" />
                     </td>
                     <td className="py-1 pr-3 text-right" data-testid="line-quantity">
                       <DecimalText value={line.quantity} />
@@ -133,18 +139,18 @@ export function InvoiceDocument({ invoice, timeZone = null, today = null }: { in
         )}
       </section>
 
-      <section aria-label="Totals" data-testid="invoice-totals" className="flex flex-col gap-2">
-        <h3 className="text-lg font-medium">Totals ({invoice.currency})</h3>
+      <section aria-label={t.totalsSection} data-testid="invoice-totals" className="flex flex-col gap-2">
+        <h3 className="text-lg font-medium">{t.totals(invoice.currency)}</h3>
         <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-          <dt>Net (excl. VAT)</dt>
+          <dt>{t.netExcl}</dt>
           <dd className="text-right" data-testid="total-net">
             <DecimalText value={invoice.net_amount} />
           </dd>
-          <dt>VAT</dt>
+          <dt>{t.vat}</dt>
           <dd className="text-right" data-testid="total-vat">
             <DecimalText value={invoice.vat_amount} />
           </dd>
-          <dt className="font-medium">Gross (incl. VAT)</dt>
+          <dt className="font-medium">{t.grossIncl}</dt>
           <dd className="text-right font-medium" data-testid="total-gross">
             <DecimalText value={invoice.gross_amount} />
           </dd>
@@ -152,12 +158,12 @@ export function InvoiceDocument({ invoice, timeZone = null, today = null }: { in
         {invoice.vat_breakdown.length > 0 && (
           <div className="overflow-x-auto">
             <table data-testid="vat-breakdown" className="max-w-md text-left text-sm">
-              <caption className="pb-1 text-left text-zinc-500">VAT breakdown</caption>
+              <caption className="pb-1 text-left text-zinc-500">{t.breakdown}</caption>
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <th className="py-1 pr-4">VAT rate (%)</th>
-                  <th className="py-1 pr-4 text-right">Net</th>
-                  <th className="py-1 text-right">VAT</th>
+                  <th className="py-1 pr-4">{t.vatRate}</th>
+                  <th className="py-1 pr-4 text-right">{t.net}</th>
+                  <th className="py-1 text-right">{t.vat}</th>
                 </tr>
               </thead>
               <tbody>
@@ -186,7 +192,7 @@ export function InvoiceDocument({ invoice, timeZone = null, today = null }: { in
           <FieldSnapshots
             key={source.transaction_id}
             fields={source.fields}
-            label={source.transaction_number !== null ? `Fields of order ${source.transaction_number}` : `Fields of the order of ${source.transaction_date}`}
+            label={source.transaction_number !== null ? t.orderFields(source.transaction_number) : t.orderFieldsByDate(source.transaction_date)}
             testId="transaction-fields"
           />
         ))}
@@ -195,6 +201,7 @@ export function InvoiceDocument({ invoice, timeZone = null, today = null }: { in
 }
 
 function Party({ title, testId, party }: { title: string; testId: string; party: PartySnapshot }) {
+  const t = INVOICES[useLanguage()].document;
   const name = party.legal_name ?? party.name;
   const cityLine = [party.postal_code, party.city].filter((part): part is string => !!part).join(" ");
   const lines = [party.address_line1, party.address_line2, cityLine, party.country_code].filter((part): part is string => !!part);
@@ -204,12 +211,12 @@ function Party({ title, testId, party }: { title: string; testId: string; party:
       <div data-testid={`party-${testId}-name`} className="font-medium">
         {name}
       </div>
-      {party.our_reference && <div data-testid={`party-${testId}-reference`}>Our reference: {party.our_reference}</div>}
+      {party.our_reference && <div data-testid={`party-${testId}-reference`}>{t.ourReference} {party.our_reference}</div>}
       {lines.map((line) => (
         <div key={line}>{line}</div>
       ))}
-      {party.registration_number && <div>Registration no. {party.registration_number}</div>}
-      {party.vat_number && <div>VAT no. {party.vat_number}</div>}
+      {party.registration_number && <div>{t.registrationNo} {party.registration_number}</div>}
+      {party.vat_number && <div>{t.vatNo} {party.vat_number}</div>}
       {party.email && <div>{party.email}</div>}
       {party.phone && <div>{party.phone}</div>}
     </section>

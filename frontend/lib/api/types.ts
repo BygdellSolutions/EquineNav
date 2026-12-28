@@ -29,7 +29,8 @@ export interface Membership {
   name: string;
 
   role: Role;
-
+  /** The language to show this organization in (null: English). */
+  default_language?: "sv" | "en" | null;
 }
 
 

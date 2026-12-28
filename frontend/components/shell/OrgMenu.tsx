@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 
 import { useDismiss } from "@/components/shell/use-dismiss";
+import { useLanguage } from "@/lib/i18n/language";
+import { SHELL } from "@/lib/i18n/shell";
 import type { Membership } from "@/lib/api/types";
 
 /**
@@ -23,6 +25,7 @@ export function OrgMenu({
   /** How many organizations this account has created and may create ("Created 1 / 1"). */
   created?: { count: number; max: number };
 }) {
+  const t = SHELL[useLanguage()];
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useDismiss(box, open, () => setOpen(false));
@@ -34,21 +37,21 @@ export function OrgMenu({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Switch organization"
+        aria-label={t.switchOrganization}
         onClick={() => setOpen((now) => !now)}
         data-testid="org-switcher-toggle"
         className="flex h-9 max-w-56 items-center gap-2 rounded-lg border border-border-strong bg-panel px-3 text-sm font-medium hover:bg-surface-hover"
       >
         <span className="truncate" data-testid="org-switcher-current">
-          {current?.name ?? "Organization"}
+          {current?.name ?? t.organization}
         </span>
         <svg aria-hidden="true" viewBox="0 0 20 20" className={`size-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 8l5 5 5-5" />
         </svg>
       </button>
       {open && (
-        <div role="menu" aria-label="Organizations" className="absolute right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-xl border border-border bg-panel p-1 shadow-lg">
-          <div className="px-3 py-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase">Your organizations</div>
+        <div role="menu" aria-label={t.organizations} className="absolute right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-xl border border-border bg-panel p-1 shadow-lg">
+          <div className="px-3 py-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase">{t.yourOrganizations}</div>
           {organizations.map((organization) =>
             organization.id === currentId ? (
               <span key={organization.id} role="menuitem" aria-current="true" className="flex items-center justify-between gap-2 rounded-lg bg-accent-soft px-3 py-2 text-sm font-medium text-accent-soft-foreground">
@@ -65,13 +68,13 @@ export function OrgMenu({
           {(canCreate || created) && <div className="my-1 border-t border-border" />}
           {created && (
             <div className="px-3 py-1 text-xs text-muted" data-testid="created-count">
-              Created {created.count} / {created.max}
+              {t.created(created.count, created.max)}
             </div>
           )}
           {canCreate && (
             // Presentation only (FastAPI decides). A plain anchor: creation happens outside any organization.
             <a role="menuitem" href="/organizations/new" className="flex rounded-lg px-3 py-2 text-sm text-secondary hover:bg-surface-hover hover:text-foreground" data-testid="create-organization-link">
-              + Create organization
+              {t.createOrganization}
             </a>
           )}
         </div>

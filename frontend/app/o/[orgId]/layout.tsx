@@ -5,6 +5,8 @@ import { isUuid } from "@/lib/backend";
 import { authMode } from "@/lib/auth/config";
 import { loginPath, requireCredential } from "@/lib/auth/credential";
 import { getCurrentUser, getMemberships, needsMfaSetup } from "@/lib/orgs";
+import { LanguageProvider } from "@/lib/i18n/language";
+import { SHELL } from "@/lib/i18n/shell";
 import { OrgScope } from "@/components/shell/org-context";
 import { OrgMenu } from "@/components/shell/OrgMenu";
 import { QuickSearch } from "@/components/shell/QuickSearch";
@@ -47,8 +49,17 @@ export default async function OrgLayout({
     .map((word) => word[0]?.toUpperCase())
     .join("");
 
+  const language = organization.default_language ?? "en";
+  const t = SHELL[language];
+  const items = NAV.filter((item) => item.roles === undefined || item.roles.includes(organization.role)).map((item) => ({
+    ...item,
+    label: t.nav[item.path],
+    section: item.section === undefined ? undefined : t.sections[item.section],
+  }));
+
   return (
-    <div className="flex min-h-full flex-col md:flex-row">
+    <LanguageProvider language={language}>
+    <div lang={language} className="flex min-h-full flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col gap-5 border-b border-border bg-sidebar p-3 md:sticky md:top-0 md:h-screen md:w-60 md:overflow-y-auto md:border-r md:border-b-0">
         <div className="flex items-center gap-3 px-2 pt-1">
           <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-sm font-semibold text-accent-icon">
@@ -57,16 +68,16 @@ export default async function OrgLayout({
           <div className="min-w-0">
             <div data-testid="org-name" className="truncate text-[15px] leading-tight font-semibold">{organization.name}</div>
             <div className="text-xs text-muted">
-              Your role: <span data-testid="org-role" className="capitalize">{organization.role}</span>
+              {t.yourRole} <span data-testid="org-role" className="capitalize">{t.roles[organization.role]}</span>
             </div>
           </div>
         </div>
-        <MainNav orgId={orgId} items={NAV.filter((item) => item.roles === undefined || item.roles.includes(organization.role))} />
+        <MainNav orgId={orgId} items={items} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col bg-page">
         <header className="sticky top-0 z-20 grid min-h-14 grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 border-b border-border bg-topbar px-4 py-2 md:grid-cols-[1fr_minmax(0,36rem)_1fr] md:px-6">
           <div className="order-2 col-span-2 flex justify-center md:order-none md:col-span-1 md:col-start-2">
-            <QuickSearch orgId={orgId} pages={NAV.filter((item) => item.enabled && (item.roles === undefined || item.roles.includes(organization.role))).map((item) => ({ label: item.label, path: item.path }))} />
+            <QuickSearch orgId={orgId} pages={items.filter((item) => item.enabled).map((item) => ({ label: item.label, path: item.path }))} />
           </div>
           <div className="order-1 col-start-2 flex items-center justify-end gap-3 md:order-none md:col-start-3">
             <OrgMenu organizations={result.memberships} currentId={orgId} canCreate={current.user.can_create_organizations} created={{ count: current.user.created_organizations, max: current.user.max_owned_organizations }} />
@@ -77,7 +88,8 @@ export default async function OrgLayout({
           <OrgScope orgId={orgId}>{children}</OrgScope>
         </main>
       </div>
-      <MobileTabs orgId={orgId} items={NAV.filter((item) => item.roles === undefined || item.roles.includes(organization.role))} />
+      <MobileTabs orgId={orgId} items={items} />
     </div>
+    </LanguageProvider>
   );
 }

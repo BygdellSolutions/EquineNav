@@ -4,6 +4,8 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { useDismiss } from "@/components/shell/use-dismiss";
 import { apiFetch } from "@/lib/api/client";
+import { useLanguage } from "@/lib/i18n/language";
+import { SHELL } from "@/lib/i18n/shell";
 
 export interface SearchPage {
   label: string;
@@ -19,17 +21,19 @@ interface Hit {
   href: string;
 }
 
+type Text = (typeof SHELL)["en"];
+
 /** What is searched, with the list endpoints that already exist (each one is scoped to the organization by the backend). */
-const SOURCES: { group: string; path: string; page: string; hit: (row: Record<string, unknown>) => { label: string; detail?: string } }[] = [
-  { group: "Customers", path: "/customers", page: "/customers", hit: (r) => ({ label: String(r.name ?? ""), detail: r.number ? `Customer ${r.number}` : undefined }) },
-  { group: "Horses", path: "/horses", page: "/horses", hit: (r) => ({ label: String(r.name ?? ""), detail: r.number ? `Horse ${r.number}` : undefined }) },
-  { group: "Products and services", path: "/items", page: "/catalog", hit: (r) => ({ label: String(r.name ?? ""), detail: r.number ? `Item ${r.number}` : undefined }) },
-  { group: "Suppliers", path: "/suppliers", page: "/suppliers", hit: (r) => ({ label: String(r.name ?? ""), detail: r.number ? `Supplier ${r.number}` : undefined }) },
+const SOURCES: { group: keyof Text["groups"]; path: string; page: string; hit: (row: Record<string, unknown>, t: Text) => { label: string; detail?: string } }[] = [
+  { group: "customers", path: "/customers", page: "/customers", hit: (r, t) => ({ label: String(r.name ?? ""), detail: r.number ? t.customerNo(String(r.number)) : undefined }) },
+  { group: "horses", path: "/horses", page: "/horses", hit: (r, t) => ({ label: String(r.name ?? ""), detail: r.number ? t.horseNo(String(r.number)) : undefined }) },
+  { group: "items", path: "/items", page: "/catalog", hit: (r, t) => ({ label: String(r.name ?? ""), detail: r.number ? t.itemNo(String(r.number)) : undefined }) },
+  { group: "suppliers", path: "/suppliers", page: "/suppliers", hit: (r, t) => ({ label: String(r.name ?? ""), detail: r.number ? t.supplierNo(String(r.number)) : undefined }) },
   {
-    group: "Invoices",
+    group: "invoices",
     path: "/invoices",
     page: "/invoices",
-    hit: (r) => ({ label: r.number_text ? `Invoice ${r.number_text}` : "Draft invoice", detail: r.customer_name ? String(r.customer_name) : undefined }),
+    hit: (r, t) => ({ label: r.number_text ? t.invoiceNo(String(r.number_text)) : t.draftInvoice, detail: r.customer_name ? String(r.customer_name) : undefined }),
   },
 ];
 
@@ -44,6 +48,7 @@ const DELAY_MS = 200;
  * Press "/" or Ctrl+K to start typing, the arrow keys and Enter to choose, Escape to close.
  */
 export function QuickSearch({ orgId, pages }: { orgId: string; pages: SearchPage[] }) {
+  const t = SHELL[useLanguage()];
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   /** The answer to ONE search text: what an older text found is never shown for a newer one. */
@@ -61,7 +66,7 @@ export function QuickSearch({ orgId, pages }: { orgId: string; pages: SearchPage
       ? []
       : pages
           .filter((page) => page.label.toLowerCase().includes(text.toLowerCase()))
-          .map((page) => ({ key: `page:${page.path}`, group: "Go to", label: page.label, href: `/o/${orgId}${page.path}` }));
+          .map((page) => ({ key: `page:${page.path}`, group: t.goTo, label: page.label, href: `/o/${orgId}${page.path}` }));
 
   useEffect(() => {
     if (text.length < MIN_LENGTH) return;
@@ -70,12 +75,12 @@ export function QuickSearch({ orgId, pages }: { orgId: string; pages: SearchPage
       const asked = SOURCES.map(async (source) => {
         const result = await apiFetch<Record<string, unknown>[]>(orgId, `${source.path}?q=${encodeURIComponent(text)}&limit=${PER_GROUP}`, { signal: controller.signal });
         if (!result.ok || !Array.isArray(result.data)) return [] as Hit[];
-        return result.data.slice(0, PER_GROUP).map((row) => ({ key: `${source.path}:${row.id}`, group: source.group, href: `/o/${orgId}${source.page}/${row.id}`, ...source.hit(row) }));
+        return result.data.slice(0, PER_GROUP).map((row) => ({ key: `${source.path}:${row.id}`, group: t.groups[source.group], href: `/o/${orgId}${source.page}/${row.id}`, ...source.hit(row, t) }));
       });
       if (/^\d{1,18}$/.test(text)) {
         asked.push(
           apiFetch<Record<string, unknown>[]>(orgId, `/transactions?number=${text}&limit=${PER_GROUP}`, { signal: controller.signal }).then((result) =>
-            result.ok && Array.isArray(result.data) ? result.data.map((row) => ({ key: `order:${row.id}`, group: "Orders", label: `Order ${row.number}`, href: `/o/${orgId}/transactions/${row.id}` })) : [],
+            result.ok && Array.isArray(result.data) ? result.data.map((row) => ({ key: `order:${row.id}`, group: t.groups.orders, label: t.orderNo(String(row.number)), href: `/o/${orgId}/transactions/${row.id}` })) : [],
           ),
         );
       }
@@ -90,7 +95,7 @@ export function QuickSearch({ orgId, pages }: { orgId: string; pages: SearchPage
       clearTimeout(timer);
       controller.abort();
     };
-  }, [text, orgId]);
+  }, [text, orgId, t]);
 
   // "/" or Ctrl+K starts a search from anywhere on the page (not while typing in a field).
   useEffect(() => {
@@ -138,7 +143,7 @@ export function QuickSearch({ orgId, pages }: { orgId: string; pages: SearchPage
   const showPanel = open && text.length > 0;
 
   return (
-    <div ref={box} className="relative w-full max-w-xl" data-testid="quick-search" role="search" aria-label="Quick search">
+    <div ref={box} className="relative w-full max-w-xl" data-testid="quick-search" role="search" aria-label={t.quickSearch}>
       <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
         <circle cx="9" cy="9" r="5.5" />
         <path d="M13.5 13.5L17 17" />
@@ -147,13 +152,13 @@ export function QuickSearch({ orgId, pages }: { orgId: string; pages: SearchPage
         ref={input}
         type="search"
         role="combobox"
-        aria-label="Quick search"
+        aria-label={t.quickSearch}
         aria-expanded={showPanel}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={showPanel && all[active] ? `${listId}-${active}` : undefined}
         autoComplete="off"
-        placeholder="Search customers, horses, orders, invoices…  ( / )"
+        placeholder={t.searchPlaceholder}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -166,7 +171,7 @@ export function QuickSearch({ orgId, pages }: { orgId: string; pages: SearchPage
         className="h-9 w-full rounded-lg border border-border-strong bg-panel pr-3 pl-9 text-sm placeholder:text-muted"
       />
       {showPanel && (
-        <div id={listId} role="listbox" aria-label="Quick search results" data-testid="quick-search-results" className="absolute left-0 z-30 mt-1 max-h-[70vh] w-full overflow-y-auto rounded-xl border border-border bg-panel p-1 shadow-lg">
+        <div id={listId} role="listbox" aria-label={t.searchResults} data-testid="quick-search-results" className="absolute left-0 z-30 mt-1 max-h-[70vh] w-full overflow-y-auto rounded-xl border border-border bg-panel p-1 shadow-lg">
           {groups.map((group) => (
             <div key={group.name} role="group" aria-label={group.name}>
               <div className="px-3 py-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase">{group.name}</div>
@@ -192,10 +197,10 @@ export function QuickSearch({ orgId, pages }: { orgId: string; pages: SearchPage
           ))}
           {all.length === 0 && (
             <p className="px-3 py-3 text-sm text-muted" data-testid="quick-search-empty">
-              {text.length < MIN_LENGTH ? `Type at least ${MIN_LENGTH} letters.` : searching ? "Searching…" : "Nothing found."}
+              {text.length < MIN_LENGTH ? t.typeMore(MIN_LENGTH) : searching ? t.searching : t.nothingFound}
             </p>
           )}
-          {all.length > 0 && searching && <p className="px-3 py-1 text-xs text-muted">Searching…</p>}
+          {all.length > 0 && searching && <p className="px-3 py-1 text-xs text-muted">{t.searching}</p>}
         </div>
       )}
     </div>

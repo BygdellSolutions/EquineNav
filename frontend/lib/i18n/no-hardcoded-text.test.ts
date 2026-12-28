@@ -97,6 +97,12 @@ const TRANSLATED = [
   "features/suppliers/SupplierDialogs.tsx",
   "features/suppliers/SupplierForm.tsx",
   "features/suppliers/SupplierName.tsx",
+  "app/o/[orgId]/page.tsx",
+  "app/o/[orgId]/loading.tsx",
+  "app/o/[orgId]/error.tsx",
+  "features/dashboard/AttentionStrip.tsx",
+  "features/dashboard/SummaryCard.tsx",
+  "features/dashboard/TodayList.tsx",
 ];
 
 const SHOWN = new Set(["label", "title", "hint", "placeholder", "aria-label", "description", "alt"]);

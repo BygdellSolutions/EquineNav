@@ -1,8 +1,14 @@
+"use client";
+
+import { useLanguage } from "@/lib/i18n/language";
+import { DASHBOARD } from "@/lib/i18n/dashboard";
+
 /** Shown while a page loads: the shape of a page (title, a panel of rows) instead of a bare word, so nothing jumps when the data arrives. */
 export default function Loading() {
+  const t = DASHBOARD[useLanguage()];
   return (
     <div data-testid="loading" role="status" aria-busy="true" className="flex flex-col gap-4 motion-safe:animate-pulse">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t.loading}</span>
       <div className="h-8 w-48 rounded-md bg-surface-hover" />
       <div className="panel flex flex-col gap-3">
         <div className="h-9 w-full max-w-md rounded-lg bg-surface-hover" />

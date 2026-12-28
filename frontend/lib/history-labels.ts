@@ -188,6 +188,7 @@ const sv: typeof en = {
   values: {
     customer_type: { person: "privatperson", company: "företag" },
     type: { service: "tjänst", product: "produkt" },
+    sex: { mare: "sto", stallion: "hingst", gelding: "valack" },
     status: { draft: "utkast", completed: "klar", cancelled: "avbruten", issued: "utställd", planned: "planerad" },
   },
 };

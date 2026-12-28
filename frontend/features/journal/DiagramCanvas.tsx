@@ -4,7 +4,9 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 
 import type { JournalMark, MarkSide, MarkTool } from "@/lib/api/types";
 import { illustrationOf, LATEST_DIAGRAM, type Illustration } from "./HorseDiagram";
-import { clamp01, length, MIN_LINE_LENGTH, moved, newMark, numberOf, SIDE_LABELS } from "./marks";
+import { clamp01, length, MIN_LINE_LENGTH, moved, newMark, numberOf } from "./marks";
+import { useLanguage } from "@/lib/i18n/language";
+import { JOURNAL } from "@/lib/i18n/journal";
 
 export type ActiveTool = "select" | MarkTool;
 
@@ -104,11 +106,11 @@ interface CanvasProps {
 export function DiagramCanvas(props: CanvasProps) {
   const version = props.version ?? LATEST_DIAGRAM;
   const illustration = illustrationOf(version);
+  const t = JOURNAL[useLanguage()].canvas;
   if (illustration === null) {
     return (
       <div role="alert" data-testid="unsupported-diagram" className="tint tone-warning rounded p-3 text-sm">
-        This entry was drawn on diagram version {version}, which this version of the application does not have, so its marks are not shown on a picture
-        (they would land on the wrong place). The marks are listed below. Reload the page; if this stays, the application needs to be updated.
+        {t.unsupported(version)}
       </div>
     );
   }
@@ -127,6 +129,7 @@ function SupportedCanvas({
   onMove,
   illustration,
 }: CanvasProps & { version: number; illustration: Illustration }) {
+  const all = JOURNAL[useLanguage()];
   const { width, height, Art } = illustration;
   const { k } = geometry(width, height);
   const svg = useRef<SVGSVGElement>(null);
@@ -197,7 +200,7 @@ function SupportedCanvas({
       ref={svg}
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={`The horse's ${side} side, ${here.length === 0 ? "no marks" : `${here.length} ${here.length === 1 ? "mark" : "marks"}`}`}
+      aria-label={all.canvas.label(side, here.length)}
       data-testid={`diagram-${side}`}
       data-diagram-version={version}
       className="w-full max-w-3xl rounded border border-zinc-300 bg-white dark:border-zinc-700"
@@ -210,11 +213,11 @@ function SupportedCanvas({
         setDragging(null);
       }}
     >
-      <title>{SIDE_LABELS[side]}</title>
+      <title>{all.sides[side]}</title>
       <rect width={width} height={height} fill="#ffffff" data-testid={`diagram-${side}-surface`} />
       <Art side={side} />
       <text x={8 * k} y={18 * k} fontSize={12 * k} fill="#5b4a3a" aria-hidden="true">
-        {side === "left" ? "LEFT SIDE of the horse" : "RIGHT SIDE of the horse"}
+        {all.canvas.heading[side]}
       </text>
       {shown.map((mark) => (
         <g key={mark.id} data-testid="mark" data-mark-id={mark.id} data-tool={mark.tool} onPointerDown={(event) => onMarkDown(event, mark)} style={{ cursor: editable && tool === "select" ? "move" : undefined }}>

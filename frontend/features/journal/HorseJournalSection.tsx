@@ -5,6 +5,8 @@ import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import type { JournalSummary } from "@/lib/api/types";
 import { JournalTable } from "./JournalTable";
 import { NewJournalEntry } from "./NewJournalEntry";
+import { useLanguage } from "@/lib/i18n/language";
+import { JOURNAL } from "@/lib/i18n/journal";
 
 /** How many of the latest entries the horse's page lists; the journal page has all of them. */
 export const SHOWN_ON_HORSE_PAGE = 10;
@@ -29,29 +31,30 @@ export function HorseJournalSection({
   /** Shown inside a pop-up window, which has the title and the frame already. */
   bare?: boolean;
 }) {
+  const t = JOURNAL[useLanguage()];
   const base = `/o/${orgId}/horses/${horseId}/journal`;
   const body = (
     <>
       {/* The two things to do here, as the same kind of button: start a new entry, or open the whole journal. */}
       <NewJournalEntry horseId={horseId}>
         <Link href={base} className={PRIMARY_LINK} data-testid="journal-all">
-          {hasMore ? "Open the whole journal" : "Open the journal"}
+          {hasMore ? t.section.openWhole : t.section.open}
         </Link>
       </NewJournalEntry>
       {entries.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-journal-entries">
-          No journal entries yet.
+          {t.none}
         </p>
       ) : (
         <JournalTable orgId={orgId} horseId={horseId} entries={entries} timeZone={timeZone} />
       )}
-      {hasMore && <p className="text-sm text-zinc-500">Showing the latest {entries.length} entries; the journal has more.</p>}
+      {hasMore && <p className="text-sm text-zinc-500">{t.section.showing(entries.length)}</p>}
     </>
   );
   // In a pop-up window the window has the title and the frame already.
   if (bare) return <div data-testid="journal-section" className="flex flex-col gap-2">{body}</div>;
   return (
-    <CollapsibleSection title="Journal of visits and treatments" count={entries.length} testId="journal-section" toggleTestId="journal-toggle">
+    <CollapsibleSection title={t.section.title} count={entries.length} testId="journal-section" toggleTestId="journal-toggle">
       {body}
     </CollapsibleSection>
   );

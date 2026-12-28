@@ -10,6 +10,8 @@ import type { Horse, HorseDocument, HorseNote, JournalSummary, Organization, Ser
 import { readRecordHistory } from "@/lib/history-server";
 import { canUseJournal, canWriteRecords } from "@/lib/roles";
 import { requireUuid, serverRead } from "@/lib/server-api";
+import { orgLanguage } from "@/lib/i18n/server";
+import { HORSES } from "@/lib/i18n/horses";
 
 /** A foreign, random or malformed horse id all end in the same generic not-found page. */
 export default async function HorsePage({
@@ -22,6 +24,7 @@ export default async function HorsePage({
   const { orgId, id } = await params;
   const { created } = await searchParams;
   const recordId = requireUuid(id);
+  const t = HORSES[await orgLanguage(orgId)];
   const role = await readActiveRole(orgId);
   const [horse, organization, history, services, notes, documents, journal] = await Promise.all([
     serverRead<Horse>(orgId, `/api/horses/${recordId}`),
@@ -54,9 +57,9 @@ export default async function HorsePage({
         {horse.name}
       </h1>
       <p className="text-sm text-zinc-500" data-testid="record-number">
-        Horse no. {horse.number}
+        {t.number(horse.number)}
       </p>
-      {created === "1" && <Notice testId="created">Horse created.</Notice>}
+      {created === "1" && <Notice testId="created">{t.created}</Notice>}
       <RecordMeta record={horse} people={history.history.people} timeZone={organization.timezone} />
       {canWriteRecords(role) ? (
         <HorseForm key={horse.id} horse={horse} actions={dialogs} />

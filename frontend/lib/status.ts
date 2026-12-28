@@ -1,3 +1,5 @@
+import type { Language } from "@/lib/i18n/types";
+
 /**
  * Status colours: ONE meaning per tone, used by every badge, notice and status text (the full table is docs/status-colours.md).
  * Never write a raw colour class (text-red-700, bg-amber-100, ...) for a status: pick a tone here and render `badge ${tone}`
@@ -19,10 +21,16 @@ export const TONE = {
  * How near a date is that somebody must act on (a follow-up, a due date): red once passed, amber today and up to 7 days
  * ahead, green after that. `day` and `today` are YYYY-MM-DD. Every "due" or "overdue" label in the app comes from here.
  */
-export function dueState(day: string, today: string): { label: string; tone: string; overdue: boolean } {
+const DUE = {
+  en: { overdue: "Overdue", today: "Today", week: "Within 7 days", upcoming: "Upcoming" },
+  sv: { overdue: "Försenad", today: "I dag", week: "Inom 7 dagar", upcoming: "Kommande" },
+};
+
+export function dueState(day: string, today: string, language: Language = "en"): { label: string; tone: string; overdue: boolean } {
+  const words = DUE[language];
   const days = Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000);
-  if (days < 0) return { label: "Overdue", tone: TONE.danger, overdue: true };
-  if (days === 0) return { label: "Today", tone: TONE.warning, overdue: false };
-  if (days <= 7) return { label: "Within 7 days", tone: TONE.warning, overdue: false };
-  return { label: "Upcoming", tone: TONE.success, overdue: false };
+  if (days < 0) return { label: words.overdue, tone: TONE.danger, overdue: true };
+  if (days === 0) return { label: words.today, tone: TONE.warning, overdue: false };
+  if (days <= 7) return { label: words.week, tone: TONE.warning, overdue: false };
+  return { label: words.upcoming, tone: TONE.success, overdue: false };
 }

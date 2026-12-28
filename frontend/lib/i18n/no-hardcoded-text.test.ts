@@ -57,10 +57,32 @@ const TRANSLATED = [
   "components/ui/ServiceSummary.tsx",
   "components/ui/SortHeader.tsx",
   "components/ui/controls.tsx",
+  "app/o/[orgId]/horses/new/page.tsx",
+  "app/o/[orgId]/horses/page.tsx",
+  "app/o/[orgId]/horses/[id]/page.tsx",
+  "app/o/[orgId]/horses/[id]/journal/page.tsx",
+  "app/o/[orgId]/horses/[id]/journal/[entryId]/page.tsx",
+  "app/o/[orgId]/journal/page.tsx",
+  "app/o/[orgId]/follow-ups/page.tsx",
+  "features/horses/HorseDetails.tsx",
+  "features/horses/HorseDialogs.tsx",
+  "features/horses/HorseDocuments.tsx",
+  "features/horses/HorseForm.tsx",
+  "features/horses/HorseNotes.tsx",
+  "features/journal/DiagramCanvas.tsx",
+  "features/journal/FollowUpDone.tsx",
+  "features/journal/HorseJournalSection.tsx",
+  "features/journal/JournalEditor.tsx",
+  "features/journal/JournalEntryView.tsx",
+  "features/journal/JournalTable.tsx",
+  "features/journal/NewJournalEntry.tsx",
+  "features/journal/SendToOwnerPanel.tsx",
+  "features/invoices/DownloadPdf.tsx",
 ];
 
 const SHOWN = new Set(["label", "title", "hint", "placeholder", "aria-label", "description", "alt"]);
-const hasLetters = (text: string) => /\p{L}/u.test(text);
+// Symbols written as HTML entities, and names that are the same in both languages, are not texts to translate.
+const hasLetters = (text: string) => text !== "PDF" && /\p{L}/u.test(text.replace(/&[a-z]+;/g, ""));
 
 /** The texts an expression can put on screen: its string results, not what it compares or passes to functions. */
 function written(node: ts.Expression): string[] {

@@ -11,6 +11,8 @@ import { apiFetch } from "@/lib/api/client";
 import type { HorseDocument } from "@/lib/api/types";
 import { problemsFrom, useMutation } from "@/lib/forms";
 import { formatDay } from "@/lib/timestamps";
+import { useLanguage } from "@/lib/i18n/language";
+import { HORSES } from "@/lib/i18n/horses";
 
 /** What the file picker offers. The backend decides what is accepted (and checks the bytes); this only saves a wasted upload. */
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
@@ -39,6 +41,7 @@ export function sizeText(bytes: number): string {
  * horse's history); everyone else can open them.
  */
 export function HorseDocuments({ horseId, documents, canWrite, timeZone, bare = false }: { horseId: string; documents: HorseDocument[]; canWrite: boolean; timeZone: string | null; bare?: boolean }) {
+  const t = HORSES[useLanguage()].documents;
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -53,8 +56,8 @@ export function HorseDocuments({ horseId, documents, canWrite, timeZone, bare = 
     const chosen = event.target.files?.[0] ?? null;
     setFile(null);
     if (chosen === null) return setProblem(null);
-    if (!TYPES.includes(chosen.type)) return setProblem("Choose a PDF, JPEG, PNG or WebP file.");
-    if (chosen.size > MAX_BYTES) return setProblem("The file is larger than 10 MB.");
+    if (!TYPES.includes(chosen.type)) return setProblem(t.wrongType);
+    if (chosen.size > MAX_BYTES) return setProblem(t.tooLarge);
     setProblem(null);
     setFile(chosen);
   }
@@ -76,19 +79,19 @@ export function HorseDocuments({ horseId, documents, canWrite, timeZone, bare = 
   }
 
   return (
-    <section aria-label="Documents" data-testid="horse-documents" className={bare ? "flex flex-col gap-3" : "panel flex max-w-3xl flex-col gap-3"}>
-      {!bare && <h2 className="text-lg font-semibold">Documents</h2>}
+    <section aria-label={t.title} data-testid="horse-documents" className={bare ? "flex flex-col gap-3" : "panel flex max-w-3xl flex-col gap-3"}>
+      {!bare && <h2 className="text-lg font-semibold">{t.title}</h2>}
       {canWrite && (
-        <form onSubmit={upload} noValidate aria-label="Add document" className="flex flex-wrap items-center gap-3">
+        <form onSubmit={upload} noValidate aria-label={t.addForm} className="flex flex-wrap items-center gap-3">
           <input ref={input} type="file" accept={ACCEPT} onChange={onChoose} className="sr-only" id="document-file" data-testid="document-input" disabled={pending} />
           <Button type="button" disabled={pending} onClick={() => input.current?.click()} data-testid="choose-document">
-            Choose file
+            {t.choose}
           </Button>
           <span className="text-sm text-secondary" data-testid="document-chosen">
-            {file ? `${file.name} (${sizeText(file.size)})` : "PDF or picture, up to 10 MB"}
+            {file ? `${file.name} (${sizeText(file.size)})` : t.accepted}
           </span>
           <Button type="submit" disabled={pending || file === null} data-testid="add-document">
-            {pending ? "Uploading…" : "Add document"}
+            {pending ? t.uploading : t.add}
           </Button>
         </form>
       )}
@@ -100,13 +103,14 @@ export function HorseDocuments({ horseId, documents, canWrite, timeZone, bare = 
       <ErrorSummary messages={messages} />
       {documents.length === 0 ? (
         <p className="text-sm text-secondary" data-testid="no-documents">
-          No documents yet.{canWrite ? " Add a PDF or a picture, for example a vet report or a photo of the passport." : ""}
+          {t.none}
+          {canWrite ? t.noneHint : ""}
         </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2" data-testid="document-list">
           {documents.map((document) => (
             <li key={document.id} data-testid="horse-document" className="flex gap-3 rounded-lg border border-border p-3">
-              <a href={fileUrl(document.id)} target="_blank" rel="noopener" aria-label={`Open ${document.filename}`} className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded bg-surface-hover">
+              <a href={fileUrl(document.id)} target="_blank" rel="noopener" aria-label={t.open(document.filename)} className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded bg-surface-hover">
                 {document.content_type.startsWith("image/") ? (
                   // eslint-disable-next-line @next/next/no-img-element -- the file comes from the BFF, which is not an image the optimizer can fetch
                   <img src={fileUrl(document.id)} alt="" loading="lazy" className="size-full object-cover" data-testid="document-preview" />
@@ -119,14 +123,14 @@ export function HorseDocuments({ horseId, documents, canWrite, timeZone, bare = 
                   {document.filename}
                 </a>
                 <span className="text-xs text-secondary">
-                  {sizeText(document.byte_size)} · {formatDay(document.created_at, timeZone)} · {document.created_by_name ?? "not recorded"}
+                  {sizeText(document.byte_size)} · {formatDay(document.created_at, timeZone)} · {document.created_by_name ?? t.notRecorded}
                 </span>
                 {canWrite && (
                   <div>
                     <ConfirmButton
-                      label="Delete"
-                      question="Delete this document for good? The history keeps its name, not its content."
-                      confirmLabel="Yes, delete"
+                      label={t.delete}
+                      question={t.deleteQuestion}
+                      confirmLabel={t.confirmDelete}
                       disabled={pending}
                       onConfirm={() => void remove(document.id)}
                       testId="delete-document"

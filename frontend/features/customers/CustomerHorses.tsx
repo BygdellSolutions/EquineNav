@@ -6,6 +6,7 @@ import type { Horse } from "@/lib/api/types";
 import { useLanguage } from "@/lib/i18n/language";
 import { CUSTOMERS } from "@/lib/i18n/customers";
 import { COMMON } from "@/lib/i18n/common";
+import { HORSES } from "@/lib/i18n/horses";
 
 /** How many horses of each kind (owned, stabled) the customer page asks for; one more than shown tells there are more. */
 export const HORSES_SHOWN = 25;
@@ -46,6 +47,7 @@ export function CustomerHorses({
   const t = CUSTOMERS[useLanguage()].horses;
   const inactive = COMMON[useLanguage()].inactiveSuffix;
   const roleText = ({ owner, stable }: HorseOfCustomer) => (owner && stable ? t.ownerAndStable : owner ? t.owner : t.stable);
+  const sexShown = HORSES[useLanguage()].sexShown;
   const rows = horsesOfCustomer(owned.slice(0, HORSES_SHOWN), stabled.slice(0, HORSES_SHOWN));
   const moreOwned = owned.length > HORSES_SHOWN;
   const moreStabled = stabled.length > HORSES_SHOWN;
@@ -79,7 +81,7 @@ export function CustomerHorses({
                     {!row.horse.active && <span className="ml-1 text-xs text-zinc-500">{inactive}</span>}
                   </td>
                   <td className="py-1 pr-4 whitespace-nowrap" data-testid="customer-horse-role">{roleText(row)}</td>
-                  <td className="py-1 pr-4 whitespace-nowrap">{row.horse.sex ?? ""}</td>
+                  <td className="py-1 pr-4 whitespace-nowrap">{row.horse.sex ? sexShown[row.horse.sex] : ""}</td>
                   <td className="py-1 pr-4 whitespace-nowrap">{row.horse.breed ?? ""}</td>
                 </tr>
               ))}

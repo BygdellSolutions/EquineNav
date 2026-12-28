@@ -14,6 +14,8 @@ import { backendQuery, listHref, pageOf, parseListParams, sortHref } from "@/lib
 import { canUseJournal } from "@/lib/roles";
 import { serverRead } from "@/lib/server-api";
 import { formatDay } from "@/lib/timestamps";
+import { orgLanguage } from "@/lib/i18n/server";
+import { JOURNAL } from "@/lib/i18n/journal";
 
 const SORTS = ["follow_up", "horse", "owner", "visit", "by"] as const;
 
@@ -27,13 +29,15 @@ export default async function FollowUpsPage({
 }) {
   const { orgId } = await params;
   const base = `/o/${orgId}`;
+  const language = await orgLanguage(orgId);
+  const t = JOURNAL[language];
   if (!canUseJournal(await readActiveRole(orgId))) {
     return (
       <div className="flex flex-col gap-2" data-testid="journal-not-allowed">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Follow-ups</h1>
-        <p>Your role in this organization has no access to the horse journal.</p>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.followUps.title}</h1>
+        <p>{t.noAccess}</p>
         <Link href={base} className={`${SECONDARY_LINK} self-start`}>
-          Back to the dashboard
+          {t.backToDashboard}
         </Link>
       </div>
     );
@@ -50,32 +54,32 @@ export default async function FollowUpsPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Follow-ups</h1>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">A horse leaves the list when you press Done, or write a journal entry for a visit on or after the date. A newer follow-up date replaces the old one.</p>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t.followUps.title}</h1>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.followUps.explain}</p>
       <div className="panel flex flex-col gap-3">
         <ListFilters action={listBase} params={list} activeStatus={false} />
         {rows.length === 0 ? (
-          <p data-testid="empty">{list.q ? "No follow-ups match." : "No follow-ups waiting."}</p>
+          <p data-testid="empty">{list.q ? t.followUps.noneMatch : t.followUps.none}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full max-w-5xl text-left text-sm">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  {heading("Follow-up", "follow_up")}
-                  <th className="py-1 pr-4">Status</th>
-                  {heading("Horse", "horse")}
-                  {heading("Owner", "owner")}
-                  {heading("Last visit", "visit")}
-                  {heading("By", "by")}
-                  <th className="py-1 pr-4">Notes</th>
+                  {heading(t.columns.followUp, "follow_up")}
+                  <th className="py-1 pr-4">{t.columns.status}</th>
+                  {heading(t.columns.horse, "horse")}
+                  {heading(t.columns.owner, "owner")}
+                  {heading(t.followUps.lastVisit, "visit")}
+                  {heading(t.columns.by, "by")}
+                  <th className="py-1 pr-4">{t.columns.notes}</th>
                   <th className="py-1">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t.followUps.actions}</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((entry) => {
-                  const state = dueState(entry.follow_up_on!, organization.today);
+                  const state = dueState(entry.follow_up_on!, organization.today, language);
                   return (
                     <tr key={entry.id} data-testid="follow-up-row" className="border-b border-zinc-200 align-top dark:border-zinc-800">
                       <td className="py-1 pr-4 whitespace-nowrap">
@@ -99,7 +103,7 @@ export default async function FollowUpsPage({
                       <td className="py-1 pr-4 text-zinc-700 dark:text-zinc-300">{entry.preview}</td>
                       <td className="py-1">
                         <div className="flex items-start gap-2 whitespace-nowrap">
-                          <NewJournalEntry horseId={entry.horse_id} label="Write entry" variant="secondary" />
+                          <NewJournalEntry horseId={entry.horse_id} label={t.followUps.write} variant="secondary" />
                           <FollowUpDone horseId={entry.horse_id} entryId={entry.id} />
                         </div>
                       </td>

@@ -12,6 +12,8 @@ import { readRecordHistory } from "@/lib/history-server";
 import { canWriteRecords } from "@/lib/roles";
 import { requireUuid, serverRead } from "@/lib/server-api";
 import { SECONDARY_LINK } from "@/components/ui/Button";
+import { orgLanguage } from "@/lib/i18n/server";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 /** Another organization's supplier, a random id and a malformed id all end in the same generic not-found page. */
 export default async function SupplierPage({
@@ -24,6 +26,7 @@ export default async function SupplierPage({
   const { orgId, id } = await params;
   const { created } = await searchParams;
   const recordId = requireUuid(id);
+  const t = CATALOG[await orgLanguage(orgId)].suppliers;
   const [supplier, role, organization, history, deliveries] = await Promise.all(
     [
       serverRead<Supplier>(orgId, `/api/suppliers/${recordId}`),
@@ -47,13 +50,13 @@ export default async function SupplierPage({
           {supplier.name}
         </h1>
         <Link href={`/o/${orgId}/suppliers`} className={SECONDARY_LINK}>
-          Back to suppliers
+          {t.back}
         </Link>
       </div>
       <p className="-mt-3 text-sm text-zinc-500" data-testid="record-number">
-        Supplier no. {supplier.number}
+        {t.number(supplier.number)}
       </p>
-      {created === "1" && <Notice testId="created">Supplier created.</Notice>}
+      {created === "1" && <Notice testId="created">{t.created}</Notice>}
       <RecordMeta
         record={supplier}
         people={history.history.people}

@@ -15,6 +15,8 @@ import { apiFetch } from "@/lib/api/client";
 import type { ProfileField, Supplier, SupplierCreate, SupplierUpdate } from "@/lib/api/types";
 import { blankToNull, problemsFrom, useMutation } from "@/lib/forms";
 import { profileBody, profileChanges, profileState, type ProfileState } from "@/lib/profile";
+import { useLanguage } from "@/lib/i18n/language";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 const TEXT_FIELDS = ["contact_person", "email", "phone", "our_customer_number"] as const;
 const CONTROLS = ["name", ...TEXT_FIELDS, "active", ...PROFILE_CONTROLS] as const;
@@ -48,6 +50,8 @@ function toState(supplier?: Supplier): FormState {
  * acceptable; its 422 answers are shown on the matching control. There is no organization field.
  */
 export function SupplierForm({ supplier, actions }: { supplier?: Supplier; /** Buttons shown beside "Deactivate supplier" (an existing supplier only). */ actions?: ReactNode }) {
+  const all = CATALOG[useLanguage()].suppliers;
+  const t = all.form;
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -111,32 +115,32 @@ export function SupplierForm({ supplier, actions }: { supplier?: Supplier; /** B
         <ActiveToggle<Supplier>
           path={`/suppliers/${record.id}`}
           active={record.active}
-          noun="supplier"
+          noun={t.noun}
           onChanged={(updated) => setRecord((current) => (current ? { ...current, active: updated.active, updated_at: updated.updated_at } : updated))}
         >
           {actions}
         </ActiveToggle>
       )}
-      <form onSubmit={onSubmit} noValidate className="panel flex flex-col gap-4" aria-label={record ? "Edit supplier" : "New supplier"}>
-        <TextField label="Name" name="name" value={state.name} onChange={(value) => set("name", value)} error={problems.byField.name} autoComplete="off" />
-        {text("contact_person", "Contact person")}
-        {text("email", "Email", { inputMode: "email" })}
-        {text("phone", "Phone", { inputMode: "tel" })}
-        {text("our_customer_number", "Our customer number", { hint: "Your customer number at this supplier, to quote when ordering." })}
+      <form onSubmit={onSubmit} noValidate className="panel flex flex-col gap-4" aria-label={record ? t.edit : all.new}>
+        <TextField label={all.columns.name} name="name" value={state.name} onChange={(value) => set("name", value)} error={problems.byField.name} autoComplete="off" />
+        {text("contact_person", all.columns.contact)}
+        {text("email", all.columns.email, { inputMode: "email" })}
+        {text("phone", all.columns.phone, { inputMode: "tel" })}
+        {text("our_customer_number", all.ourNumber, { hint: all.ourNumberHint })}
         <fieldset className="flex flex-col gap-4">
-          <legend className="pb-1 text-sm font-medium">Address and identifiers</legend>
+          <legend className="pb-1 text-sm font-medium">{t.address}</legend>
           <ProfileFields state={state.profile} onChange={setProfile} errors={problems.byField} />
         </fieldset>
-        {!record && <CheckboxField label="Active" name="active" checked={state.active} onChange={(checked) => set("active", checked)} error={problems.byField.active} />}
+        {!record && <CheckboxField label={t.active} name="active" checked={state.active} onChange={(checked) => set("active", checked)} error={problems.byField.active} />}
         <ErrorSummary messages={problems.general} />
-        {notice === "saved" && <Notice testId="saved">Saved.</Notice>}
-        {notice === "unchanged" && <Notice testId="unchanged">No changes to save.</Notice>}
+        {notice === "saved" && <Notice testId="saved">{t.saved}</Notice>}
+        {notice === "unchanged" && <Notice testId="unchanged">{t.noChanges}</Notice>}
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={pending} data-testid="submit">
-            {pending ? "Saving…" : record ? "Save changes" : "Create supplier"}
+            {pending ? t.saving : record ? t.save : t.create}
           </Button>
           <Link href={`/o/${orgId}/suppliers`} className={SECONDARY_LINK}>
-            {record ? "Back to suppliers" : "Cancel"}
+            {record ? all.back : t.cancel}
           </Link>
         </div>
       </form>

@@ -17,6 +17,8 @@ import { trimQuantity } from "@/lib/decimal";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: StockMovement) => SortValue> = {
@@ -29,20 +31,6 @@ const SORT_COLUMNS: Record<string, (r: StockMovement) => SortValue> = {
 };
 
 const CONTROLS = ["kind", "quantity", "note"] as const;
-
-const REASONS: Record<StockMovement["reason"], string> = {
-  opening: "Opening count",
-  adjustment: "Adjustment",
-  receipt: "Goods received",
-  delivery: "Delivered",
-  return: "Returned",
-};
-
-const KINDS = [
-  { value: "count", label: "Counted: there are" },
-  { value: "add", label: "Add" },
-  { value: "remove", label: "Remove" },
-];
 
 /**
  * The physical stock of a product that tracks it: the quantity on hand and the movements that explain it, newest
@@ -66,6 +54,8 @@ export function StockPanel({
   /** Shown inside a pop-up window, which has the title and the frame already. */
   bare?: boolean;
 }) {
+  const t = CATALOG[useLanguage()].stock;
+  const kinds = (["count", "add", "remove"] as const).map((value) => ({ value, label: t.kinds[value] }));
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -87,16 +77,16 @@ export function StockPanel({
 
   const sorted = useSortedRows(stock.movements, SORT_COLUMNS);
   return (
-    <section aria-label="Stock" data-testid="stock-panel" className={bare ? "flex flex-col gap-3" : "panel flex max-w-5xl flex-col gap-3"}>
+    <section aria-label={t.title} data-testid="stock-panel" className={bare ? "flex flex-col gap-3" : "panel flex max-w-5xl flex-col gap-3"}>
       {bare ? (
         figures && <StockBadges states={figures.states} />
       ) : (
         <h2 className="flex items-center gap-2 text-lg font-semibold">
-          Stock {figures && <StockBadges states={figures.states} />}
+          {t.title} {figures && <StockBadges states={figures.states} />}
         </h2>
       )}
       <p className="text-sm">
-        On hand:{" "}
+        {t.onHand}{" "}
         <span className="font-semibold" data-testid="on-hand">
           {trimQuantity(stock.on_hand)}
         </span>{" "}
@@ -104,31 +94,30 @@ export function StockPanel({
         {figures && (
           <span className="text-zinc-600 dark:text-zinc-400" data-testid="stock-figures">
             {" "}
-            · on draft orders {trimQuantity(figures.allocated)} · sold, not delivered {trimQuantity(figures.committed)} · available {trimQuantity(figures.available)} ·
-            incoming {trimQuantity(figures.incoming)}
+            {t.figures(trimQuantity(figures.allocated), trimQuantity(figures.committed), trimQuantity(figures.available), trimQuantity(figures.incoming))}
           </span>
         )}
       </p>
       {stock.movements.length > 0 && (
         <details data-testid="stock-history-toggle">
-          <summary className="cursor-pointer select-none text-sm text-zinc-700 underline dark:text-zinc-300">Show stock history ({stock.movements.length})</summary>
+          <summary className="cursor-pointer select-none text-sm text-zinc-700 underline dark:text-zinc-300">{t.history(stock.movements.length)}</summary>
           <div className="overflow-x-auto">
             <table className="text-left text-sm">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <SortHeader label="When" {...sorted.header("when")} />
-                  <SortHeader label="What" {...sorted.header("what")} />
-                  <SortHeader label="Change" {...sorted.header("change")} align="right" />
-                  <SortHeader label="On hand after" {...sorted.header("after")} align="right" />
-                  <SortHeader label="Note" {...sorted.header("note")} />
-                  <SortHeader label="By" {...sorted.header("by")} />
+                  <SortHeader label={t.when} {...sorted.header("when")} />
+                  <SortHeader label={t.what} {...sorted.header("what")} />
+                  <SortHeader label={t.change} {...sorted.header("change")} align="right" />
+                  <SortHeader label={t.after} {...sorted.header("after")} align="right" />
+                  <SortHeader label={t.note} {...sorted.header("note")} />
+                  <SortHeader label={t.by} {...sorted.header("by")} />
                 </tr>
               </thead>
               <tbody>
                 {sorted.rows.map((movement) => (
                   <tr key={movement.id} data-testid="stock-movement" className="border-b border-zinc-200 dark:border-zinc-800">
                     <td className="py-1 pr-4">{formatDay(movement.created_at, timeZone)}</td>
-                    <td className="py-1 pr-4">{REASONS[movement.reason]}</td>
+                    <td className="py-1 pr-4">{t.reasons[movement.reason]}</td>
                     <td className="py-1 pr-4 text-right">
                       {movement.quantity_change.startsWith("-") || trimQuantity(movement.quantity_change) === "0" ? "" : "+"}
                       {trimQuantity(movement.quantity_change)}
@@ -137,7 +126,7 @@ export function StockPanel({
                       {trimQuantity(movement.quantity_after)}
                     </td>
                     <td className="py-1 pr-4">{movement.note}</td>
-                    <td className="py-1 pr-4">{movement.created_by_name ?? <span className="text-zinc-500">not recorded</span>}</td>
+                    <td className="py-1 pr-4">{movement.created_by_name ?? <span className="text-zinc-500">{t.notRecorded}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -146,12 +135,12 @@ export function StockPanel({
         </details>
       )}
       {canAdjust && (
-        <form onSubmit={adjust} noValidate aria-label="Change stock" className="flex flex-col gap-3">
-          <h3 className="font-medium">{opening ? "Record the opening stock" : "Change the stock"}</h3>
-          {!opening && <SelectField label="Change" name="kind" value={kind} onChange={setKind} options={KINDS} error={problems.byField.kind} />}
-          <DecimalField label={opening ? `Counted quantity` : `Quantity`} name="quantity" value={quantity} onChange={setQuantity} error={problems.byField.quantity} />
+        <form onSubmit={adjust} noValidate aria-label={t.form} className="flex flex-col gap-3">
+          <h3 className="font-medium">{opening ? t.recordOpening : t.changeStock}</h3>
+          {!opening && <SelectField label={t.change} name="kind" value={kind} onChange={setKind} options={kinds} error={problems.byField.kind} />}
+          <DecimalField label={opening ? t.counted : t.quantity} name="quantity" value={quantity} onChange={setQuantity} error={problems.byField.quantity} />
           <TextField
-            label={opening ? "Note (optional)" : "Why (for example: counted, damaged, lost)"}
+            label={opening ? t.noteOptional : t.why}
             name="note"
             value={note}
             onChange={setNote}
@@ -161,7 +150,7 @@ export function StockPanel({
           <ErrorSummary messages={problems.general} />
           <div>
             <Button type="submit" disabled={pending} data-testid="submit-stock">
-              {pending ? "Saving…" : opening ? "Record opening stock" : "Save stock change"}
+              {pending ? t.saving : opening ? t.submitOpening : t.submit}
             </Button>
           </div>
         </form>

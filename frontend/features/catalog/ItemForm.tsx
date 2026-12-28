@@ -20,13 +20,15 @@ import { apiFetch } from "@/lib/api/client";
 import type { FieldErrors } from "@/lib/api/errors";
 import type { Item, ItemCreate, ItemType, ItemUpdate } from "@/lib/api/types";
 import { parseMoney, parsePercent, type QuantityString } from "@/lib/decimal";
-import { ITEM_TYPES, ITEM_TYPE_LABELS } from "./item-types";
+import { ITEM_TYPES } from "./item-types";
 import {
   NOT_A_DECIMAL,
   blankToNull,
   problemsFrom,
   useMutation,
 } from "@/lib/forms";
+import { useLanguage } from "@/lib/i18n/language";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 const CONTROLS = [
   "type",
@@ -41,16 +43,6 @@ const CONTROLS = [
   "low_stock_threshold",
   "opening_stock",
 ] as const;
-
-const PRICE_MODES = [
-  { value: "ex", label: "Excluding VAT" },
-  { value: "inc", label: "Including VAT" },
-];
-
-const TYPES = ITEM_TYPES.map((value) => ({
-  value,
-  label: ITEM_TYPE_LABELS[value],
-}));
 
 /**
  * Every field is a string while the user edits, price and VAT included: a decimal typed as
@@ -91,6 +83,13 @@ function toState(item?: Item): FormState {
 }
 
 export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown beside "Deactivate item" (an existing item only). */ actions?: ReactNode }) {
+  const all = CATALOG[useLanguage()];
+  const t = all.form;
+  const priceModes = [
+    { value: "ex", label: t.excluding },
+    { value: "inc", label: t.including },
+  ];
+  const types = ITEM_TYPES.map((value) => ({ value, label: all.types[value] }));
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -153,7 +152,7 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
     if (created.track_stock && opening !== "") {
       const counted = await apiFetch(orgId, `/items/${created.id}/stock`, {
         method: "POST",
-        body: { kind: "count", quantity: opening, note: "Opening stock" },
+        body: { kind: "count", quantity: opening, note: t.openingNote },
       });
       stockFailed = !counted.ok;
     }
@@ -227,7 +226,7 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
         <ActiveToggle<Item>
           path={`/items/${record.id}`}
           active={record.active}
-          noun="item"
+          noun={t.noun}
           version={record.version}
           onChanged={(updated) =>
             setRecord((current) =>
@@ -249,27 +248,27 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
         onSubmit={onSubmit}
         noValidate
         className="panel flex flex-col gap-4"
-        aria-label={record ? "Edit item" : "New item"}
+        aria-label={record ? t.edit : all.new}
       >
         <SelectField
-          label="Type"
+          label={all.type}
           name="type"
           value={state.type}
           onChange={(value) => set("type", value as ItemType)}
-          options={TYPES}
+          options={types}
           error={errorsFor("type")}
         />
         <TextField
-          label="Article number (SKU)"
+          label={t.sku}
           name="sku"
           value={state.sku}
           onChange={(value) => set("sku", value)}
           error={errorsFor("sku")}
-          hint="Optional. Unique within the organization."
+          hint={t.skuHint}
           autoComplete="off"
         />
         <TextField
-          label="Name"
+          label={t.name}
           name="name"
           value={state.name}
           onChange={(value) => set("name", value)}
@@ -277,14 +276,14 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
           autoComplete="off"
         />
         <TextAreaField
-          label="Description"
+          label={t.description}
           name="description"
           value={state.description}
           onChange={(value) => set("description", value)}
           error={errorsFor("description")}
         />
         <SelectField
-          label="Price is entered"
+          label={t.priceMode}
           name="price_mode"
           value={state.price_mode}
           onChange={(value) => {
@@ -300,13 +299,13 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
                 : current.price,
             }));
           }}
-          options={PRICE_MODES}
+          options={priceModes}
         />
         <DecimalField
           label={
             state.price_mode === "inc"
-              ? "Price including VAT"
-              : "Price excluding VAT"
+              ? t.priceInc
+              : t.priceExc
           }
           name={priceField}
           value={state.price}
@@ -314,14 +313,14 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
           error={errorsFor(priceField)}
           hint={
             record
-              ? `Saved: ${record.price_ex_vat} excl. VAT, ${record.price_inc_vat} incl. VAT.`
+              ? t.savedPrices(record.price_ex_vat, record.price_inc_vat)
               : state.price_mode === "inc"
-                ? "Stored as the nearest price excluding VAT; the item page shows both."
+                ? t.incHint
                 : undefined
           }
         />
         <DecimalField
-          label="VAT rate (%)"
+          label={t.vatRate}
           name="vat_rate"
           value={state.vat_rate}
           onChange={(value) => set("vat_rate", value)}
@@ -329,7 +328,7 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
         />
         {state.type === "product" && (
           <CheckboxField
-            label="Track stock"
+            label={t.trackStock}
             name="track_stock"
             checked={state.track_stock}
             onChange={(checked) => set("track_stock", checked)}
@@ -338,27 +337,27 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
         )}
         {state.type === "product" && state.track_stock && (
           <DecimalField
-            label="Low-stock threshold (optional)"
+            label={t.threshold}
             name="low_stock_threshold"
             value={state.low_stock_threshold}
             onChange={(value) => set("low_stock_threshold", value)}
             error={errorsFor("low_stock_threshold")}
-            hint="Below this quantity on hand the product is shown as low stock."
+            hint={t.thresholdHint}
           />
         )}
         {!record && state.type === "product" && state.track_stock && (
           <DecimalField
-            label="On hand now (optional)"
+            label={t.openingStock}
             name="opening_stock"
             value={state.opening_stock}
             onChange={(value) => set("opening_stock", value)}
             error={errorsFor("opening_stock")}
-            hint="Recorded as the opening stock. Later changes are made with the item's Stock button."
+            hint={t.openingHint}
           />
         )}
         {!record && (
           <CheckboxField
-            label="Active"
+            label={t.active}
             name="active"
             checked={state.active}
             onChange={(checked) => set("active", checked)}
@@ -366,16 +365,16 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
           />
         )}
         <ErrorSummary messages={problems.general} />
-        {notice === "saved" && <Notice testId="saved">Saved.</Notice>}
+        {notice === "saved" && <Notice testId="saved">{t.saved}</Notice>}
         {notice === "unchanged" && (
-          <Notice testId="unchanged">No changes to save.</Notice>
+          <Notice testId="unchanged">{t.noChanges}</Notice>
         )}
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={pending} data-testid="submit">
-            {pending ? "Saving…" : record ? "Save changes" : "Create item"}
+            {pending ? t.saving : record ? t.save : t.create}
           </Button>
           <Link href={`/o/${orgId}/catalog`} className={SECONDARY_LINK}>
-            {record ? "Back to catalog" : "Cancel"}
+            {record ? all.back : t.cancel}
           </Link>
         </div>
       </form>

@@ -15,6 +15,8 @@ import { blankToNull, problemsFrom, useMutation } from "@/lib/forms";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: ItemDiscount) => SortValue> = {
@@ -33,6 +35,7 @@ const DATE = "rounded border border-zinc-400 px-2 py-1 font-normal dark:bg-zinc-
  * refuses an overlap and says so next to the start date). Owners and admins manage them; everyone sees them.
  */
 export function ItemDiscounts({ itemId, discounts, canManage, bare = false }: { itemId: string; discounts: ItemDiscount[]; canManage: boolean; bare?: boolean }) {
+  const t = CATALOG[useLanguage()].discounts;
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -61,21 +64,21 @@ export function ItemDiscounts({ itemId, discounts, canManage, bare = false }: { 
 
   const sorted = useSortedRows(discounts, SORT_COLUMNS);
   return (
-    <section aria-label="Discounts" data-testid="item-discounts" className={bare ? "flex flex-col gap-3" : "panel flex max-w-5xl flex-col gap-3"}>
-      {!bare && <h2 className="text-lg font-semibold">Campaign discounts</h2>}
+    <section aria-label={t.section} data-testid="item-discounts" className={bare ? "flex flex-col gap-3" : "panel flex max-w-5xl flex-col gap-3"}>
+      {!bare && <h2 className="text-lg font-semibold">{t.title}</h2>}
       {discounts.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-discounts">
-          No discounts.
+          {t.none}
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="text-left text-sm">
             <thead>
               <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                <SortHeader label="Discount" {...sorted.header("percent")} />
-                <SortHeader label="From" {...sorted.header("from")} />
-                <SortHeader label="To" {...sorted.header("to")} />
-                <SortHeader label="Note" {...sorted.header("note")} />
+                <SortHeader label={t.discount} {...sorted.header("percent")} />
+                <SortHeader label={t.from} {...sorted.header("from")} />
+                <SortHeader label={t.to} {...sorted.header("to")} />
+                <SortHeader label={t.note} {...sorted.header("note")} />
                 <th />
               </tr>
             </thead>
@@ -86,11 +89,11 @@ export function ItemDiscounts({ itemId, discounts, canManage, bare = false }: { 
                     −<DecimalText value={discount.percent} /> %
                   </td>
                   <td className="py-1 pr-4">{discount.starts_on}</td>
-                  <td className="py-1 pr-4">{discount.ends_on ?? <span className="text-zinc-500">until removed</span>}</td>
+                  <td className="py-1 pr-4">{discount.ends_on ?? <span className="text-zinc-500">{t.untilRemoved}</span>}</td>
                   <td className="py-1 pr-4">{discount.note}</td>
                   <td className="py-1">
                     {canManage && (
-                      <ConfirmButton label="Remove" question="Remove this discount?" confirmLabel="Yes, remove" disabled={pending} onConfirm={() => void remove(discount.id)} testId="remove-discount" />
+                      <ConfirmButton label={t.remove} question={t.removeQuestion} confirmLabel={t.removeConfirm} disabled={pending} onConfirm={() => void remove(discount.id)} testId="remove-discount" />
                     )}
                   </td>
                 </tr>
@@ -100,23 +103,23 @@ export function ItemDiscounts({ itemId, discounts, canManage, bare = false }: { 
         </div>
       )}
       {canManage && (
-        <form onSubmit={add} noValidate aria-label="Add discount" className="flex flex-col gap-3">
-          <h3 className="font-medium">Add a discount</h3>
-          <DecimalField label="Discount %" name="percent" value={percent} onChange={setPercent} error={problems.byField.percent} />
+        <form onSubmit={add} noValidate aria-label={t.addForm} className="flex flex-col gap-3">
+          <h3 className="font-medium">{t.add}</h3>
+          <DecimalField label={t.percent} name="percent" value={percent} onChange={setPercent} error={problems.byField.percent} />
           <label className="flex flex-col gap-1 text-sm font-medium">
-            From
+            {t.from}
             <input type="date" name="starts_on" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} className={DATE} />
             {problems.byField.starts_on && <span className="text-sm font-normal tone-danger tone-text" data-testid="error-starts_on">{problems.byField.starts_on.join(" ")}</span>}
           </label>
           <label className="flex flex-col gap-1 text-sm font-medium">
-            To (leave empty for no end)
+            {t.toOptional}
             <input type="date" name="ends_on" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} className={DATE} />
           </label>
-          <TextField label="Note" name="note" value={note} onChange={setNote} error={problems.byField.note} autoComplete="off" />
+          <TextField label={t.note} name="note" value={note} onChange={setNote} error={problems.byField.note} autoComplete="off" />
           <ErrorSummary messages={problems.general} />
           <div>
             <Button type="submit" disabled={pending} data-testid="add-discount">
-              {pending ? "Saving…" : "Add discount"}
+              {pending ? t.saving : t.submit}
             </Button>
           </div>
         </form>

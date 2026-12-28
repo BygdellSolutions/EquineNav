@@ -9,6 +9,8 @@ import type { Backorder, Incoming, Item, ItemAvailability, ItemDiscount, Organiz
 import { readRecordHistory } from "@/lib/history-server";
 import { canWriteRecords } from "@/lib/roles";
 import { requireUuid, serverRead } from "@/lib/server-api";
+import { orgLanguage } from "@/lib/i18n/server";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 /** Same not-found behavior as customers: foreign, random and malformed ids are indistinguishable. */
 export default async function ItemPage({
@@ -21,6 +23,7 @@ export default async function ItemPage({
   const { orgId, id } = await params;
   const { created, stock: stockResult } = await searchParams;
   const recordId = requireUuid(id);
+  const t = CATALOG[await orgLanguage(orgId)];
   const [item, role, organization, history, discounts, stock, availability, incoming, backorders] = await Promise.all([
     serverRead<Item>(orgId, `/api/items/${recordId}`),
     readActiveRole(orgId),
@@ -54,10 +57,10 @@ export default async function ItemPage({
         {item.name}
       </h1>
       <p className="text-sm text-zinc-500" data-testid="record-number">
-        Item no. {item.number}
+        {t.number(item.number)}
       </p>
-      {created === "1" && <Notice testId="created">Item created.</Notice>}
-      {stockResult === "failed" && <Notice testId="stock-failed">The opening stock was not recorded. Record it with the Stock button below.</Notice>}
+      {created === "1" && <Notice testId="created">{t.created}</Notice>}
+      {stockResult === "failed" && <Notice testId="stock-failed">{t.openingFailed}</Notice>}
       <RecordMeta record={item} people={history.history.people} timeZone={organization.timezone} />
       {canWriteRecords(role) ? <ItemForm key={item.id} item={item} actions={dialogs} /> : (
         <>
@@ -66,7 +69,7 @@ export default async function ItemPage({
         </>
       )}
       {item.type === "product" && !item.track_stock && canWriteRecords(role) && (
-        <Notice testId="stock-off">This product does not track stock. Tick “Track stock” above and save to record what is on hand.</Notice>
+        <Notice testId="stock-off">{t.notTracked}</Notice>
       )}
       <RecordHistory data={history} entityType="item" timeZone={organization.timezone} />
     </div>

@@ -15,13 +15,15 @@ import { SupplierName } from "@/features/suppliers/SupplierName";
 import { supplierSearch } from "@/features/suppliers/supplier-picker";
 import { apiFetch } from "@/lib/api/client";
 import type { Incoming } from "@/lib/api/types";
-import { DELIVERY_STATES, DELIVERY_TONES } from "@/features/catalog/delivery-labels";
+import { DELIVERY_TONES } from "@/features/catalog/delivery-labels";
 import { blankToNull, problemsFrom, useMutation } from "@/lib/forms";
 import { trimQuantity } from "@/lib/decimal";
 import { formatDay } from "@/lib/timestamps";
 import { SortHeader } from "@/components/ui/SortHeader";
 import type { SortValue } from "@/lib/table-sort";
 import { useSortedRows } from "@/lib/use-sorted-rows";
+import { useLanguage } from "@/lib/i18n/language";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 /** What each sortable column sorts by (display only). */
 const SORT_COLUMNS: Record<string, (r: Incoming) => SortValue> = {
@@ -69,6 +71,7 @@ export function IncomingPanel({
   /** Shown inside a pop-up window, which has the title and the frame already. */
   bare?: boolean;
 }) {
+  const t = CATALOG[useLanguage()].incoming;
   const orgId = useOrgId();
   const router = useRouter();
   const { pending, error, run } = useMutation();
@@ -162,30 +165,30 @@ export function IncomingPanel({
   const sorted = useSortedRows(incoming, SORT_COLUMNS);
   return (
     <section
-      aria-label="Incoming stock"
+      aria-label={t.section}
       data-testid="incoming-panel"
       className={bare ? "flex flex-col gap-3" : "panel flex max-w-5xl flex-col gap-3"}
     >
-      {!bare && <h2 className="text-lg font-semibold">Incoming</h2>}
+      {!bare && <h2 className="text-lg font-semibold">{t.title}</h2>}
       {incoming.length === 0 ? (
         <p className="text-sm text-zinc-500" data-testid="no-incoming">
-          No deliveries yet.
+          {t.none}
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="text-left text-sm whitespace-nowrap">
             <thead>
               <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                <SortHeader label="Order date" {...sorted.header("ordered")} />
-                <SortHeader label="Expected" {...sorted.header("expected")} />
-                <SortHeader label="Ordered" {...sorted.header("quantity")} align="right" />
-                <SortHeader label="Received" {...sorted.header("received")} align="right" />
-                <SortHeader label="Still expected" {...sorted.header("remaining")} align="right" />
-                <SortHeader label="Supplier" {...sorted.header("supplier")} />
-                <SortHeader label="Reference" {...sorted.header("reference")} />
-                <SortHeader label="Unit cost excl. VAT" {...sorted.header("unit_cost")} align="right" />
-                <SortHeader label="State" {...sorted.header("state")} />
-                {canWrite && <th className="py-1">Actions</th>}
+                <SortHeader label={t.orderDate} {...sorted.header("ordered")} />
+                <SortHeader label={t.expected} {...sorted.header("expected")} />
+                <SortHeader label={t.ordered} {...sorted.header("quantity")} align="right" />
+                <SortHeader label={t.received} {...sorted.header("received")} align="right" />
+                <SortHeader label={t.remaining} {...sorted.header("remaining")} align="right" />
+                <SortHeader label={t.supplier} {...sorted.header("supplier")} />
+                <SortHeader label={t.reference} {...sorted.header("reference")} />
+                <SortHeader label={t.unitCost} {...sorted.header("unit_cost")} align="right" />
+                <SortHeader label={t.state} {...sorted.header("state")} />
+                {canWrite && <th className="py-1">{t.actions}</th>}
               </tr>
             </thead>
             <tbody>
@@ -200,7 +203,7 @@ export function IncomingPanel({
                   </td>
                   <td className="py-1 pr-4" data-testid="incoming-expected">
                     {row.expected_on ?? (
-                      <span className="text-zinc-500">not given</span>
+                      <span className="text-zinc-500">{t.notGiven}</span>
                     )}
                   </td>
                   <td
@@ -231,7 +234,7 @@ export function IncomingPanel({
                     )}
                   </td>
                   <td className="py-1 pr-4">
-                    <span className={`badge ${DELIVERY_TONES[row.state]}`}>{DELIVERY_STATES[row.state]}</span>
+                    <span className={`badge ${DELIVERY_TONES[row.state]}`}>{t.states[row.state]}</span>
                   </td>
                   {canWrite && (
                     <td className="py-1">
@@ -243,7 +246,7 @@ export function IncomingPanel({
                           {isOpen(row) && (
                             <input
                               type="date"
-                              aria-label="Expected on"
+                              aria-label={t.expectedOn}
                               value={editing.expected_on}
                               onChange={(event) =>
                                 setEditing({
@@ -255,7 +258,7 @@ export function IncomingPanel({
                             />
                           )}
                           <input
-                            aria-label="Unit cost excl. VAT"
+                            aria-label={t.unitCost}
                             inputMode="decimal"
                             value={editing.unit_cost}
                             onChange={(event) =>
@@ -272,14 +275,14 @@ export function IncomingPanel({
                             onClick={() => void saveEdit(row)}
                             data-testid="save-incoming"
                           >
-                            Save
+                            {t.save}
                           </Button>
                           <Button
                             type="button"
                             onClick={() => setEditing(null)}
                             data-testid="cancel-edit-incoming"
                           >
-                            Cancel
+                            {t.cancel}
                           </Button>
                           <ErrorSummary messages={editProblems.general} />
                         </div>
@@ -296,12 +299,12 @@ export function IncomingPanel({
                               })
                             }
                           >
-                            Edit
+                            {t.edit}
                           </Button>
                           {isOpen(row) && (
                             <>
                               <input
-                                aria-label="Quantity received"
+                                aria-label={t.quantityReceived}
                                 inputMode="decimal"
                                 placeholder={trimQuantity(row.remaining)}
                                 value={receiving[row.id] ?? ""}
@@ -319,12 +322,12 @@ export function IncomingPanel({
                                 onClick={() => void receive(row)}
                                 data-testid="receive-incoming"
                               >
-                                Receive
+                                {t.receive}
                               </Button>
                               <ConfirmButton
-                                label="Cancel"
-                                question="Will the rest of this delivery not come? Units already received stay on hand."
-                                confirmLabel="Yes, cancel the rest"
+                                label={t.cancel}
+                                question={t.cancelQuestion}
+                                confirmLabel={t.cancelConfirm}
                                 oneLine
                                 disabled={pending}
                                 onConfirm={() => void cancel(row)}
@@ -346,19 +349,19 @@ export function IncomingPanel({
         <form
           onSubmit={create}
           noValidate
-          aria-label="Record incoming stock"
+          aria-label={t.form}
           className="flex flex-col gap-3"
         >
-          <h3 className="font-medium">Record a delivery on its way</h3>
+          <h3 className="font-medium">{t.record}</h3>
           <DecimalField
-            label={`Quantity`}
+            label={t.quantity}
             name="quantity"
             value={form.quantity}
             onChange={set("quantity")}
             error={problems.byField.quantity}
           />
           <label className="flex flex-col gap-1 text-sm font-medium">
-            Expected on (optional)
+            {t.expectedOptional}
             <input
               type="date"
               name="expected_on"
@@ -368,7 +371,7 @@ export function IncomingPanel({
             />
           </label>
           <EntityPicker
-            label="Supplier (optional)"
+            label={t.supplierOptional}
             name="supplier_id"
             value={supplier}
             onChange={setSupplier}
@@ -377,28 +380,28 @@ export function IncomingPanel({
             error={problems.byField.supplier_id}
           />
           <p className="-mt-2 text-xs text-zinc-500">
-            Chosen from{" "}
+            {t.chosenFrom}{" "}
             <Link href={`/o/${orgId}/suppliers`} className="underline">
-              Suppliers
+              {t.suppliersLink}
             </Link>
-            ; add a new one there first.
+            {t.addThere}
           </p>
           <DecimalField
-            label="Unit cost excl. VAT (optional)"
+            label={t.unitCostOptional}
             name="unit_cost"
             value={form.unit_cost}
             onChange={set("unit_cost")}
             error={problems.byField.unit_cost}
-            hint={`What you pay per unit. It can be filled in later, for example from the supplier's invoice.`}
+            hint={t.unitCostHint}
           />
           <TextField
-            label="Reference (optional)"
+            label={t.referenceOptional}
             name="reference"
             value={form.reference}
             onChange={set("reference")}
             error={problems.byField.reference}
             autoComplete="off"
-            hint="For example the purchase order number."
+            hint={t.referenceHint}
           />
           <ErrorSummary messages={problems.general} />
           <div>
@@ -407,7 +410,7 @@ export function IncomingPanel({
               disabled={pending}
               data-testid="submit-incoming"
             >
-              {pending ? "Saving…" : "Record incoming"}
+              {pending ? t.saving : t.submit}
             </Button>
           </div>
         </form>

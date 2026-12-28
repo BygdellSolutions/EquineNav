@@ -12,6 +12,8 @@ import type { Supplier } from "@/lib/api/types";
 import { backendQuery, listHref, sortHref, pageOf, parseListParams } from "@/lib/list-params";
 import { canWriteRecords } from "@/lib/roles";
 import { serverRead } from "@/lib/server-api";
+import { orgLanguage } from "@/lib/i18n/server";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 const SORTS = ["number", "name", "contact_person", "email", "phone", "active"] as const;
 
@@ -24,6 +26,7 @@ export default async function SuppliersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgId } = await params;
+  const t = CATALOG[await orgLanguage(orgId)].suppliers;
   const canWrite = canWriteRecords(await readActiveRole(orgId));
   const list = parseListParams(await searchParams, [], [], {}, SORTS);
   const { rows: suppliers, hasNext } = pageOf(await serverRead<Supplier[]>(orgId, "/api/suppliers", backendQuery(list)));
@@ -33,12 +36,12 @@ export default async function SuppliersPage({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Suppliers"
-        description="The companies you buy stock from."
+        title={t.title}
+        description={t.description}
         actions={
         canWrite && (
           <Link href={`${base}/new`} className={PRIMARY_LINK} data-testid="new-supplier">
-            New supplier
+            {t.new}
           </Link>
         )
         }
@@ -49,21 +52,21 @@ export default async function SuppliersPage({
 
         {suppliers.length === 0 ? (
           <EmptyState
-            title={filtered ? "No suppliers match." : "No suppliers yet."}
-            hint={filtered ? "Try a different search or clear the filters." : "Suppliers are the companies you buy stock from."}
-            action={!filtered && canWrite ? <Link href={`${base}/new`} className={PRIMARY_LINK}>Add your first supplier</Link> : undefined}
+            title={filtered ? t.noneMatch : t.none}
+            hint={filtered ? t.noneMatchHint : t.noneHint}
+            action={!filtered && canWrite ? <Link href={`${base}/new`} className={PRIMARY_LINK}>{t.addFirst}</Link> : undefined}
           />
         ) : (
           <div className="overflow-x-auto">
             <table data-testid="suppliers-table" className="w-full max-w-4xl text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-zinc-300 dark:border-zinc-700">
-                  <SortHeader label="No." sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} align="right" />
-                  <SortHeader label="Name" sortKey="name" current={list.sort} dir={list.dir} href={sortHref(base, list, "name")} />
-                  <SortHeader label="Contact person" sortKey="contact_person" current={list.sort} dir={list.dir} href={sortHref(base, list, "contact_person")} />
-                  <SortHeader label="Email" sortKey="email" current={list.sort} dir={list.dir} href={sortHref(base, list, "email")} />
-                  <SortHeader label="Phone" sortKey="phone" current={list.sort} dir={list.dir} href={sortHref(base, list, "phone")} />
-                  <SortHeader label="Status" sortKey="active" current={list.sort} dir={list.dir} href={sortHref(base, list, "active")} last />
+                  <SortHeader label={t.columns.number} sortKey="number" current={list.sort} dir={list.dir} href={sortHref(base, list, "number")} align="right" />
+                  <SortHeader label={t.columns.name} sortKey="name" current={list.sort} dir={list.dir} href={sortHref(base, list, "name")} />
+                  <SortHeader label={t.columns.contact} sortKey="contact_person" current={list.sort} dir={list.dir} href={sortHref(base, list, "contact_person")} />
+                  <SortHeader label={t.columns.email} sortKey="email" current={list.sort} dir={list.dir} href={sortHref(base, list, "email")} />
+                  <SortHeader label={t.columns.phone} sortKey="phone" current={list.sort} dir={list.dir} href={sortHref(base, list, "phone")} />
+                  <SortHeader label={t.columns.status} sortKey="active" current={list.sort} dir={list.dir} href={sortHref(base, list, "active")} last />
                 </tr>
               </thead>
               <tbody>

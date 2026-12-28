@@ -10,6 +10,8 @@ import { ItemDiscounts } from "@/features/catalog/ItemDiscounts";
 import { StockPanel } from "@/features/catalog/StockPanel";
 import { trimQuantity } from "@/lib/decimal";
 import type { Backorder, Incoming, ItemAvailability, ItemDiscount, Stock } from "@/lib/api/types";
+import { useLanguage } from "@/lib/i18n/language";
+import { CATALOG } from "@/lib/i18n/catalog";
 
 type Window = "stock" | "backorders" | "incoming" | "discounts";
 
@@ -42,6 +44,7 @@ export function ItemDialogs({
   canManageDiscounts: boolean;
   timeZone: string | null;
 }) {
+  const t = CATALOG[useLanguage()].dialogs;
   const [open, setOpen] = useState<Window | null>(() =>
     tracksStock && typeof window !== "undefined" && window.location.hash === "#backorders" ? "backorders" : null,
   );
@@ -53,40 +56,40 @@ export function ItemDialogs({
         {tracksStock && (
           <Button type="button" variant="tonal" onClick={() => setOpen("stock")} data-testid="open-stock">
             <ButtonIcon path={ICONS.stock} />
-            {`Stock (${trimQuantity(stock.on_hand)})`}
+            {t.stockButton(trimQuantity(stock.on_hand))}
           </Button>
         )}
         {tracksStock && backorders.length > 0 && (
           <Button type="button" variant="tonal" onClick={() => setOpen("backorders")} data-testid="open-backorders">
             <ButtonIcon path={ICONS.returns} />
-            {`Backorders (${backorders.length})`}
+            {t.backordersButton(backorders.length)}
           </Button>
         )}
         {tracksStock && (
           <Button type="button" variant="tonal" onClick={() => setOpen("incoming")} data-testid="open-incoming">
             <ButtonIcon path={ICONS.incoming} />
-            {onTheWay > 0 ? `Incoming (${onTheWay})` : "Incoming"}
+            {onTheWay > 0 ? t.incomingButton(onTheWay) : t.incoming}
           </Button>
         )}
         <Button type="button" variant="tonal" onClick={() => setOpen("discounts")} data-testid="open-discounts">
           <ButtonIcon path={ICONS.discount} />
-          {discounts.length > 0 ? `Campaign discounts (${discounts.length})` : "Campaign discounts"}
+          {discounts.length > 0 ? t.discountsButton(discounts.length) : t.discounts}
         </Button>
       </>
       {tracksStock && (
         <>
-          <Modal open={open === "stock"} onClose={close} title="Stock" testId="stock-dialog">
+          <Modal open={open === "stock"} onClose={close} title={t.stock} testId="stock-dialog">
             <StockPanel itemId={itemId} stock={stock} figures={figures} canAdjust={canWriteRecords} timeZone={timeZone} bare />
           </Modal>
-          <Modal open={open === "backorders"} onClose={close} title="Backorders" testId="backorders-dialog">
+          <Modal open={open === "backorders"} onClose={close} title={t.backorders} testId="backorders-dialog">
             <BackordersPanel itemId={itemId} backorders={backorders} canAllocate={canWriteRecords} bare />
           </Modal>
-          <Modal open={open === "incoming"} onClose={close} title="Incoming" testId="incoming-dialog">
+          <Modal open={open === "incoming"} onClose={close} title={t.incoming} testId="incoming-dialog">
             <IncomingPanel itemId={itemId} incoming={incoming} canWrite={canWriteRecords} timeZone={timeZone} bare />
           </Modal>
         </>
       )}
-      <Modal open={open === "discounts"} onClose={close} title="Campaign discounts" testId="discounts-dialog">
+      <Modal open={open === "discounts"} onClose={close} title={t.discounts} testId="discounts-dialog">
         <ItemDiscounts itemId={itemId} discounts={discounts} canManage={canManageDiscounts} bare />
       </Modal>
     </>

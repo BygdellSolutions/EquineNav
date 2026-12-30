@@ -18,7 +18,7 @@ const sans = localFont({
 const inter = localFont({ variable: "--font-inter", display: "swap", src: "./fonts/Inter-latin-wght.woff2", weight: "100 900" });
 
 export const metadata: Metadata = {
-  title: "business-platform",
+  title: "EquineNav",
   description: "Multi-tenant, modular business management platform",
 };
 

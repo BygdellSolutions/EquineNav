@@ -72,7 +72,8 @@ from app.modules.invoicing.pdf.labels import decimal_separator, labels
 # 22: no currency row in any header (every amount already carries its currency); a reminder's header has the invoice's own rows and names, its original due date and its date, then "Due date" = the new one.
 # 23: the payment box's terms are the days between the printed dates: invoice date to due date, or on a reminder its date to the new due date.
 # 24: a reminder's header lists the invoice's own rows (including delivery and order) first; its date and the new due date come below them.
-TEMPLATE_VERSION = 24
+# 25: the PDF's creator metadata is EquineNav; nothing printed changes.
+TEMPLATE_VERSION = 25
 LOGO_MAX_WIDTH = 60 * mm
 LOGO_MAX_HEIGHT = 22 * mm
 ACCENT = colors.HexColor("#1f4e5f")
@@ -266,7 +267,7 @@ def _build(document: PdfDocument, fonts: font_layer.Registered) -> bytes:
         title=f"{title} {document.number_text}",
         author=document.issuer.name,
         subject=f"{title} {document.number_text} · {document.customer.name}",
-        creator="business-platform",
+        creator="EquineNav",
     )
 
     story: list = []

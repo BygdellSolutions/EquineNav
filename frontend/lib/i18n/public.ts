@@ -1,7 +1,7 @@
 /** Pages anyone can open: the website, support, and what is shown when a page is missing or cannot load. */
 const en = {
-  brand: "Business Platform",
-  metaTitle: "Business Platform: bookings, orders and invoices in one place",
+  brand: "EquineNav",
+  metaTitle: "EquineNav: bookings, orders and invoices in one place",
   metaDescription: "Keep customers, appointments, orders, stock and invoices together. Made first for a horse therapy practice, built to fit any small business.",
   openApp: "Open the app",
   signIn: "Sign in",
@@ -98,8 +98,8 @@ const en = {
 };
 
 const sv: typeof en = {
-  brand: "Business Platform",
-  metaTitle: "Business Platform: bokningar, order och fakturor på ett ställe",
+  brand: "EquineNav",
+  metaTitle: "EquineNav: bokningar, order och fakturor på ett ställe",
   metaDescription: "Samla kunder, bokningar, order, lager och fakturor. Byggt först för en hästterapeut, gjort för att passa alla små företag.",
   openApp: "Öppna appen",
   signIn: "Logga in",

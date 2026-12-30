@@ -4,6 +4,9 @@ All notable changes to `business-platform` will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- The product is now called **EquineNav**: website title and brand, the authenticator app label, PDF metadata (invoice template version 25) and the data export text. The GitHub repository is now `BygdellSolutions/EquineNav`; database names are unchanged.
+
 ### Added
 - The app is available in Swedish. Settings has **Default language** (Swedish or English) for the whole app, and under it **Document language** (Default, Swedish or English) for invoices, receipts, journals and their emails. Menus, pages, forms, statuses, error messages and password emails are translated; what people type is not, and issued invoices keep their language. Pages outside an organization (sign-in, the website) follow the browser.
 - **Existing organizations without a chosen language become Swedish** with this release, including their document emails and PDFs not yet issued; new organizations start in Swedish.

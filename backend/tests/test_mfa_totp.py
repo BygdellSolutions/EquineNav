@@ -74,9 +74,9 @@ def test_the_key_is_derived_from_the_seed_and_the_server_key_only(monkeypatch):
 def test_the_provisioning_link_has_what_an_authenticator_app_reads():
     uri = mfa.provisioning_uri("ada+test@example.com", RFC_SECRET)
 
-    assert uri.startswith("otpauth://totp/Business%20Platform%3Aada%2Btest%40example.com?")
+    assert uri.startswith("otpauth://totp/EquineNav%3Aada%2Btest%40example.com?")
     assert "secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" in uri  # base32 of the RFC secret, no padding
-    assert "issuer=Business%20Platform" in uri and "algorithm=SHA1" in uri and "digits=6" in uri and "period=30" in uri
+    assert "issuer=EquineNav" in uri and "algorithm=SHA1" in uri and "digits=6" in uri and "period=30" in uri
     assert "=" not in mfa.secret_base32(RFC_SECRET)
 
 

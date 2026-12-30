@@ -1,6 +1,6 @@
 # business-platform
 
-A multi-tenant, modular business management platform. See [CLAUDE.md](CLAUDE.md) for the rules and phases, and [docs/architecture.md](docs/architecture.md) for the domain design.
+A multi-tenant, modular business management platform.
 
 ## Stack
 
@@ -16,8 +16,24 @@ A multi-tenant, modular business management platform. See [CLAUDE.md](CLAUDE.md)
 
 ## Setup
 
+Create `.env` in the repository root (never commit it), with your own password in the three places:
+
+```text
+POSTGRES_USER=business_platform
+POSTGRES_PASSWORD=change-me
+POSTGRES_DB=business_platform
+DATABASE_URL=postgresql+psycopg://business_platform:change-me@localhost:5432/business_platform
+TEST_DATABASE_URL=postgresql+psycopg://business_platform:change-me@localhost:5433/business_platform_test
+CORS_ORIGINS=["http://localhost:3000"]
+APP_ENV=development
+AUTH_MODE=dev               # without APP_ENV and AUTH_MODE nothing starts
+DEV_USER_EMAIL=fredrik@dev.test
+EMAIL_PROVIDER=log          # sends nothing
+```
+
+Every other setting has a default; the full list is in `backend/app/core/config.py`.
+
 ```bash
-cp .env.example .env        # then change POSTGRES_PASSWORD, DATABASE_URL and TEST_DATABASE_URL to match
 docker compose up -d        # start PostgreSQL (development) AND postgres-test (tests, port 5433)
 cd backend && uv sync       # install backend dependencies
 uv run alembic upgrade head # create the development database tables
@@ -44,7 +60,7 @@ Automated tests never use the development database. `docker compose up -d postgr
 
 ## Authentication (session mode, backend only for now)
 
-Besides the development identity below, the backend has real authentication: `AUTH_MODE=session` (the only mode `APP_ENV=production` accepts, together with `SECURITY_KEY`; see `.env.example`). Authentication answers "who is this user?"; what the user may do in an organization is still decided only by their membership.
+Besides the development identity below, the backend has real authentication: `AUTH_MODE=session` (the only mode `APP_ENV=production` accepts, together with `SECURITY_KEY`; see `backend/app/core/config.py`). Authentication answers "who is this user?"; what the user may do in an organization is still decided only by their membership.
 
 - **Passwords** are Argon2id (12 to 128 characters, no composition rules). **Sessions** are opaque server-side tokens (12 hours idle, 7 days absolute, at most 20 per user), kept only as a hash; the caller sends `Authorization: Bearer <token>` and, on every mutating request, `X-CSRF-Token`. Production authentication is meant to be reached through the BFF (a later step); today a client can call `POST /api/auth/login` directly in session mode.
 - **Endpoints** (session mode only, 404 otherwise): `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `POST /api/auth/setup`. Wrong credentials of every kind answer the same 401; repeated failures are throttled per source, per source and account, and across sources without ever locking an account (`docs/architecture.md`, "Login abuse protection").
@@ -66,7 +82,7 @@ uv run python -m app.scripts.admin purge        # expired sessions, used or expi
 
 ## Development identity
 
-This is the development-only identity (there is no browser login yet). With `APP_ENV=development` and `AUTH_MODE=dev` (set in `.env.example`) the backend identifies the caller from the `X-Dev-User-Email` header, falling back to `DEV_USER_EMAIL`. If `AUTH_MODE=dev` is set in any other `APP_ENV`, the backend refuses to start. Without those settings there is no identity at all.
+This is the development-only identity (there is no browser login yet). With `APP_ENV=development` and `AUTH_MODE=dev` (set in `.env`) the backend identifies the caller from the `X-Dev-User-Email` header, falling back to `DEV_USER_EMAIL`. If `AUTH_MODE=dev` is set in any other `APP_ENV`, the backend refuses to start. Without those settings there is no identity at all.
 
 A user in several organizations picks one with `X-Organization-Id`. This only *selects* among the user's own memberships; the backend verifies the membership, and an organization the user does not belong to returns 404.
 

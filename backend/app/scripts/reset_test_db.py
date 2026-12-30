@@ -40,7 +40,7 @@ def test_database_url(env: dict[str, str | None] | None = None) -> str:
     if not url:
         raise UnsafeDatabase(
             "TEST_DATABASE_URL is not set. Tests never fall back to the development database: "
-            "set it in .env (see .env.example) and start the test server with "
+            "set it in .env (see README.md) and start the test server with "
             "`docker compose up -d postgres-test`."
         )
     return url

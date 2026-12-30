@@ -68,7 +68,7 @@ export const PYTHON = path.join(BACKEND_DIR, process.platform === "win32" ? ".ve
 /** Throws unless TEST_DATABASE_URL is set and clearly a test database that is not the dev one. */
 export function assertTestDatabase(): string {
   if (!TEST_DATABASE_URL) {
-    throw new Error("TEST_DATABASE_URL is not set. End-to-end tests never fall back to the development database (see .env.example).");
+    throw new Error("TEST_DATABASE_URL is not set. End-to-end tests never fall back to the development database (see README.md).");
   }
   const name = new URL(TEST_DATABASE_URL.replace(/^postgresql\+\w+/, "postgresql")).pathname.replace(/^\//, "");
   if (!name.endsWith("_test")) throw new Error(`Refusing to run: database ${JSON.stringify(name)} does not end in "_test".`);

@@ -24,7 +24,7 @@ Internet -> Coolify proxy (TLS ends here) -> frontend / BFF (the only public ser
 
 ## 2. Production configuration
 
-Everything comes from environment variables. Nothing secret is in the repository; `.env.example` holds placeholders only. Both
+Everything comes from environment variables. Nothing secret is in the repository; the values are set in Coolify. Both
 services refuse to start on an unsafe value and name the rule, never the value.
 
 **Backend (web process)**

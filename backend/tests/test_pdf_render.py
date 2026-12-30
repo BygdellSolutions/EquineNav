@@ -47,7 +47,7 @@ def test_the_document_has_the_stored_title_and_metadata():
     meta = reader(render_pdf(document(number_text="INV-7"))).metadata
     assert meta.title == "Invoice INV-7"
     assert meta.author == "Fredrik Horse Therapy AB"
-    assert meta.creator == "business-platform"
+    assert meta.creator == "EquineNav"
 
 
 def test_totals_and_the_vat_breakdown_are_printed_exactly_once_each():
@@ -381,7 +381,7 @@ def test_a_different_document_renders_to_different_bytes():
 
 
 def test_the_renderer_identifies_itself_with_library_and_font_versions():
-    assert TEMPLATE_VERSION == 24
+    assert TEMPLATE_VERSION == 25
     assert renderer_identity().startswith("reportlab ") and "bundled Noto fonts" in renderer_identity()
 
 
@@ -487,7 +487,7 @@ def test_the_font_layer_refuses_unsupported_characters_by_itself_not_only_throug
 # change to what is printed without a new version would leave earlier downloads looking old. When this fails: bump
 # TEMPLATE_VERSION in render.py, then update both values here. (Re-pinned without a new version on 2026-12-22: the fonts, the filename helper and the errors moved to
 # app/core/pdf, only imports changed, and the same invoice rendered byte for byte the same before and after.)
-PINNED_TEMPLATE = (24, "e9f1902b818b2bf2ff4fd49a2981cc85efbf3b8f3b072bf569e6ab4ca9dec7b0")
+PINNED_TEMPLATE = (25, "4b28d2787296f04cc19539bdf782b3ad5ad0ba6af971113a51bf7d2b46f7b933")
 
 
 def test_a_change_to_the_printed_layout_comes_with_a_new_template_version():

@@ -52,7 +52,7 @@ COLUMNS_LEFT_OUT = {
 }
 EXPORTED_TABLES = tuple(table for table in reversed(TABLES_IN_DELETE_ORDER) if table not in LEFT_OUT)
 
-README = """This is a complete copy of the data of one organization, taken from business-platform.
+README = """This is a complete copy of the data of one organization, taken from EquineNav.
 
 organization.json       the organization's own settings (names, address, payment details, email texts)
 data/<table>.jsonl      one JSON object per line: every row of that table that belongs to the organization

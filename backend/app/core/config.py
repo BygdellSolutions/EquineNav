@@ -177,7 +177,7 @@ class Settings(BaseSettings):
     export_render_limit: int = 100  # documents without a stored PDF that one copy renders first (the rest are reported as missing)
 
     # --- second factor (app/core/mfa.py) -----------------------------------------------------------------------------------------
-    mfa_issuer: str = "Business Platform"  # the name an authenticator app shows
+    mfa_issuer: str = "EquineNav"  # the name an authenticator app shows
     mfa_challenge_ttl_seconds: int = 300  # how long a correct password may wait for its code
     mfa_max_attempts_per_challenge: int = 5
     mfa_max_failures: int = 5  # wrong codes per person in the throttle window (the same window as login failures)

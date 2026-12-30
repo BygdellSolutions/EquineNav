@@ -32,6 +32,11 @@ Test each slice as it is built. Run the final 1,000-user acceptance tests after 
 
 **Later unless required by the launch scope:** advanced supplier purchasing, bank matching/Swish, receipt-printer support, rich journal attachments, advanced admin reporting (A3–A5 and later dashboard items), a cache service and AI. Introduce object storage and PgBouncer when measured needs justify them.
 
+## Rename to EquineNav (2026-12-30)
+
+- [ ] Owner: rename the local folder with `rename-to-EquineNav.ps1` (kept next to the project folder).
+- [ ] Owner: check that the EquineNav domain and name are free before buying the web address and setting the email sender.
+
 ## Reported by the owner 2026-12-28
 
 - [x] An organization on currency "ANA": moved to SEK by the owner 2026-12-28 (database script in the Coolify terminal). Invoice 1001 and its order stay in ANA (issued invoices are frozen). New codes are validated.

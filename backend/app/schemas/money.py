@@ -74,6 +74,13 @@ DiscountPercentIn = Annotated[
     Field(gt=0, lt=100, max_digits=5, decimal_places=2, allow_inf_nan=False),
 ]
 
+# A loyalty card reward: 1 to 100 (100: the visit is free).
+RewardPercentIn = Annotated[
+    Decimal,
+    BeforeValidator(_strict_decimal_input(_PERCENT_RE)),
+    Field(ge=1, le=100, max_digits=5, decimal_places=2, allow_inf_nan=False),
+]
+
 # NUMERIC(12,3), strictly positive (quantities of units, hours, kilograms, ...).
 QuantityIn = Annotated[
     Decimal,

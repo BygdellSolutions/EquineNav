@@ -1,5 +1,5 @@
 /** Where people write for help. The same address is the incident contact in the launch checklist (TODO.md). */
-export const SUPPORT_EMAIL = "support@bygdell.solutions";
+export const SUPPORT_EMAIL = "support@equinenav.com";
 
 /**
  * A `mailto:` link that opens the person's own email program with the subject and a short template filled in. Nothing is sent from

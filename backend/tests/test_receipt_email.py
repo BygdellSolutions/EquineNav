@@ -67,7 +67,7 @@ def test_the_receipt_with_the_current_logo_goes_as_an_attachment_from_the_organi
     assert response.status_code == 201, response.text
     (_, headers, body) = provider.sent[0]
     assert headers["Authorization"] == "Bearer secret-token-value"
-    assert body["from"] == {"address": "kalle-hastterapi@invoices.bygdell.solutions", "name": "Kalle Hästterapi"}
+    assert body["from"] == {"address": "kalle-hastterapi@invoice.equinenav.com", "name": "Kalle Hästterapi"}
     assert body["to"] == ["kund@example.test"] and body["subject"] in ("Kvitto 1001", "Receipt 1001")
     [attachment] = body["attachments"]
     assert attachment["type"] == "application/pdf" and attachment["filename"] == "receipt-1001.pdf"

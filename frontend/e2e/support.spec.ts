@@ -24,9 +24,9 @@ test("anyone can open the support page; the email link is still there as the oth
   await page.goto("/support");
   await expect(page.getByRole("heading", { level: 1, name: "Support" })).toBeVisible();
   const href = await page.getByTestId("email-support").getAttribute("href");
-  expect(href).toMatch(/^mailto:support@bygdell\.solutions\?subject=Support%20request&body=/);
+  expect(href).toMatch(/^mailto:support@equinenav\.com\?subject=Support%20request&body=/);
   expect(decodeURIComponent(href!)).not.toContain("Account:"); // not signed in: nothing about an account
-  await expect(page.getByTestId("support-address")).toHaveText("support@bygdell.solutions");
+  await expect(page.getByTestId("support-address")).toHaveText("support@equinenav.com");
   await expect(page.getByTestId("support-include")).toContainText("what happened instead");
   await expect(page.getByTestId("support-form")).toBeVisible();
 });

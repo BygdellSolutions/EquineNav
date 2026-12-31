@@ -78,7 +78,7 @@ def test_the_frozen_pdf_goes_as_an_attachment_from_the_organization_with_the_fac
     (url, headers, body) = provider.sent[0]
     assert url == "https://api.cloudflare.com/client/v4/accounts/acct123/email/sending/send"
     assert headers["Authorization"] == "Bearer secret-token-value"
-    assert body["from"] == {"address": "org-a@invoices.bygdell.solutions", "name": "Org A"}  # the receiver sees whom it is from
+    assert body["from"] == {"address": "org-a@invoice.equinenav.com", "name": "Org A"}  # the receiver sees whom it is from
     assert body["to"] == ["kund@example.test"]
     assert body["subject"] in (f"Faktura {invoice['number_text']}", f"Invoice {invoice['number_text']}")  # no "from Org A": the sender name says it
     assert "Org A" not in body["subject"]

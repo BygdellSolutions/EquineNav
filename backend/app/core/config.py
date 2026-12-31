@@ -125,13 +125,13 @@ class Settings(BaseSettings):
     email_provider: Literal["log", "cloudflare"] = "log"
     cloudflare_account_id: str | None = None
     email_api_token: SecretStr | None = None
-    email_from: str = "noreply@bygdell.solutions"  # the domain is enabled for sending in Cloudflare
+    email_from: str = "noreply@equinenav.com"  # the domain is enabled for sending in Cloudflare
     # Where support requests are mailed (the person's own address is the Reply-To); support mail is also sent FROM it.
-    support_inbox: str = "support@bygdell.solutions"
+    support_inbox: str = "support@equinenav.com"
     # Invoices sent to customers by email: from "<organization>@<domain>" (a sending subdomain onboarded in Cloudflare), Reply-To the organization.
-    invoice_email_domain: str = "invoices.bygdell.solutions"
+    invoice_email_domain: str = "invoice.equinenav.com"
     # Journal entries sent to a horse's owner: the same shape, from its own sending subdomain so its reputation is apart from invoice mail.
-    journal_email_domain: str = "journal.bygdell.solutions"
+    journal_email_domain: str = "journal.equinenav.com"
     invoice_emails_per_day: int = 100  # per organization, failed attempts included (the platform's own daily sending quota is shared)
     support_tickets_per_hour: int = 5  # per source and per email address
     support_tickets_global_per_hour: int = 300  # safety valve: beyond it the form answers "busy" instead of filling the table

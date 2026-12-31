@@ -8,6 +8,7 @@ import { CSRF_HEADER, readCsrfToken } from "@/lib/auth/cookies";
 import type { MfaEnrollment, MfaStatus } from "@/lib/auth/own-mfa";
 import { useLanguage } from "@/lib/i18n/language";
 import { ACCOUNT } from "@/lib/i18n/account";
+import { formatDay } from "@/lib/timestamps";
 
 type Step = "idle" | "password" | "scan" | "codes" | "regenerate" | "turn-off";
 type Outcome = { tone: "success" | "error"; text: string } | null;
@@ -18,9 +19,11 @@ const FIELD =
 export function MfaPanel({
   initial,
   mustSetUp,
+  remindUntil = null,
 }: {
   initial: MfaStatus;
   mustSetUp: boolean;
+  remindUntil?: string | null;
 }) {
   const all = ACCOUNT[useLanguage()];
   const t = all.mfa;
@@ -164,6 +167,16 @@ export function MfaPanel({
     });
   }
 
+  function remindLater() {
+    void run(async () => {
+      const result = await call("/api/auth/mfa/postpone", "POST");
+      if (!result.ok) return explain(result);
+      // A full load: the server decides afresh what this sign-in may see.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/");
+    });
+  }
+
   async function saved() {
     setCodes([]);
     setStep("idle");
@@ -192,7 +205,12 @@ export function MfaPanel({
           <p className="text-sm text-zinc-500">
             {t.notOn}
           </p>
-          <div>
+          {mustSetUp && remindUntil && (
+            <p className="text-sm text-zinc-500" data-testid="mfa-remind-note">
+              {t.remindNote(formatDay(remindUntil, null))}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="primary"
@@ -201,6 +219,16 @@ export function MfaPanel({
             >
               {t.setUp}
             </Button>
+            {mustSetUp && remindUntil && (
+              <Button
+                type="button"
+                disabled={pending}
+                onClick={remindLater}
+                data-testid="mfa-remind"
+              >
+                {t.remind}
+              </Button>
+            )}
           </div>
         </>
       )}

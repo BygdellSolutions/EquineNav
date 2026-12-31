@@ -26,3 +26,9 @@ describe("needsMfaSetup", () => {
     expect(needsMfaSetup(user(fields))).toBe(false);
   });
 });
+
+describe("a postponed requirement", () => {
+  it("does not send the person to set it up in the sign-in that postponed it", () => {
+    expect(needsMfaSetup(user({ mfa_required: true, mfa_enabled: false, mfa_postponed: true }))).toBe(false);
+  });
+});

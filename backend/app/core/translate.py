@@ -38,6 +38,7 @@ SV: dict[str, str] = {
     "A second factor is already on.": "Tvåstegsverifiering är redan påslagen.",
     "No second factor is set up.": "Ingen tvåstegsverifiering är inställd.",
     "Your role requires a second factor.": "Din roll kräver tvåstegsverifiering.",
+    "Switch the loyalty card on first": "Slå på stämpelkortet först",
     "The password is not correct.": "Lösenordet är fel.",
     "Set up a second factor to continue.": "Ställ in tvåstegsverifiering för att fortsätta.",
     "No organization membership": "Du tillhör ingen organisation",

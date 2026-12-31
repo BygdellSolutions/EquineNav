@@ -147,3 +147,42 @@ describe("when it is on", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("remind me next time", () => {
+  const REQUIRED: MfaStatus = { enabled: false, required: true, recoveryCodesLeft: 0 };
+
+  it("offers it with the last day, and goes on into the application", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    fetchMock.mockImplementation(() => reply(200, { postponed: true }));
+    render(<MfaPanel initial={REQUIRED} mustSetUp remindUntil="2027-01-15T12:00:00Z" />);
+
+    expect(screen.getByTestId("mfa-remind-note")).toHaveTextContent("2027-01-15");
+    await userEvent.click(screen.getByTestId("mfa-remind"));
+
+    expect(calls()[0][0]).toBe("/api/auth/mfa/postpone");
+    expect(calls()[0][1].method).toBe("POST");
+    expect(calls()[0][1].headers["x-csrf-token"]).toBe("C".repeat(43));
+    expect(assign).toHaveBeenCalledWith("/");
+  });
+
+  it("stays and explains when it is refused", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    fetchMock.mockImplementation(() => reply(409, { detail: { code: "required" } }));
+    render(<MfaPanel initial={REQUIRED} mustSetUp remindUntil="2027-01-15T12:00:00Z" />);
+
+    await userEvent.click(screen.getByTestId("mfa-remind"));
+
+    expect(await screen.findByTestId("mfa-error")).toBeInTheDocument();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the 14 days are over", { mustSetUp: true, remindUntil: null }],
+    ["nothing is required", { mustSetUp: false, remindUntil: "2027-01-15T12:00:00Z" }],
+  ])("is not offered when %s", (_, props) => {
+    render(<MfaPanel initial={OFF} {...props} />);
+    expect(screen.queryByTestId("mfa-remind")).toBeNull();
+  });
+});

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,13 +15,17 @@ router = APIRouter(prefix="/api", tags=["me"])
 
 
 @router.get("/me/user", response_model=MyUser)
-def read_my_user(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> MyUser:
+def read_my_user(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> MyUser:
     """Who the session is: the user's own identity, with no organization context. Needs authentication only."""
     created = ownership.created_count(db, user.id)
+    required, enabled = mfa_policy.required_for_user(db, user), mfa_service.is_enabled(db, user.id)
+    open_requirement = required and not enabled
     return MyUser(
         id=user.id, email=user.email, name=user.name, can_create_organizations=created < user.max_owned_organizations,
         created_organizations=created, max_owned_organizations=user.max_owned_organizations,
-        mfa_enabled=mfa_service.is_enabled(db, user.id), mfa_required=mfa_policy.required_for_user(db, user),
+        mfa_enabled=enabled, mfa_required=required,
+        mfa_postponed=open_requirement and mfa_policy.postponed(user, getattr(request.state, "auth_session", None)),
+        mfa_postpone_until=mfa_policy.postpone_until(user) if open_requirement else None,
     )
 
 

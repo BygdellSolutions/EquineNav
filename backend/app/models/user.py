@@ -34,6 +34,8 @@ class User(Base):
     # How many organizations this account may CREATE (historical name). 0 unless the operator grants it; owning an
     # existing organization never counts. See app.core.ownership.
     max_owned_organizations: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    # The first time this person pressed "Remind me next time" for the required second factor; 14 days run from here.
+    mfa_reminder_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

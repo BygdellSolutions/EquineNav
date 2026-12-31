@@ -41,6 +41,9 @@ export interface CurrentUser {
   /** Has a second factor / must have one (an owner or admin with the policy on). Absent from an older backend. */
   mfa_enabled?: boolean;
   mfa_required?: boolean;
+  /** This sign-in pressed "Remind me next time"; offered until `mfa_postpone_until` (null once the 14 days are over). */
+  mfa_postponed?: boolean;
+  mfa_postpone_until?: string | null;
 }
 
 export type MfaStatusResult = { status: "ok"; mfa: MfaStatus } | { status: "unauthorized" } | { status: "unavailable" };
@@ -59,7 +62,7 @@ export const getMfaStatus = cache(async (credential: Credential): Promise<MfaSta
 });
 
 /** An owner or admin whose role requires a second factor they have not set up is sent to set it up before anything else. */
-export const needsMfaSetup = (user: CurrentUser): boolean => user.mfa_required === true && user.mfa_enabled !== true;
+export const needsMfaSetup = (user: CurrentUser): boolean => user.mfa_required === true && user.mfa_enabled !== true && user.mfa_postponed !== true;
 
 export type OwnSessionsResult = { status: "ok"; sessions: OwnSession[] } | { status: "unauthorized" } | { status: "unavailable" };
 

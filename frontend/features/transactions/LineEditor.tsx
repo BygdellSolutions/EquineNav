@@ -14,10 +14,11 @@ import { useEditor, useRegisterEditor } from "@/features/transactions/editor-con
 import { classify } from "@/features/transactions/failures";
 import { SUBJECT_KINDS } from "@/features/transactions/service-subjects";
 import { apiFetch } from "@/lib/api/client";
+import { words } from "@/lib/api/errors";
 import type { FieldErrors } from "@/lib/api/errors";
 import type { Colleague, LineUpdate, TransactionLine } from "@/lib/api/types";
 import { parseMoney, parsePercent, parseQuantity } from "@/lib/decimal";
-import { NOT_A_DECIMAL, NO_PROBLEMS, problemsFrom, type Problems } from "@/lib/forms";
+import { NO_PROBLEMS, problemsFrom, type Problems } from "@/lib/forms";
 import { useLanguage } from "@/lib/i18n/language";
 import { ORDERS } from "@/lib/i18n/orders";
 import { COMMON } from "@/lib/i18n/common";
@@ -145,25 +146,25 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
     const quantity = draft.quantity.trim();
     if (quantity !== base.quantity) {
       const parsed = parseQuantity(quantity);
-      if (parsed === null) shapeErrors.quantity = [NOT_A_DECIMAL];
+      if (parsed === null) shapeErrors.quantity = [words().notAQuantity];
       else body.quantity = parsed;
     }
     const price = draft.unit_price_ex_vat.trim();
     if (kind === "adhoc" && price !== base.unit_price_ex_vat) {
       const parsed = parseMoney(price);
-      if (parsed === null) shapeErrors.unit_price_ex_vat = [NOT_A_DECIMAL];
+      if (parsed === null) shapeErrors.unit_price_ex_vat = [words().notAnAmount];
       else body.unit_price_ex_vat = parsed;
     }
     const vat = draft.vat_rate.trim();
     if (kind === "adhoc" && vat !== base.vat_rate) {
       const parsed = parsePercent(vat);
-      if (parsed === null) shapeErrors.vat_rate = [NOT_A_DECIMAL];
+      if (parsed === null) shapeErrors.vat_rate = [words().notAPercent];
       else body.vat_rate = parsed;
     }
     const discount = draft.line_discount_percent.trim();
     if (discount !== base.line_discount_percent) {
       const parsed = discount === "" ? null : parsePercent(discount);
-      if (discount !== "" && parsed === null) shapeErrors.line_discount_percent = [NOT_A_DECIMAL];
+      if (discount !== "" && parsed === null) shapeErrors.line_discount_percent = [words().notAPercent];
       else body.line_discount_percent = parsed;
     }
     if (Object.keys(shapeErrors).length > 0) {

@@ -10,12 +10,14 @@ from decimal import Decimal
 import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
+from pydantic import TypeAdapter
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import Base, engine
 from app.models import Item
+from app.schemas.money import MoneyIn, QuantityIn
 from tests.factories import make_item, make_org
 
 BODY = {"type": "service", "name": "Money test", "unit": "pcs", "vat_rate": "25.00"}
@@ -171,7 +173,7 @@ def test_json_numbers_with_decimals_are_rejected_for_vat(client: TestClient, mem
         " 1.00",
         "1.00 ",
         "+1.00",
-        "1,50",
+        "1,000",
         "1.",
         ".5",
         "abc",
@@ -283,3 +285,8 @@ def test_database_requires_organization_and_rejects_unknown_one(db_session: Sess
                 )
             )
             db_session.flush()
+
+
+def test_a_swedish_decimal_comma_is_read_as_a_dot():
+    for adapter, typed, read in ((TypeAdapter(MoneyIn), "850,50", "850.50"), (TypeAdapter(QuantityIn), "2,5", "2.5")):
+        assert adapter.validate_python(typed) == Decimal(read)

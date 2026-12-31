@@ -1,6 +1,6 @@
 import { isDateShape } from "@/lib/dates";
 import { parseCustomNumber } from "@/lib/decimal";
-import { NOT_A_DECIMAL } from "@/lib/forms";
+import { words } from "@/lib/api/errors";
 import type { Definition, ValueRead } from "@/lib/custom-fields/types";
 
 /**
@@ -35,7 +35,6 @@ export type Draft =
 /** The draft of every field of a record, by field key. */
 export type Drafts = Record<string, Draft>;
 
-export const NOT_A_DATE = "Enter a date such as 2026-10-03.";
 export const MISSING_TARGET = "(no longer exists)";
 
 /** Fields the form shows: enabled, and flagged for forms by the backend. */
@@ -189,13 +188,16 @@ export function buildChanges(definitions: Definition[], base: Drafts, drafts: Dr
     const draft = drafts[definition.key];
     const before = base[definition.key];
     if (!draft || !before || wire(draft) === wire(before)) continue;
-    const sent = wire(draft);
-    if (sent !== null && draft.type === "number" && parseCustomNumber(sent as string) === null) {
-      errors[definition.key] = [NOT_A_DECIMAL];
-      continue;
+    let sent = wire(draft);
+    if (sent !== null && draft.type === "number") {
+      sent = parseCustomNumber(sent as string); // the parsed text: a decimal comma is sent as a dot
+      if (sent === null) {
+        errors[definition.key] = [words().notANumber];
+        continue;
+      }
     }
     if (sent !== null && draft.type === "date" && !isDateShape(sent as string)) {
-      errors[definition.key] = [NOT_A_DATE];
+      errors[definition.key] = [words().notADate];
       continue;
     }
     values[definition.key] = sent;

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   MISSING_TARGET,
-  NOT_A_DATE,
   applyChange,
   blankDraft,
   buildChanges,
@@ -18,7 +17,7 @@ import {
   type Drafts,
 } from "@/lib/custom-fields/model";
 import type { Definition, FieldType, ValueRead } from "@/lib/custom-fields/types";
-import { NOT_A_DECIMAL } from "@/lib/forms";
+import { words } from "@/lib/api/errors";
 
 /** Metadata only. The sources below are made-up names: the code under test cannot know them. */
 function def(key: string, field_type: FieldType, extra: Partial<Definition> = {}): Definition {
@@ -286,13 +285,13 @@ describe("buildChanges: only what changed, one request, strings stay strings", (
   });
 
   it("stops a number that is not a decimal at all and a date that is not a date, before any request", () => {
-    for (const typed of ["abc", "1,5", "1e2", "--1", "1.", ".5"]) {
+    for (const typed of ["abc", "1,000", "1e2", "--1", "1.", ".5"]) {
       const { values, errors } = buildChanges(ALL_SIX, base, { ...base, quantity: { type: "number", value: typed } });
       expect(values).toEqual({});
-      expect(errors.quantity).toEqual([NOT_A_DECIMAL]);
+      expect(errors.quantity).toEqual([words().notANumber]);
     }
     for (const typed of ["2026-1-3", "tomorrow", "03/10/2026"]) {
-      expect(buildChanges(ALL_SIX, base, { ...base, due: { type: "date", value: typed } }).errors.due).toEqual([NOT_A_DATE]);
+      expect(buildChanges(ALL_SIX, base, { ...base, due: { type: "date", value: typed } }).errors.due).toEqual([words().notADate]);
     }
   });
 

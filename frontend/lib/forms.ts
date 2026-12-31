@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import type { ApiError, ApiResult, FieldErrors } from "@/lib/api/errors";
+import { words, type ApiError, type ApiResult, type FieldErrors } from "@/lib/api/errors";
 
 /**
  * Shared behavior of the create/edit forms and one-click actions:
@@ -23,9 +23,6 @@ export function blankToNull(value: string): string | null {
   return value.trim() === "" ? null : value;
 }
 
-/** The one local message for a decimal field that is not a decimal at all (the backend judges the rest). */
-export const NOT_A_DECIMAL = "Enter a number such as 850.00, using a dot as the decimal separator.";
-
 export const NO_PROBLEMS: Problems = { byField: {}, general: [] };
 
 export function problemsFrom(error: ApiError | null, controls: readonly string[]): Problems {
@@ -43,7 +40,7 @@ export function problemsFrom(error: ApiError | null, controls: readonly string[]
     }
     case "not_found":
       // The record is gone, or was never in this organization: deliberately the same words.
-      return { byField: {}, general: ["This record no longer exists, or you do not have access to it."] };
+      return { byField: {}, general: [words().gone] };
     default:
       return { byField: {}, general: [error.message] };
   }

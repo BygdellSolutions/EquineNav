@@ -9,7 +9,7 @@ describe("money (shape only: digits with an optional decimal part)", () => {
     expect(typeof money).toBe("string");
   });
 
-  it.each(["", " ", "-1", "-0.01", "+1", "1e2", "1E2", "NaN", "Infinity", "1,5", " 1", "1 ", "1.", ".5", "abc", "0x10", "١٢٣"])("rejects %j: not a decimal at all", (input) => {
+  it.each(["", " ", "-1", "-0.01", "+1", "1e2", "1E2", "NaN", "Infinity", "1,000", "1,", ",5", " 1", "1 ", "1.", ".5", "abc", "0x10", "١٢٣"])("rejects %j: not a decimal at all", (input) => {
     expect(parseMoney(input)).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe("custom numbers", () => {
     expect(isDecimalString(input)).toBe(true);
   });
 
-  it.each(["1e2", "NaN", "", " 1", "--1", "1,5"])("rejects %j", (input) => {
+  it.each(["1e2", "NaN", "", " 1", "--1", "1,000"])("rejects %j", (input) => {
     expect(parseCustomNumber(input)).toBeNull();
     expect(isDecimalString(input)).toBe(false);
   });
@@ -105,5 +105,11 @@ describe("types: a decimal is a branded string, never a number", () => {
 describe("trimQuantity", () => {
   it("drops only the zeros that pad the fraction, as text", () => {
     expect(["10.000", "2.500", "0.125", "-3.000", "0.000", "1200", "abc"].map(trimQuantity)).toEqual(["10", "2.5", "0.125", "-3", "0", "1200", "abc"]);
+  });
+});
+
+describe("a Swedish decimal comma", () => {
+  it("is read as a dot, with one or two digits", () => {
+    expect([parseMoney("850,50"), parseQuantity("2,5"), parsePercent("12,5"), parseCustomNumber("-2,25")]).toEqual(["850.50", "2.5", "12.5", "-2.25"]);
   });
 });

@@ -225,7 +225,7 @@ test.describe("create", () => {
     for (const typed of ["1,5", "abc", "-1", "1e2", ""]) {
       await fillItem(page, { name: unique("Shape"), price: typed, vat: "25" });
       await page.getByTestId("submit").click();
-      await expect(page.getByTestId("error-price_ex_vat")).toContainText("Enter a number such as 850.00");
+      await expect(page.getByTestId("error-price_ex_vat")).toContainText("Enter an amount such as 850.00");
     }
 
     expect(posts).toEqual([]);

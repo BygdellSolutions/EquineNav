@@ -80,7 +80,7 @@ export type ApiError =
 export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; error: ApiError };
 
 // No React here: the page's language is read from <html lang> (see DocumentLanguage). English on the server.
-const words = () => ERRORS[typeof document !== "undefined" && document.documentElement.lang === "sv" ? "sv" : "en"];
+export const words = () => ERRORS[typeof document !== "undefined" && document.documentElement.lang === "sv" ? "sv" : "en"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

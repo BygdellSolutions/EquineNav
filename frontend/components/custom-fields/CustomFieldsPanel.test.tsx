@@ -209,12 +209,12 @@ describe("text, number and date keep their types", () => {
     expect(screen.getByTestId("cf-quantity")).toHaveTextContent(/^Quantity9999999999\.99$/);
   });
 
-  it.each(["abc", "1,5", "1e2", "--1"])("a number that is not a decimal at all (%j) is stopped before any request", async (typed) => {
+  it.each(["abc", "1,000", "1e2", "--1"])("a number that is not a decimal at all (%j) is stopped before any request", async (typed) => {
     const { props } = mount({ fields: fieldsOf(ALL_SIX) });
     await edit();
     await userEvent.type(screen.getByLabelText("Quantity"), typed);
     await save();
-    expect(screen.getByTestId("error-quantity")).toHaveTextContent("Enter a number such as 850.00");
+    expect(screen.getByTestId("error-quantity")).toHaveTextContent("Enter a number such as 12 or 2.5");
     expect(sent(props)).toEqual([]);
   });
 

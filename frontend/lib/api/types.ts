@@ -967,6 +967,18 @@ export interface TransactionLine {
 
   line_discount_percent: PercentString | null;
 
+  /** The loyalty card's reward; it replaces the discounts above. */
+
+  loyalty_discount_percent: PercentString | null;
+
+  /** A person asked for the reward to wait (it moves to the next visit). */
+
+  loyalty_held: boolean;
+
+  /** A reward on an open order whose billing customer has an overdue invoice. A warning only. */
+
+  loyalty_overdue: boolean;
+
   /** The price was typed by a person (no catalog or customer layer). */
 
   priced_by_hand: boolean;
@@ -1384,6 +1396,8 @@ export interface InvoiceLine {
   customer_discount_percent: PercentString | null;
 
   line_discount_percent: PercentString | null;
+
+  loyalty_discount_percent: PercentString | null;
 
   vat_rate: PercentString;
 

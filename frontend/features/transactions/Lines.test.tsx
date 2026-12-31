@@ -678,3 +678,41 @@ describe("editing follows the rules of adding", () => {
     expect(writes()[0].body).toEqual({ notes: "Better" });
   });
 });
+
+describe("the loyalty reward on a line", () => {
+  const reward = (overrides = {}) =>
+    line({
+      item_id: ITEM_ID,
+      list_unit_price: "300.00" as MoneyString,
+      unit_price_ex_vat: "150.00" as MoneyString,
+      loyalty_discount_percent: "50.00" as PercentString,
+      ...overrides,
+    });
+  const holdUrl = `/transactions/${TX_ID}/lines/${LINE_1}/loyalty`;
+
+  it("is shown as its own step, and the line has no discount field", async () => {
+    render(<Harness initial={tx({ lines: [reward()] })} />);
+    expect(within(rowOf(LINE_1)).getByTestId("discount-steps")).toHaveTextContent("−50.00% loyalty card");
+    const editor = await openEditor();
+    expect(editor.queryByLabelText("Discount %")).toBeNull();
+    expect(screen.queryByTestId("loyalty-warning")).toBeNull();
+  });
+
+  it("warns about an overdue invoice and can be held", async () => {
+    render(<Harness initial={tx({ lines: [reward({ loyalty_overdue: true })] })} />);
+    expect(within(rowOf(LINE_1)).getByTestId("loyalty-warning")).toHaveTextContent("This customer has an overdue invoice.");
+    await userEvent.click(within(rowOf(LINE_1)).getByRole("button", { name: "Hold the reward" }));
+    expect(writes()[0]).toMatchObject({ method: "POST", path: holdUrl, body: { held: true } });
+  });
+
+  it("that is held can be used after all", async () => {
+    render(<Harness initial={tx({ lines: [reward({ loyalty_discount_percent: null, loyalty_held: true })] })} />);
+    await userEvent.click(within(rowOf(LINE_1)).getByRole("button", { name: "Use the reward" }));
+    expect(writes()[0]).toMatchObject({ method: "POST", path: holdUrl, body: { held: false } });
+  });
+
+  it("offers nothing on a completed order", () => {
+    render(<Harness initial={tx({ status: "completed", lines: [reward({ loyalty_held: true }), second({ loyalty_overdue: true, loyalty_discount_percent: "50.00" as PercentString })] })} />);
+    expect(screen.queryByRole("button", { name: /reward/ })).toBeNull();
+  });
+});

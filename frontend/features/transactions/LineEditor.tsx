@@ -308,7 +308,7 @@ export function LineEditor({ line, ordinal, onClose }: { line: TransactionLine; 
           )}
           <DecimalField label={t.quantity} name="quantity" value={draft.quantity} onChange={set("quantity")} error={errorsFor("quantity")} />
           {kind === "service" && <TextField label={t.notes} name="notes" value={draft.notes} onChange={set("notes")} error={errorsFor("notes")} autoComplete="off" />}
-          <DecimalField label={t.discount} name="line_discount_percent" value={draft.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint={t.discountRemoves} />
+          {line.loyalty_discount_percent === null && <DecimalField label={t.discount} name="line_discount_percent" value={draft.line_discount_percent} onChange={set("line_discount_percent")} error={errorsFor("line_discount_percent")} hint={t.discountRemoves} />}
         </div>
       )}
       <ErrorSummary messages={problems.general} />

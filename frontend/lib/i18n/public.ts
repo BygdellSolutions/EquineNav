@@ -52,7 +52,7 @@ const en = {
   ],
   closingTitle: "Built for the equine industry. Ready to grow with you.",
   closingText: "EquineNav combines the specific needs of the equine industry with the capabilities of a modern business management platform. Whether you work independently or run a growing business, you have a shared platform for your day-to-day operations.",
-  supportFooter: "Support: support@bygdell.solutions",
+  supportFooter: "Support: support@equinenav.com",
 
   support: {
     title: "Support",
@@ -150,7 +150,7 @@ const sv: typeof en = {
   ],
   closingTitle: "Byggt för hästbranschen. Redo att växa med dig.",
   closingText: "EquineNav förenar hästbranschens specifika behov med ett modernt affärssystems möjligheter. Oavsett om du arbetar självständigt eller driver en växande verksamhet får du en gemensam plattform för ditt dagliga arbete.",
-  supportFooter: "Support: support@bygdell.solutions",
+  supportFooter: "Support: support@equinenav.com",
 
   support: {
     title: "Support",

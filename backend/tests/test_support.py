@@ -181,8 +181,8 @@ def test_the_message_goes_to_support_and_a_confirmation_to_the_signed_in_sender(
     (url_1, headers_1, to_support), (url_2, _, confirmation) = provider.sent
     assert url_1 == url_2 == "https://api.cloudflare.com/client/v4/accounts/acct123/email/sending/send"
     assert headers_1["Authorization"] == "Bearer secret-token-value" and headers_1["Content-type"] == "application/json"
-    assert to_support["to"] == ["support@bygdell.solutions"] and to_support["reply_to"] == user.email  # a signed-in sender is answered at the account address
-    assert to_support["from"] == confirmation["from"] == "support@bygdell.solutions"
+    assert to_support["to"] == ["support@equinenav.com"] and to_support["reply_to"] == user.email  # a signed-in sender is answered at the account address
+    assert to_support["from"] == confirmation["from"] == "support@equinenav.com"
     assert f"[{reference}]" in to_support["subject"] and MESSAGE in to_support["text"]
     assert confirmation["to"] == [user.email] and reference in confirmation["subject"]  # the account's address, not the typed one and reference in confirmation["text"]
     assert MESSAGE not in confirmation["text"] and "Anna" not in confirmation["text"]  # nothing the sender wrote is echoed to anyone
@@ -193,7 +193,7 @@ def test_the_message_goes_to_support_and_a_confirmation_to_the_signed_in_sender(
 def test_an_anonymous_sender_gets_no_confirmation_email(client: TestClient, db_session: Session, monkeypatch):
     provider = FakeProvider(monkeypatch)
     assert send(client).status_code == 201  # nobody signed in: the typed address is not verified
-    assert len(provider.sent) == 1 and provider.sent[0][2]["to"] == ["support@bygdell.solutions"]  # only the message to support
+    assert len(provider.sent) == 1 and provider.sent[0][2]["to"] == ["support@equinenav.com"]  # only the message to support
     [ticket] = tickets(db_session)
     assert (ticket.email_status, ticket.confirmation_status) == ("sent", None)
 

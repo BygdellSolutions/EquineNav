@@ -58,7 +58,7 @@ def test_the_pdf_goes_as_an_attachment_from_the_organization_without_the_journal
     assert response.status_code == 201, response.text
     (_, headers, body) = provider.sent[0]
     assert headers["Authorization"] == "Bearer secret-token-value"
-    assert body["from"] == {"address": "kalle-hastterapi@journal.bygdell.solutions", "name": "Kalle Hästterapi"}
+    assert body["from"] == {"address": "kalle-hastterapi@journal.equinenav.com", "name": "Kalle Hästterapi"}
     assert body["to"] == ["anna@example.test"] and body["subject"] == f"Journalanteckning nr {entry['number']} för Kalle"
     [attachment] = body["attachments"]
     assert attachment["type"] == "application/pdf" and attachment["filename"] == f"Journalanteckning nr {entry['number']} - Kalle.pdf"

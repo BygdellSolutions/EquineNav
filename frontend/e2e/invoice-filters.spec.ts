@@ -24,7 +24,7 @@ test("the Status filter offers the statuses an invoice can have today, and filte
   expect(settled.status(), await settled.text()).toBe(201);
   psql(
     "postgres-test",
-    `insert into invoice_emails (organization_id, invoice_id, to_email, sender_address, subject, pdf_sha256, status) values (${sql(world.orgId)}, ${sql(unpaid.id)}, 'a@example.test', 'o@invoices.bygdell.solutions', 's', '${"0".repeat(64)}', 'sent')`,
+    `insert into invoice_emails (organization_id, invoice_id, to_email, sender_address, subject, pdf_sha256, status) values (${sql(world.orgId)}, ${sql(unpaid.id)}, 'a@example.test', 'o@invoice.equinenav.com', 's', '${"0".repeat(64)}', 'sent')`,
   );
 
   await page.goto(`/o/${world.orgId}/invoices`);

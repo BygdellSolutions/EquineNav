@@ -147,7 +147,7 @@ test("the list and the invoice say Draft, then Unpaid, then Unpaid with Sent onc
   // one that did go: record it as the mail service would have (the log row of a sent email)
   psql(
     "postgres-test",
-    `insert into invoice_emails (organization_id, invoice_id, to_email, sender_address, subject, pdf_sha256, status) values (${sql(world.orgId)}, ${sql(issued.id)}, 'anna@example.test', 'org@invoices.bygdell.solutions', 's', '${"0".repeat(64)}', 'sent')`,
+    `insert into invoice_emails (organization_id, invoice_id, to_email, sender_address, subject, pdf_sha256, status) values (${sql(world.orgId)}, ${sql(issued.id)}, 'anna@example.test', 'org@invoice.equinenav.com', 's', '${"0".repeat(64)}', 'sent')`,
   );
   await page.goto(`/o/${world.orgId}/invoices`);
   await expect(status(issued.id)).toHaveText("Unpaid");

@@ -1706,6 +1706,20 @@ export interface LoyaltyRule {
   percent: PercentString;
 }
 
+/** A horse's loyalty cards: whether they are switched on, and how far each service's card has come. */
+export interface LoyaltyStatus {
+  enabled: boolean;
+  cards: {
+    item_id: string;
+    item_name: string;
+    visits: number;
+    percent: PercentString;
+    starting: number;
+    stamps: number;
+    reward_waiting: boolean;
+  }[];
+}
+
 export interface ItemDiscount {
 
   id: string;

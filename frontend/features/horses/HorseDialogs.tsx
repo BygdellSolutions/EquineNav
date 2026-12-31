@@ -6,17 +6,18 @@ import { ServiceList } from "@/components/history/ServiceList";
 import { Button, ButtonIcon, ICONS } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { HorseDocuments } from "@/features/horses/HorseDocuments";
+import { HorseLoyalty } from "@/features/horses/HorseLoyalty";
 import { HorseNotes } from "@/features/horses/HorseNotes";
 import { HorseJournalSection } from "@/features/journal/HorseJournalSection";
-import type { HorseDocument, HorseNote, JournalSummary, ServiceRecord } from "@/lib/api/types";
+import type { HorseDocument, HorseNote, JournalSummary, LoyaltyStatus, ServiceRecord } from "@/lib/api/types";
 import { useLanguage } from "@/lib/i18n/language";
 import { HORSES } from "@/lib/i18n/horses";
 
-type Window = "journal" | "documents" | "notes" | "services";
+type Window = "journal" | "documents" | "notes" | "loyalty" | "services";
 
 /**
  * What belongs to a horse besides its own fields, as tinted buttons (beside "Deactivate horse") that open pop-up windows, the way an invoice
- * and a catalog item do: the journal, the documents, the notes and the services performed, each with how many there are. The windows hold
+ * and a catalog item do: the journal, the documents, the notes, the loyalty card and the services performed. The windows hold
  * the very same sections as before. Whoever has no journal (an accountant, a viewer) gets no Journal button.
  */
 export function HorseDialogs({
@@ -27,6 +28,8 @@ export function HorseDialogs({
   documents,
   notes,
   services,
+  loyalty,
+  canManageLoyalty,
   canWrite,
   timeZone,
 }: {
@@ -38,6 +41,8 @@ export function HorseDialogs({
   documents: HorseDocument[];
   notes: HorseNote[];
   services: ServiceRecord[];
+  loyalty: LoyaltyStatus;
+  canManageLoyalty: boolean;
   canWrite: boolean;
   timeZone: string | null;
 }) {
@@ -60,6 +65,10 @@ export function HorseDialogs({
         <ButtonIcon path={ICONS.note} />
         {t.dialogs.notesButton(notes.length)}
       </Button>
+      <Button type="button" variant="tonal" onClick={() => setOpen("loyalty")} data-testid="open-loyalty">
+        <ButtonIcon path={ICONS.discount} />
+        {loyalty.enabled ? t.loyalty.buttonOn : t.loyalty.button}
+      </Button>
       <Button type="button" variant="tonal" onClick={() => setOpen("services")} data-testid="open-services">
         <ButtonIcon path={ICONS.service} />
         {t.dialogs.servicesButton(services.length)}
@@ -74,6 +83,9 @@ export function HorseDialogs({
       </Modal>
       <Modal open={open === "notes"} onClose={close} title={t.notes.title} testId="notes-dialog">
         <HorseNotes horseId={horseId} notes={notes} canWrite={canWrite} timeZone={timeZone} bare />
+      </Modal>
+      <Modal open={open === "loyalty"} onClose={close} title={t.loyalty.title} testId="loyalty-dialog">
+        <HorseLoyalty horseId={horseId} status={loyalty} canManage={canManageLoyalty} />
       </Modal>
       <Modal open={open === "services"} onClose={close} title={t.dialogs.services} testId="services-dialog" wide>
         <ServiceList orgId={orgId} services={services} timeZone={timeZone} title={t.dialogs.services} bare />

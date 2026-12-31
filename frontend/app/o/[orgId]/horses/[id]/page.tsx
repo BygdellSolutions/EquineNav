@@ -6,7 +6,7 @@ import { HorseDialogs } from "@/features/horses/HorseDialogs";
 import { SHOWN_ON_HORSE_PAGE } from "@/features/journal/HorseJournalSection";
 import { Notice } from "@/components/ui/Notice";
 import { readActiveRole } from "@/lib/active-role";
-import type { Horse, HorseDocument, HorseNote, JournalSummary, Organization, ServiceRecord } from "@/lib/api/types";
+import type { Horse, HorseDocument, HorseNote, JournalSummary, LoyaltyStatus, Organization, ServiceRecord } from "@/lib/api/types";
 import { readRecordHistory } from "@/lib/history-server";
 import { canUseJournal, canWriteRecords } from "@/lib/roles";
 import { requireUuid, serverRead } from "@/lib/server-api";
@@ -26,7 +26,7 @@ export default async function HorsePage({
   const recordId = requireUuid(id);
   const t = HORSES[await orgLanguage(orgId)];
   const role = await readActiveRole(orgId);
-  const [horse, organization, history, services, notes, documents, journal] = await Promise.all([
+  const [horse, organization, history, services, notes, documents, journal, loyalty] = await Promise.all([
     serverRead<Horse>(orgId, `/api/horses/${recordId}`),
     serverRead<Organization>(orgId, "/api/organization"),
     readRecordHistory(orgId, "horse", recordId),
@@ -35,6 +35,7 @@ export default async function HorsePage({
     serverRead<HorseDocument[]>(orgId, `/api/horses/${recordId}/documents`),
     // Accountants and viewers have no journal at all: nothing is even asked for.
     canUseJournal(role) ? serverRead<JournalSummary[]>(orgId, `/api/horses/${recordId}/journal`, `?limit=${SHOWN_ON_HORSE_PAGE + 1}`) : Promise.resolve(null),
+    serverRead<LoyaltyStatus>(orgId, `/api/loyalty/subjects/horse/${recordId}`),
   ]);
 
   const dialogs = (
@@ -46,6 +47,8 @@ export default async function HorsePage({
       documents={documents}
       notes={notes}
       services={services}
+      loyalty={loyalty}
+      canManageLoyalty={role === "owner" || role === "admin"}
       canWrite={canWriteRecords(role)}
       timeZone={organization.timezone}
     />

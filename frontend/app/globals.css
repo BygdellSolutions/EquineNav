@@ -91,6 +91,16 @@
   }
 }
 
+/* The public page: white text on a filled button must reach 4.5:1, which the dark theme's blue and both hover blues do not. */
+.website {
+  --accent-hover: #1d5fbf;
+}
+@media (prefers-color-scheme: dark) {
+  .website {
+    --accent: #1f6fdb;
+  }
+}
+
 @theme inline {
   --color-background: var(--page);
   --color-foreground: var(--foreground);

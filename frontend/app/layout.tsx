@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n/language";
+import { PUBLIC } from "@/lib/i18n/public";
 import { browserLanguage } from "@/lib/i18n/server";
 
 // Bundled with the repository (app/fonts, SIL OFL): no font service is contacted at build or run time.
@@ -17,10 +18,9 @@ const sans = localFont({
 // Inter (SIL OFL, variable weight, Latin) is the face people see; Noto Sans stays as the fallback for letters Inter's Latin file lacks.
 const inter = localFont({ variable: "--font-inter", display: "swap", src: "./fonts/Inter-latin-wght.woff2", weight: "100 900" });
 
-export const metadata: Metadata = {
-  title: "EquineNav",
-  description: "Multi-tenant, modular business management platform",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: "EquineNav", description: PUBLIC[await browserLanguage()].metaDescription };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const language = await browserLanguage();

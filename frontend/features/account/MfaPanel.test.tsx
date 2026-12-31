@@ -186,3 +186,18 @@ describe("remind me next time", () => {
     expect(screen.queryByTestId("mfa-remind")).toBeNull();
   });
 });
+
+describe("the countdown to the requirement", () => {
+  const REQUIRED: MfaStatus = { enabled: false, required: true, recoveryCodesLeft: 0 };
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["2027-01-01T12:00:00Z", "required in 14 days (2027-01-15)"],
+    ["2027-01-13T11:00:00Z", "required in 3 days (2027-01-15)"],
+    ["2027-01-14T18:00:00Z", "required in 1 day (2027-01-15)"],
+  ])("at %s says %s", (now, text) => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+    render(<MfaPanel initial={REQUIRED} mustSetUp remindUntil="2027-01-15T12:00:00Z" />);
+    expect(screen.getByTestId("mfa-remind-note")).toHaveTextContent(text);
+  });
+});

@@ -8,7 +8,7 @@ import { CSRF_HEADER, readCsrfToken } from "@/lib/auth/cookies";
 import type { MfaEnrollment, MfaStatus } from "@/lib/auth/own-mfa";
 import { useLanguage } from "@/lib/i18n/language";
 import { ACCOUNT } from "@/lib/i18n/account";
-import { formatDay } from "@/lib/timestamps";
+import { daysLeft, formatDay } from "@/lib/timestamps";
 
 type Step = "idle" | "password" | "scan" | "codes" | "regenerate" | "turn-off";
 type Outcome = { tone: "success" | "error"; text: string } | null;
@@ -207,7 +207,7 @@ export function MfaPanel({
           </p>
           {mustSetUp && remindUntil && (
             <p className="text-sm text-zinc-500" data-testid="mfa-remind-note">
-              {t.remindNote(formatDay(remindUntil, null))}
+              {t.remindNote(daysLeft(remindUntil), formatDay(remindUntil, null))}
             </p>
           )}
           <div className="flex flex-wrap gap-2">

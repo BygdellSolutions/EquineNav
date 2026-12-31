@@ -48,6 +48,8 @@ const en = {
       vat_amount: "VAT",
       gross_amount: "Gross",
       transaction_id: "Order",
+      loyalty_discount_percent: "Loyalty reward %",
+      loyalty_held: "Reward held",
     },
     invoice: {
       to: "Sent to",
@@ -140,6 +142,8 @@ const sv: typeof en = {
       vat_amount: "Moms",
       gross_amount: "Brutto",
       transaction_id: "Order",
+      loyalty_discount_percent: "Stämpelkort %",
+      loyalty_held: "Belöningen väntar",
     },
     invoice: {
       to: "Skickad till",

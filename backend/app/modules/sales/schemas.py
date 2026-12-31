@@ -155,6 +155,9 @@ class LineRead(BaseModel):
     line_discount_percent: PercentOut | None
     # The price was typed by a person (no catalog or customer layers; the list price is the typed one).
     priced_by_hand: bool
+    # The loyalty reward (it replaces the layers above), and whether a person asked for it to wait.
+    loyalty_discount_percent: PercentOut | None
+    loyalty_held: bool
     # The unit price the line's own discount applies to (equal to the unit price without a line discount).
     price_before_line_discount: MoneyOut | None = None
     kind: str
@@ -175,6 +178,12 @@ class LineRead(BaseModel):
     # Who created it and who changed it last (null: not recorded, e.g. before authors were kept).
     created_by: uuid.UUID | None
     updated_by: uuid.UUID | None
+
+
+class LoyaltyHold(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    held: bool
 
 
 class VatBreakdownRead(BaseModel):

@@ -9,10 +9,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.core import audit, discounts
+from app.core.tenant import TenantContext
+from app.core.tenant_scope import scoped_select
 from app.modules.sales.models import LoyaltyRule, LoyaltyStart, LoyaltySubject, Transaction, TransactionLine, TransactionStatus
+from app.modules.sales.pricing import discounted_unit_price
+from app.modules.sales.service import calculate
 
 CardKey = tuple[str, uuid.UUID, uuid.UUID]  # one card: (subject_type, subject_id, item_id)
 
@@ -54,11 +59,9 @@ def card_since(subject: LoyaltySubject, rule: LoyaltyRule, start: LoyaltyStart |
     return max(subject.enabled_at, rule.created_at, *([start.set_at] if start is not None else []))
 
 
-def card_lines(db: Session, organization_id: uuid.UUID, key: CardKey, since: datetime) -> list[tuple[TransactionLine, Transaction]]:
-    """The visits of one card in counting order: orders completed since `since`, then every draft. Cancelled orders are
-    left out."""
+def _visits_query(organization_id: uuid.UUID, key: CardKey):
     subject_type, subject_id, item_id = key
-    query = (
+    return (
         select(TransactionLine, Transaction)
         .join(Transaction, (Transaction.organization_id == TransactionLine.organization_id) & (Transaction.id == TransactionLine.transaction_id))
         .where(
@@ -69,17 +72,23 @@ def card_lines(db: Session, organization_id: uuid.UUID, key: CardKey, since: dat
             TransactionLine.item_id == item_id,
         )
     )
+
+
+def draft_lines(db: Session, organization_id: uuid.UUID, key: CardKey) -> list[tuple[TransactionLine, Transaction]]:
+    query = _visits_query(organization_id, key).where(Transaction.status == TransactionStatus.DRAFT)
+    return list(db.execute(query.order_by(TransactionLine.performed_at, TransactionLine.created_at, TransactionLine.position, TransactionLine.id)).all())
+
+
+def card_lines(db: Session, organization_id: uuid.UUID, key: CardKey, since: datetime) -> list[tuple[TransactionLine, Transaction]]:
+    """The visits of one card in counting order: orders completed since `since`, then every draft. Cancelled orders are
+    left out."""
+    query = _visits_query(organization_id, key)
     completed = db.execute(
         query.where(Transaction.status == TransactionStatus.COMPLETED, Transaction.completed_at >= since).order_by(
             Transaction.completed_at, TransactionLine.performed_at, TransactionLine.position, TransactionLine.id
         )
     ).all()
-    drafts = db.execute(
-        query.where(Transaction.status == TransactionStatus.DRAFT).order_by(
-            TransactionLine.performed_at, TransactionLine.created_at, TransactionLine.position, TransactionLine.id
-        )
-    ).all()
-    return [(line, tx) for line, tx in (*completed, *drafts)]
+    return [(line, tx) for line, tx in (*completed, *draft_lines(db, organization_id, key))]
 
 
 def as_visit(line: TransactionLine, tx: Transaction) -> Visit:
@@ -95,3 +104,82 @@ def as_visit(line: TransactionLine, tx: Transaction) -> Visit:
 def card_plan(db: Session, organization_id: uuid.UUID, key: CardKey, subject: LoyaltySubject, rule: LoyaltyRule, start: LoyaltyStart | None) -> Plan:
     lines = card_lines(db, organization_id, key, card_since(subject, rule, start))
     return plan(rule.visits, start.stamps if start is not None else 0, [as_visit(line, tx) for line, tx in lines])
+
+
+def lock(db: Session, ctx: TenantContext) -> None:
+    """Order writes of one organization wait for each other, so two of them cannot both give the same reward. Take it
+    BEFORE any row lock (the other order deadlocks); it is released at commit.
+
+    shortcut: one lock per organization; narrow it to the card if order writes get slow."""
+    db.execute(text("select pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"loyalty:{ctx.organization_id}"})
+
+
+def line_keys(lines) -> set[CardKey]:
+    """The cards these lines count on."""
+    return {
+        (line.subject_type, line.subject_id, line.item_id)
+        for line in lines
+        if line.kind == "service" and line.subject_type is not None and line.item_id is not None
+    }
+
+
+def order_keys(db: Session, ctx: TenantContext, transaction_id: uuid.UUID) -> set[CardKey]:
+    return line_keys(db.scalars(scoped_select(TransactionLine, ctx).where(TransactionLine.transaction_id == transaction_id)))
+
+
+def draft_keys(db: Session, ctx: TenantContext, *conditions) -> set[CardKey]:
+    """The cards on open orders' lines matching `conditions` (TransactionLine columns): what a changed rule or switch touches."""
+    query = (
+        scoped_select(TransactionLine, ctx)
+        .join(Transaction, (Transaction.organization_id == TransactionLine.organization_id) & (Transaction.id == TransactionLine.transaction_id))
+        .where(Transaction.status == TransactionStatus.DRAFT, *conditions)
+    )
+    return line_keys(db.scalars(query))
+
+
+def refresh(db: Session, ctx: TenantContext, keys: set[CardKey]) -> None:
+    """Make the open orders' lines of these cards carry exactly the rewards the count gives. Completed orders are never
+    touched. A changed line is recorded and moves its ORDER's version, not its own: a booking treats a line with a moved
+    version as edited by a person. Flushes, never commits."""
+    db.flush()
+    changed: dict[uuid.UUID, Transaction] = {}
+    for key in sorted(keys, key=str):
+        subject_type, subject_id, item_id = key
+        switch = db.scalar(scoped_select(LoyaltySubject, ctx).where(LoyaltySubject.subject_type == subject_type, LoyaltySubject.subject_id == subject_id))
+        rule = db.scalar(scoped_select(LoyaltyRule, ctx).where(LoyaltyRule.item_id == item_id))
+        rewards: frozenset[uuid.UUID] = frozenset()
+        if switch is not None and rule is not None:
+            start = db.scalar(
+                scoped_select(LoyaltyStart, ctx).where(
+                    LoyaltyStart.subject_type == subject_type, LoyaltyStart.subject_id == subject_id, LoyaltyStart.item_id == item_id
+                )
+            )
+            rewards = card_plan(db, ctx.organization_id, key, switch, rule, start).rewards
+        for line, tx in draft_lines(db, ctx.organization_id, key):
+            percent = rule.percent if line.id in rewards else None
+            if percent is None and line.loyalty_discount_percent is None:
+                continue
+            if percent is not None:  # the reward replaces every other discount
+                catalog = customer = None
+                price = discounted_unit_price(line.list_unit_price, percent, None)
+            else:  # the usual discounts again, on the price the line already has
+                catalog = discounts.catalog_percent(db, ctx.organization_id, line.item_id, tx.transaction_date)
+                customer = discounts.customer_percent(db, ctx.organization_id, tx.billing_customer_id)
+                price = discounted_unit_price(line.list_unit_price, catalog, customer)
+            if (percent, price) == (line.loyalty_discount_percent, line.unit_price_ex_vat):
+                continue
+            amounts = calculate(line.quantity, price, line.vat_rate)
+            audit.set_audited(
+                db, ctx, line, "transaction_line",
+                dict(
+                    loyalty_discount_percent=percent, catalog_discount_percent=catalog, customer_discount_percent=customer,
+                    line_discount_percent=None, unit_price_ex_vat=price,
+                    net_amount=amounts.net, vat_amount=amounts.vat, gross_amount=amounts.gross,
+                ),
+                context=("transaction", tx.id),
+            )
+            changed[tx.id] = tx
+    for tx in changed.values():
+        tx.version += 1
+        audit.stamp(tx, ctx)
+    db.flush()

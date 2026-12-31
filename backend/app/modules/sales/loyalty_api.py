@@ -19,7 +19,7 @@ from app.core.tenant_scope import create_scoped, get_scoped_or_404, reference_er
 from app.models import Item, Role
 from app.modules.sales import loyalty
 from app.modules.sales.loyalty_schemas import CardRead, RuleRead, RuleWrite, StartWrite, SubjectCards, SubjectWrite
-from app.modules.sales.models import LoyaltyRule, LoyaltyStart, LoyaltySubject
+from app.modules.sales.models import LoyaltyRule, LoyaltyStart, LoyaltySubject, TransactionLine
 
 router = APIRouter(prefix="/api/loyalty", tags=["loyalty"])
 card_admin = roles_required(Role.OWNER, Role.ADMIN)
@@ -43,6 +43,7 @@ def list_rules(ctx: TenantContext = Depends(get_tenant_context), db: Session = D
 
 @router.put("/rules/{item_id}", response_model=RuleRead)
 def set_rule(item_id: uuid.UUID, payload: RuleWrite, ctx: TenantContext = Depends(card_admin), db: Session = Depends(get_db)) -> LoyaltyRule:
+    loyalty.lock(db, ctx)
     item = get_scoped_or_404(db, ctx, Item, item_id, for_update=True)  # the item's row lock serializes its rule
     if item.type != "service":
         reference_error(("item_id",), "Only a service can have a loyalty card", "service.not_a_service")
@@ -53,6 +54,7 @@ def set_rule(item_id: uuid.UUID, payload: RuleWrite, ctx: TenantContext = Depend
         audit.created(db, ctx, rule, RULE, context=("item", item_id))
     else:
         audit.set_audited(db, ctx, rule, RULE, payload.model_dump(), context=("item", item_id))
+    loyalty.refresh(db, ctx, loyalty.draft_keys(db, ctx, TransactionLine.item_id == item_id))
     db.commit()
     db.refresh(rule)
     return rule
@@ -60,12 +62,14 @@ def set_rule(item_id: uuid.UUID, payload: RuleWrite, ctx: TenantContext = Depend
 
 @router.delete("/rules/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_rule(item_id: uuid.UUID, ctx: TenantContext = Depends(card_admin), db: Session = Depends(get_db)) -> Response:
+    loyalty.lock(db, ctx)
     get_scoped_or_404(db, ctx, Item, item_id, for_update=True)
     rule = _rule(db, ctx, item_id)
     if rule is None:
         raise _not_found()
     audit.deleted(db, ctx, rule, RULE, context=("item", item_id))
     db.delete(rule)
+    loyalty.refresh(db, ctx, loyalty.draft_keys(db, ctx, TransactionLine.item_id == item_id))
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -121,6 +125,7 @@ def read_cards(subject_type: str, subject_id: uuid.UUID, ctx: TenantContext = De
 def switch_cards(
     subject_type: str, subject_id: uuid.UUID, payload: SubjectWrite, ctx: TenantContext = Depends(card_admin), db: Session = Depends(get_db)
 ) -> SubjectCards:
+    loyalty.lock(db, ctx)
     _require_subject(db, ctx, subject_type, subject_id, for_update=True)  # one change of a subject's cards at a time
     switch = _switch(db, ctx, subject_type, subject_id)
     context = (subject_type, subject_id)
@@ -133,6 +138,8 @@ def switch_cards(
             db.delete(start)
         audit.deleted(db, ctx, switch, CARD, context=context)
         db.delete(switch)
+    on_subject = (TransactionLine.subject_type == subject_type, TransactionLine.subject_id == subject_id)
+    loyalty.refresh(db, ctx, loyalty.draft_keys(db, ctx, *on_subject))
     db.commit()
     return _cards(db, ctx, subject_type, subject_id)
 
@@ -142,6 +149,7 @@ def set_starting_number(
     subject_type: str, subject_id: uuid.UUID, item_id: uuid.UUID, payload: StartWrite,
     ctx: TenantContext = Depends(card_admin), db: Session = Depends(get_db),
 ) -> SubjectCards:
+    loyalty.lock(db, ctx)
     _require_subject(db, ctx, subject_type, subject_id, for_update=True)
     rule = _rule(db, ctx, item_id)
     if rule is None:
@@ -158,5 +166,6 @@ def set_starting_number(
         audit.created(db, ctx, start, CARD, context=context)
     else:
         audit.set_audited(db, ctx, start, CARD, values, context=context)
+    loyalty.refresh(db, ctx, {(subject_type, subject_id, item_id)})
     db.commit()
     return _cards(db, ctx, subject_type, subject_id)

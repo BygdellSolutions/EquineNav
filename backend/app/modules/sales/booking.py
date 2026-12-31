@@ -24,6 +24,7 @@ from app.core.tenant import TenantContext
 from app.core.tenant_scope import create_scoped, resolve_reference
 from app.models import Customer
 from app.core.lifecycle import CANCEL as EVENT_CANCEL, ensure_valid, run_effects
+from app.modules.sales import loyalty
 from app.modules.sales.models import Transaction, TransactionLine, TransactionStatus
 from app.modules.sales.schemas import LineCreate
 from app.modules.sales.service import lock_transaction, new_line_values, require_draft
@@ -46,6 +47,7 @@ def _line_request(order: BookingOrder, line: BookingLine) -> LineCreate:
 def create_from_booking(db: Session, ctx: TenantContext, order: BookingOrder) -> dict:
     """A DRAFT order for the booking's customer, dated the booking's day in the organization's time zone, with one service line per
     (service, subject). Returns its id and number."""
+    loyalty.lock(db, ctx)
     resolve_reference(db, ctx, Customer, order.customer_id, "customer_id", label="Customer")
     day = order.performed_at.astimezone(organization_zone(db, ctx.organization_id)).date()
     values = [
@@ -66,7 +68,7 @@ def create_from_booking(db: Session, ctx: TenantContext, order: BookingOrder) ->
             db, ctx, TransactionLine, transaction_id=transaction.id, position=position, source_type=order.source_type, source_id=order.source_id, **line_values
         )
         audit.created(db, ctx, line, "transaction_line", context=("transaction", transaction.id))
-    db.flush()
+    loyalty.refresh(db, ctx, loyalty.order_keys(db, ctx, transaction.id))
     db.refresh(transaction)
     return {"id": transaction.id, "number": transaction.number}
 
@@ -74,6 +76,7 @@ def create_from_booking(db: Session, ctx: TenantContext, order: BookingOrder) ->
 def cancel_draft(db: Session, ctx: TenantContext, order_id: uuid.UUID) -> int:
     """Cancel a DRAFT order because its booking was cancelled, with the checks and effects of cancelling it by hand. Nothing is committed:
     the caller commits it together with the booking. Returns the order's number."""
+    loyalty.lock(db, ctx)
     transaction = lock_transaction(db, ctx, order_id)
     require_draft(transaction, "cancelled with its booking")
     ensure_valid(db, ctx, EVENT_CANCEL, "transaction", transaction.id)
@@ -81,7 +84,7 @@ def cancel_draft(db: Session, ctx: TenantContext, order_id: uuid.UUID) -> int:
     transaction.status = TransactionStatus.CANCELLED
     transaction.version += 1
     audit.updated(db, ctx, transaction, "transaction", before, action="cancelled")
-    db.flush()
+    loyalty.refresh(db, ctx, loyalty.order_keys(db, ctx, transaction.id))
     run_effects(db, ctx, EVENT_CANCEL, "transaction", transaction.id)
     return transaction.number
 
@@ -89,19 +92,23 @@ def cancel_draft(db: Session, ctx: TenantContext, order_id: uuid.UUID) -> int:
 def delete_draft(db: Session, ctx: TenantContext, order_id: uuid.UUID) -> int:
     """Delete a DRAFT order together with the booking that made it, as deleting it by hand would (its lines go with it). Nothing is
     committed: the caller commits it with the booking. Returns the order's number."""
+    loyalty.lock(db, ctx)
     transaction = lock_transaction(db, ctx, order_id)
     require_draft(transaction, "deleted with its booking")
     number = transaction.number
+    keys = loyalty.order_keys(db, ctx, transaction.id)
     audit.deleted(db, ctx, transaction, "transaction")
     db.delete(transaction)
-    db.flush()
+    loyalty.refresh(db, ctx, keys)
     return number
 
 
 def sync_from_booking(db: Session, ctx: TenantContext, order_id: uuid.UUID, order: BookingOrder) -> dict:
     """Bring a DRAFT order up to date with its booking; returns how many lines were added, removed and kept (edited, so left alone)."""
+    loyalty.lock(db, ctx)
     transaction = lock_transaction(db, ctx, order_id)
     require_draft(transaction, "updated from its booking")
+    keys = loyalty.order_keys(db, ctx, transaction.id)
     own = {
         (line.item_id, line.subject_type, line.subject_id): line
         for line in db.scalars(
@@ -143,7 +150,7 @@ def sync_from_booking(db: Session, ctx: TenantContext, order_id: uuid.UUID, orde
     if added or removed:
         transaction.version += 1
         audit.stamp(transaction, ctx)
-    db.flush()
+    loyalty.refresh(db, ctx, keys | loyalty.order_keys(db, ctx, transaction.id))
     return {"order_id": transaction.id, "number": transaction.number, "added": added, "removed": removed, "kept": kept}
 
 

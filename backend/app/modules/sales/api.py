@@ -48,6 +48,7 @@ from app.modules.sales.schemas import (
     LineCreate,
     LineRead,
     LineUpdate,
+    LoyaltyHold,
     TotalsRead,
     TransactionCreate,
     TransactionRead,
@@ -67,6 +68,7 @@ from app.modules.sales.service import (
     service_values,
 )
 from app.core.versioning import ensure_current
+from app.modules.sales import loyalty
 from app.schemas.customer import CustomerRef
 from app.schemas.money import CountAndAmounts, CurrencyAmount
 
@@ -211,6 +213,7 @@ def create_transaction(
     ctx: TenantContext = Depends(record_writer),
     db: Session = Depends(get_db),
 ) -> TransactionRead:
+    loyalty.lock(db, ctx)
     resolve_reference(
         db, ctx, Customer, payload.billing_customer_id, "billing_customer_id", label="Customer"
     )
@@ -235,6 +238,7 @@ def create_transaction(
     for position, values in enumerate(line_values, start=1):
         line = create_scoped(db, ctx, TransactionLine, transaction_id=tx.id, position=position, **values)
         audit.created(db, ctx, line, "transaction_line", context=("transaction", tx.id))
+    loyalty.refresh(db, ctx, loyalty.order_keys(db, ctx, tx.id))
     db.commit()
     return _read_one(db, ctx, tx.id)
 
@@ -498,6 +502,7 @@ def update_transaction(
     ctx: TenantContext = Depends(record_writer),
     db: Session = Depends(get_db),
 ) -> TransactionRead:
+    loyalty.lock(db, ctx)
     tx = lock_transaction(db, ctx, transaction_id)
     require_draft(tx)
     ensure_current(if_match, tx.header_version, "transaction", tx.id)
@@ -526,6 +531,7 @@ def _reprice_catalog_lines(db: Session, ctx: TenantContext, tx: Transaction) -> 
             TransactionLine.item_id.is_not(None),
             TransactionLine.list_unit_price.is_not(None),
             TransactionLine.priced_by_hand.is_(False),
+            TransactionLine.loyalty_discount_percent.is_(None),  # the reward replaces these layers
         )
     ).all()
     for line in lines:
@@ -552,11 +558,14 @@ def delete_transaction(
     ctx: TenantContext = Depends(record_writer),
     db: Session = Depends(get_db),
 ) -> Response:
+    loyalty.lock(db, ctx)
     tx = lock_transaction(db, ctx, transaction_id)
     require_draft(tx, "deleted; cancel it instead" if tx.status == COMPLETED else "deleted")
     ensure_current(if_match, tx.version, "transaction", tx.id)
+    keys = loyalty.order_keys(db, ctx, tx.id)
     audit.deleted(db, ctx, tx, "transaction")
     db.delete(tx)  # its lines go with it (ON DELETE CASCADE)
+    loyalty.refresh(db, ctx, keys)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -576,6 +585,7 @@ def _transition(
     if_match: str | None,
     payment: PayNow | None = None,
 ) -> TransactionRead:
+    loyalty.lock(db, ctx)
     tx = lock_transaction(db, ctx, transaction_id)
     if tx.status not in allowed_from:
         raise HTTPException(
@@ -614,6 +624,7 @@ def _transition(
         raise HTTPException(status.HTTP_409_CONFLICT, detail="An order without a currency cannot be paid; assign its currency first")
     before = audit.snapshot(tx)
     tx.status = to
+    tx.completed_at = clock.utcnow() if to == COMPLETED else None
     if payment is not None:
         number = next_number(db, ctx.organization_id, RECEIPT_SERIES, FIRST_RECEIPT_NUMBER)
         tx.paid_at = clock.utcnow()
@@ -622,7 +633,7 @@ def _transition(
         tx.receipt_number_text = str(number)
     tx.version += 1
     audit.updated(db, ctx, tx, "transaction", before, action=verb)
-    db.flush()
+    loyalty.refresh(db, ctx, loyalty.order_keys(db, ctx, tx.id))
     # Whatever reacts to the step (Inventory delivers or returns stock) does so now: in this database
     # transaction, under this row lock. If an effect refuses, nothing of the step is committed.
     run_effects(db, ctx, event, "transaction", tx.id)
@@ -708,6 +719,7 @@ def add_line(
     ctx: TenantContext = Depends(record_writer),
     db: Session = Depends(get_db),
 ) -> LineRead:
+    loyalty.lock(db, ctx)
     tx = lock_transaction(db, ctx, transaction_id)
     require_draft(tx)
     on_order = db.scalar(select(func.count()).select_from(TransactionLine).where(TransactionLine.organization_id == ctx.organization_id, TransactionLine.transaction_id == tx.id))
@@ -726,6 +738,7 @@ def add_line(
     )
     audit.created(db, ctx, line, "transaction_line", context=("transaction", tx.id))
     audit.stamp(tx, ctx)
+    loyalty.refresh(db, ctx, loyalty.line_keys([line]))
     commit_and_refresh(db, line)
     return _line_reads(db, ctx, [line])[0]
 
@@ -739,11 +752,13 @@ def update_line(
     ctx: TenantContext = Depends(record_writer),
     db: Session = Depends(get_db),
 ) -> LineRead:
+    loyalty.lock(db, ctx)
     tx = lock_transaction(db, ctx, transaction_id)
     require_draft(tx)
     line = _get_line(db, ctx, tx, line_id)
     ensure_current(if_match, line.version, "transaction_line", line.id)
     values = payload.model_dump(exclude_unset=True)
+    keys = loyalty.line_keys([line])  # the card it counted on before the change
 
     # The same rules as when the line was added: a catalog or service line keeps its catalog values (another item of
     # the same kind may be chosen), an ad-hoc line keeps having none; a line never changes kind.
@@ -770,11 +785,15 @@ def update_line(
     if line.kind == "service" and "item_id" in values:
         if values["item_id"] is None:
             reference_error(("item_id",), "A service line keeps its catalog service", "service.needs_item")
+    new_item = values.get("item_id") is not None and values["item_id"] != line.item_id
+    reward = line.loyalty_discount_percent is not None and not new_item
+    if reward and values.get("line_discount_percent") is not None:
+        reference_error(("line_discount_percent",), "The loyalty reward replaces other discounts", "line.loyalty_reward")
     line_percent = values.pop("line_discount_percent") if "line_discount_percent" in values else line.line_discount_percent
     if "unit_price_ex_vat" in values:
         # A price typed by a person replaces the catalog's price and its layers; the line's discount applies to it.
         values.update(hand_price(values.pop("unit_price_ex_vat"), line_percent))
-    elif "line_discount_percent" in payload.model_fields_set and not (values.get("item_id") is not None and values["item_id"] != line.item_id):
+    elif "line_discount_percent" in payload.model_fields_set and not (new_item or reward):
         if line.priced_by_hand or line.list_unit_price is None:
             base = line.list_unit_price if line.list_unit_price is not None else line.unit_price_ex_vat
             values.update(hand_price(base, line_percent))
@@ -783,7 +802,8 @@ def update_line(
                 line_discount_percent=line_percent,
                 unit_price_ex_vat=discounted_unit_price(line.list_unit_price, line.catalog_discount_percent, line.customer_discount_percent, line_percent),
             )
-    if values.get("item_id") is not None and values["item_id"] != line.item_id:
+    if new_item:
+        values.update(loyalty_discount_percent=None, loyalty_held=False)  # the new service's card decides again
         # A different item: copy its values for everything not overridden in this request.
         item = resolve_reference(db, ctx, Item, values["item_id"], "item_id")
         if line.kind == "service":
@@ -804,7 +824,33 @@ def update_line(
         values["version"] = line.version + 1
         tx.version += 1
         audit.stamp(tx, ctx)
-    audit.apply_audited_update(db, ctx, line, "transaction_line", values, context=("transaction", tx.id))
+    audit.set_audited(db, ctx, line, "transaction_line", values, context=("transaction", tx.id))
+    loyalty.refresh(db, ctx, keys | loyalty.line_keys([line]))
+    commit_and_refresh(db, line)
+    return _line_reads(db, ctx, [line])[0]
+
+
+@router.post("/{transaction_id}/lines/{line_id}/loyalty", response_model=LineRead)
+def hold_reward(
+    transaction_id: uuid.UUID,
+    line_id: uuid.UUID,
+    payload: LoyaltyHold,
+    ctx: TenantContext = Depends(record_writer),
+    db: Session = Depends(get_db),
+) -> LineRead:
+    """Let a line's loyalty reward wait (it moves to the next visit), or use it on this line after all."""
+    loyalty.lock(db, ctx)
+    tx = lock_transaction(db, ctx, transaction_id)
+    require_draft(tx)
+    line = _get_line(db, ctx, tx, line_id)
+    if payload.held != line.loyalty_held:
+        if payload.held and line.loyalty_discount_percent is None:
+            reference_error(("held",), "This line has no loyalty reward to hold", "line.not_reward")
+        audit.set_audited(db, ctx, line, "transaction_line", dict(loyalty_held=payload.held, version=line.version + 1), context=("transaction", tx.id))
+        tx.version += 1
+        audit.stamp(tx, ctx)
+        loyalty.refresh(db, ctx, loyalty.line_keys([line]))
+        commit_and_refresh(db, line)
     return _line_reads(db, ctx, [line])[0]
 
 
@@ -816,13 +862,16 @@ def delete_line(
     ctx: TenantContext = Depends(record_writer),
     db: Session = Depends(get_db),
 ) -> Response:
+    loyalty.lock(db, ctx)
     tx = lock_transaction(db, ctx, transaction_id)
     require_draft(tx)
     line = _get_line(db, ctx, tx, line_id)
     ensure_current(if_match, line.version, "transaction_line", line.id)
+    keys = loyalty.line_keys([line])
     tx.version += 1
     audit.stamp(tx, ctx)
     audit.deleted(db, ctx, line, "transaction_line", context=("transaction", tx.id))
     db.delete(line)
+    loyalty.refresh(db, ctx, keys)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

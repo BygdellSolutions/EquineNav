@@ -31,7 +31,7 @@ const PAGE = {
     safeguards: ["Separata organisationer", "Roller och behörigheter", "Ta med din data"],
     closing: "Byggt för hästbranschen. Redo att växa med dig.",
     closingText: "EquineNav förenar hästbranschens specifika behov med ett modernt affärssystems möjligheter.",
-    example: [/Bokning · Tisdag 10:00–11:00/, /Hästmassage/, /Kalle · Anna Andersson · Exempelstallet/, /Orderutkast/, /Utkast/, /Faktura/, /Utfärdad/, /Belopp/, /Moms 25 %/, /Att betala/, /Exempel$/],
+    example: [/Bokning · Tisdag 10:00–11:00/, /Hästmassage/, /Kalle · Anna Andersson · Exempelstall(?!et)/, /Orderutkast/, /Utkast/, /Faktura/, /Utfärdad/, /Belopp/, /Moms 25 %/, /Att betala/, /Exempel$/],
     money: { price: "850,00 kr", vat: "212,50 kr", total: "1 062,50 kr" },
   },
   "en-US": {
@@ -53,7 +53,7 @@ const PAGE = {
     safeguards: ["Separate organizations", "Roles and permissions", "Take your data with you"],
     closing: "Built for the equine industry. Ready to grow with you.",
     closingText: "EquineNav combines the specific needs of the equine industry with the capabilities of a modern business management platform.",
-    example: [/Booking · Tuesday 10:00–11:00/, /Horse massage/, /Kalle · Anna Andersson · Example Stables/, /Draft order/, /Draft/, /Invoice/, /Issued/, /Amount/, /VAT 25 %/, /To pay/, /Example$/],
+    example: [/Booking · Tuesday 10:00–11:00/, /Horse massage/, /Kalle · Anna Andersson · Example Stable(?!s)/, /Draft order/, /Draft/, /Invoice/, /Issued/, /Amount/, /VAT 25 %/, /To pay/, /Example$/],
     money: { price: "SEK 850.00", vat: "SEK 212.50", total: "SEK 1,062.50" },
   },
 } as const;

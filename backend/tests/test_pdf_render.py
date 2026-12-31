@@ -487,7 +487,7 @@ def test_the_font_layer_refuses_unsupported_characters_by_itself_not_only_throug
 # change to what is printed without a new version would leave earlier downloads looking old. When this fails: bump
 # TEMPLATE_VERSION in render.py, then update both values here. (Re-pinned without a new version on 2026-12-22: the fonts, the filename helper and the errors moved to
 # app/core/pdf, only imports changed, and the same invoice rendered byte for byte the same before and after.)
-PINNED_TEMPLATE = (25, "4b28d2787296f04cc19539bdf782b3ad5ad0ba6af971113a51bf7d2b46f7b933")
+PINNED_TEMPLATE = (26, "da06f83cedf4d3ee34231c9ad7e462410e80818e30bd2559110c239c93aba9cd")
 
 
 def test_a_change_to_the_printed_layout_comes_with_a_new_template_version():

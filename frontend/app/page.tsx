@@ -20,7 +20,7 @@ export default async function Home() {
   const t = PUBLIC[await browserLanguage()];
   const action = signedIn ? t.openApp : t.signIn;
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="website flex min-h-screen flex-col">
       <header className="border-b border-border bg-topbar">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <span className="text-base font-semibold tracking-tight">{t.brand}</span>
@@ -39,7 +39,7 @@ export default async function Home() {
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:py-24">
           <div className="flex flex-col gap-6">
             <h1 className="max-w-xl text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
-              {t.heroTitle}
+              <span className="inline-block">{t.heroTitle[0]}</span> <span className="inline-block">{t.heroTitle[1]}</span>
             </h1>
             <p className="max-w-lg text-lg leading-relaxed text-secondary">
               {t.heroText}
@@ -52,47 +52,47 @@ export default async function Home() {
                 {t.seeHow}
               </a>
             </div>
-            {!signedIn && <p className="text-sm text-muted">{t.byInvitation}</p>}
+            {!signedIn && <p className="text-sm text-secondary">{t.byInvitation}</p>}
           </div>
 
           {/* A drawn example of one job moving through the system; decorative, so hidden from screen readers. */}
-          <div aria-hidden="true" className="flex flex-col gap-3">
+          <div aria-hidden="true" data-testid="workflow-example" className="flex flex-col gap-3">
             <div className="rounded-xl border border-border bg-panel p-4 shadow-sm">
-              <p className="text-xs text-muted">{t.example.booking}</p>
+              <p className="text-xs text-secondary">{t.example.booking}</p>
               <p className="mt-1 font-medium">{t.example.service}</p>
               <p className="text-sm text-secondary">{t.example.who}</p>
             </div>
             <div className="ml-6 h-5 w-px bg-border-strong" />
             <div className="rounded-xl border border-border bg-panel p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs text-muted">{t.example.draftOrder}</p>
+                <p className="text-xs text-secondary">{t.example.draftOrder}</p>
                 <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium">{t.example.draft}</span>
               </div>
               <div className="mt-2 flex justify-between text-sm">
                 <span>1 × {t.example.service}</span>
-                <span>{t.example.price}</span>
+                <span className="whitespace-nowrap">{t.example.price}</span>
               </div>
             </div>
             <div className="ml-6 h-5 w-px bg-border-strong" />
             <div className="rounded-xl border border-accent bg-panel p-4 shadow-md">
               <div className="flex items-center justify-between">
-                <p className="text-xs text-muted">{t.example.invoice}</p>
+                <p className="text-xs text-secondary">{t.example.invoice}</p>
                 <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-white">{t.example.issued}</span>
               </div>
               <div className="mt-2 flex justify-between text-sm text-secondary">
                 <span>{t.example.amount}</span>
-                <span>{t.example.price}</span>
+                <span className="whitespace-nowrap">{t.example.price}</span>
               </div>
               <div className="flex justify-between text-sm text-secondary">
                 <span>{t.example.vat}</span>
-                <span>{t.example.vatAmount}</span>
+                <span className="whitespace-nowrap">{t.example.vatAmount}</span>
               </div>
               <div className="mt-2 flex justify-between border-t border-border pt-2 font-semibold">
                 <span>{t.example.toPay}</span>
-                <span>{t.example.total}</span>
+                <span className="whitespace-nowrap">{t.example.total}</span>
               </div>
             </div>
-            <p className="text-center text-xs text-muted">{t.example.label}</p>
+            <p className="text-center text-xs text-secondary">{t.example.label}</p>
           </div>
         </section>
 
@@ -151,7 +151,7 @@ export default async function Home() {
       </main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-muted sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-secondary sm:px-6">
           <span>{t.brand}</span>
           <a href="/support" className="hover:text-foreground" data-testid="footer-support">
             {t.supportFooter}

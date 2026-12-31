@@ -13,6 +13,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core import audit, discounts
+from app.core.entity_registry import registry
 from app.core.tenant import TenantContext
 from app.core.tenant_scope import scoped_select
 from app.modules.sales.models import LoyaltyRule, LoyaltyStart, LoyaltySubject, Transaction, TransactionLine, TransactionStatus
@@ -88,7 +89,11 @@ def card_lines(db: Session, organization_id: uuid.UUID, key: CardKey, since: dat
             Transaction.completed_at, TransactionLine.performed_at, TransactionLine.position, TransactionLine.id
         )
     ).all()
-    return [(line, tx) for line, tx in (*completed, *draft_lines(db, organization_id, key))]
+    credited: set[uuid.UUID] = set()  # fully credited sales did not happen (Invoicing answers)
+    if completed:
+        for answer in registry.call_hooks("order.credited_lines", db, organization_id, [line.id for line, _ in completed]):
+            credited |= answer
+    return [(line, tx) for line, tx in (*completed, *draft_lines(db, organization_id, key)) if line.id not in credited]
 
 
 def as_visit(line: TransactionLine, tx: Transaction) -> Visit:

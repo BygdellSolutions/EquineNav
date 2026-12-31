@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.entity_registry import EntityType, ParentSpec, Registry
 from app.core.tenant import TenantContext
 from app.core.tenant_scope import get_scoped
-from app.modules.sales import booking
+from app.modules.sales import booking, loyalty
 from app.modules.sales.models import Transaction, TransactionLine, TransactionStatus
 
 
@@ -47,6 +47,11 @@ def _order_numbers(db: Session, organization_id: uuid.UUID, ids) -> dict[uuid.UU
     return dict(db.execute(select(Transaction.id, Transaction.number).where(Transaction.organization_id == organization_id, Transaction.id.in_(list(ids)))).all())
 
 
+def _lines_credited(db: Session, ctx: TenantContext, line_ids) -> None:
+    lines = db.scalars(select(TransactionLine).where(TransactionLine.organization_id == ctx.organization_id, TransactionLine.id.in_(list(line_ids))))
+    loyalty.refresh(db, ctx, loyalty.line_keys(lines))
+
+
 def register(registry: Registry) -> None:
     """Expose transactions and their lines to generic capabilities (custom fields,
     lifecycle validation) without importing any of them."""
@@ -75,5 +80,7 @@ def register(registry: Registry) -> None:
     registry.add_hook("order.sync_from_booking", booking.sync_from_booking)
     registry.add_hook("order.cancel_draft", booking.cancel_draft)
     registry.add_hook("order.delete_draft", booking.delete_draft)
+    registry.add_hook("order.lock", loyalty.lock)
+    registry.add_hook("order.lines_credited", _lines_credited)
     registry.add_currency_guard(_transactions_fix_the_currency)
     registry.add_reference_guard(_service_subjects_are_referenced)

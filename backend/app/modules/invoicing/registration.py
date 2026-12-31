@@ -1,15 +1,26 @@
 import uuid
 
 from fastapi import HTTPException
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app.core.entity_registry import Registry
 from app.core.lifecycle import CANCEL, REOPEN, Problem
+from app.core.org_time import organization_today
 from app.core.tenant import TenantContext
-from app.modules.invoicing import service
-from app.modules.invoicing.models import CreditNote, CreditNotePdf, Invoice, InvoicePdf, InvoiceStatus, InvoiceTransaction
+from app.modules.invoicing import payments, service
+from app.modules.invoicing.models import (
+    CreditNote,
+    CreditNoteLine,
+    CreditNotePdf,
+    Invoice,
+    InvoiceLine,
+    InvoicePdf,
+    InvoiceStatus,
+    InvoiceTransaction,
+)
 from app.modules.invoicing.pdf import service as pdf_service
+from app.modules.sales.models import TransactionLine
 
 TRANSACTION = "transaction"
 
@@ -72,8 +83,36 @@ def _prepare_export(db: Session, ctx: TenantContext, limit: int) -> None:
                 continue  # a document that cannot be rendered (for example unsupported characters) is reported as missing, not fatal
 
 
+def _credited_lines(db: Session, organization_id: uuid.UUID, line_ids) -> set[uuid.UUID]:
+    """The order lines among `line_ids` whose whole ordered quantity has been credited: the sale did not happen."""
+    query = (
+        select(TransactionLine.id)
+        .join(InvoiceLine, (InvoiceLine.organization_id == TransactionLine.organization_id) & (InvoiceLine.source_line_id == TransactionLine.id))
+        .join(CreditNoteLine, (CreditNoteLine.organization_id == InvoiceLine.organization_id) & (CreditNoteLine.invoice_line_id == InvoiceLine.id))
+        .where(TransactionLine.organization_id == organization_id, TransactionLine.id.in_(list(line_ids)))
+        .group_by(TransactionLine.id, TransactionLine.quantity)
+        .having(func.sum(CreditNoteLine.quantity) >= TransactionLine.quantity)
+    )
+    return set(db.scalars(query))
+
+
+def _overdue_customers(db: Session, organization_id: uuid.UUID, customer_ids) -> set[uuid.UUID]:
+    """The customers among `customer_ids` with an issued invoice past its due date and not paid in full, as far as the recorded
+    payments say."""
+    query = select(Invoice.customer_id).where(
+        Invoice.organization_id == organization_id,
+        Invoice.customer_id.in_(list(customer_ids)),
+        Invoice.status == InvoiceStatus.ISSUED,
+        Invoice.due_date < organization_today(db, organization_id),
+        payments.paid_sum_expression() < payments.owed_expression(),
+    )
+    return set(db.scalars(query))
+
+
 def register(registry: Registry) -> None:
     """Add Invoicing's veto to the core lifecycle seam, and invoice later deliveries (invoicing by delivery)."""
     registry.add_validator(_reserved_transaction_validator)
     registry.add_hook("stock.delivered_later", _after_delivery)
     registry.add_hook("organization.prepare_export", _prepare_export)
+    registry.add_hook("order.credited_lines", _credited_lines)
+    registry.add_hook("customer.overdue", _overdue_customers)

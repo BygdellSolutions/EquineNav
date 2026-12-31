@@ -74,6 +74,7 @@ def _credited_so_far(db: Session, organization_id: uuid.UUID, invoice_line_ids: 
 
 
 def create_credit_note(db: Session, ctx: TenantContext, invoice_id: uuid.UUID, payload: CreditNoteCreate) -> uuid.UUID:
+    registry.call_hooks("order.lock", db, ctx)  # a credit can free a loyalty reward on open orders
     invoice = get_scoped_or_404(db, ctx, Invoice, invoice_id, for_update=True)
     if invoice.status != InvoiceStatus.ISSUED:
         raise HTTPException(
@@ -189,6 +190,7 @@ def create_credit_note(db: Session, ctx: TenantContext, invoice_id: uuid.UUID, p
             quantity=quantity,
             note=f"Credit note {note.number_text}: {payload.reason}"[:255],
         )
+    registry.call_hooks("order.lines_credited", db, ctx, [lines[row.invoice_line_id].source_line_id for row in rows])
     if payload.return_id is not None:
         returns.close_with_credit(db, ctx, invoice.id, payload.return_id, note.id, note.number_text)
     audit.record(

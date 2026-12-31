@@ -12,6 +12,7 @@ from app.core import audit, clock, discounts, subjects
 from app.core.authz import record_writer, roles_required
 from app.core.currency import default_currency_for_new_record
 from app.core.db import get_db
+from app.core.entity_registry import registry
 from app.core.lifecycle import (
     CANCEL as EVENT_CANCEL,
     COMPLETE as EVENT_COMPLETE,
@@ -184,9 +185,11 @@ def _line_reads(db: Session, ctx: TenantContext, lines: list[TransactionLine]) -
     labels = subjects.subject_labels(db, ctx.organization_id, pairs)
     performers = {line.performed_by for line in lines if line.performed_by is not None}
     names = dict(db.execute(select(User.id, User.name).where(User.id.in_(performers))).all()) if performers else {}
+    warned = _overdue_rewards(db, ctx, lines)
     return [
         LineRead.model_validate(line).model_copy(
             update={
+                "loyalty_overdue": line.id in warned,
                 "subject_label": labels.get((line.subject_type, line.subject_id)) if line.subject_type else None,
                 "performed_by_name": names.get(line.performed_by),
                 "price_before_line_discount": _price_before_line_discount(line),
@@ -194,6 +197,24 @@ def _line_reads(db: Session, ctx: TenantContext, lines: list[TransactionLine]) -
         )
         for line in lines
     ]
+
+
+def _overdue_rewards(db: Session, ctx: TenantContext, lines: list[TransactionLine]) -> set[uuid.UUID]:
+    """The reward lines on open orders whose billing customer is behind on paying (Invoicing answers who is)."""
+    rewarded = [line for line in lines if line.loyalty_discount_percent is not None]
+    if not rewarded:
+        return set()
+    customers = dict(
+        db.execute(
+            select(Transaction.id, Transaction.billing_customer_id).where(
+                Transaction.organization_id == ctx.organization_id, Transaction.id.in_([line.transaction_id for line in rewarded]), Transaction.status == DRAFT
+            )
+        ).all()
+    )
+    overdue: set[uuid.UUID] = set()
+    for answer in registry.call_hooks("customer.overdue", db, ctx.organization_id, list(customers.values())) if customers else []:
+        overdue |= answer
+    return {line.id for line in rewarded if customers.get(line.transaction_id) in overdue}
 
 
 # --- rules shared by the mutating endpoints ------------------------------------------------

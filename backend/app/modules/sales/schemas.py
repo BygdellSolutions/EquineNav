@@ -158,6 +158,8 @@ class LineRead(BaseModel):
     # The loyalty reward (it replaces the layers above), and whether a person asked for it to wait.
     loyalty_discount_percent: PercentOut | None
     loyalty_held: bool
+    # Read only: a reward on an open order whose billing customer has an unpaid invoice past its due date. Changes no price.
+    loyalty_overdue: bool = False
     # The unit price the line's own discount applies to (equal to the unit price without a line discount).
     price_before_line_discount: MoneyOut | None = None
     kind: str

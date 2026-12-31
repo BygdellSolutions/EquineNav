@@ -645,7 +645,6 @@ def _transition(
         raise HTTPException(status.HTTP_409_CONFLICT, detail="An order without a currency cannot be paid; assign its currency first")
     before = audit.snapshot(tx)
     tx.status = to
-    tx.completed_at = clock.utcnow() if to == COMPLETED else None
     if payment is not None:
         number = next_number(db, ctx.organization_id, RECEIPT_SERIES, FIRST_RECEIPT_NUMBER)
         tx.paid_at = clock.utcnow()
@@ -654,6 +653,13 @@ def _transition(
         tx.receipt_number_text = str(number)
     tx.version += 1
     audit.updated(db, ctx, tx, "transaction", before, action=verb)
+    if to == COMPLETED:
+        now = clock.utcnow()
+        never_completed = select(TransactionLine).where(
+            TransactionLine.organization_id == ctx.organization_id, TransactionLine.transaction_id == tx.id, TransactionLine.completed_at.is_(None)
+        )
+        for line in db.scalars(never_completed):
+            line.completed_at = now
     loyalty.refresh(db, ctx, loyalty.order_keys(db, ctx, tx.id))
     # Whatever reacts to the step (Inventory delivers or returns stock) does so now: in this database
     # transaction, under this row lock. If an effect refuses, nothing of the step is committed.
@@ -823,8 +829,11 @@ def update_line(
                 line_discount_percent=line_percent,
                 unit_price_ex_vat=discounted_unit_price(line.list_unit_price, line.catalog_discount_percent, line.customer_discount_percent, line_percent),
             )
+    new_subject = "subject_id" in values and (values["subject_type"], values["subject_id"]) != (line.subject_type, line.subject_id)
+    if new_item or new_subject:
+        values.update(completed_at=None, loyalty_held=False)  # a different visit: its card decides again
     if new_item:
-        values.update(loyalty_discount_percent=None, loyalty_held=False)  # the new service's card decides again
+        values.update(loyalty_discount_percent=None)
         # A different item: copy its values for everything not overridden in this request.
         item = resolve_reference(db, ctx, Item, values["item_id"], "item_id")
         if line.kind == "service":
@@ -867,7 +876,8 @@ def hold_reward(
     if payload.held != line.loyalty_held:
         if payload.held and line.loyalty_discount_percent is None:
             reference_error(("held",), "This line has no loyalty reward to hold", "line.not_reward")
-        audit.set_audited(db, ctx, line, "transaction_line", dict(loyalty_held=payload.held, version=line.version + 1), context=("transaction", tx.id))
+        # Decided again from here, also on a reopened order whose reward was settled.
+        audit.set_audited(db, ctx, line, "transaction_line", dict(loyalty_held=payload.held, completed_at=None, version=line.version + 1), context=("transaction", tx.id))
         tx.version += 1
         audit.stamp(tx, ctx)
         loyalty.refresh(db, ctx, loyalty.line_keys([line]))

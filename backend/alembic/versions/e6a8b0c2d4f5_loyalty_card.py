@@ -92,7 +92,12 @@ def upgrade() -> None:
     for table in ("loyalty_rules", "loyalty_subjects", "loyalty_starts"):
         op.create_index(f"ix_{table}_organization_id", table, ["organization_id"])
 
-    op.add_column("transactions", sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column("transaction_lines", sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True))
+    # Sales completed before this release happened before any card: marked so that reopening one does not count it.
+    op.execute(
+        "UPDATE transaction_lines AS line SET completed_at = tx.updated_at FROM transactions AS tx"
+        " WHERE tx.organization_id = line.organization_id AND tx.id = line.transaction_id AND tx.status = 'completed'"
+    )
     op.add_column("transaction_lines", sa.Column("loyalty_held", sa.Boolean(), server_default=sa.text("false"), nullable=False))
     # Issued invoice lines are protected by a trigger, but adding a column or replacing a CHECK touches no row.
     for table in LINE_TABLES:
@@ -110,6 +115,6 @@ def downgrade() -> None:
         op.drop_constraint(f"ck_{table}_loyalty_discount_range", table, type_="check")
         op.drop_column(table, "loyalty_discount_percent")
     op.drop_column("transaction_lines", "loyalty_held")
-    op.drop_column("transactions", "completed_at")
+    op.drop_column("transaction_lines", "completed_at")
     for table in ("loyalty_starts", "loyalty_subjects", "loyalty_rules"):
         op.drop_table(table)

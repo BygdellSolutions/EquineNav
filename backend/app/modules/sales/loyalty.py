@@ -30,6 +30,7 @@ class Visit:
     rewarded: bool = False  # a completed line that carries the reward
     held: bool = False  # a person asked for the reward to wait (an overdue invoice)
     hand_priced: bool = False  # an old typed-price line: gives a stamp, never takes the reward
+    reopened: bool = False  # completed once and now open again: keeps its place and reward, its stamp waits
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,7 @@ class Plan:
 
 def plan(needed: int, start: int, visits: Sequence[Visit]) -> Plan:
     """`visits` in counting order: the completed ones first, then the open ones."""
-    stamps = permanent = min(start, needed)
+    stamps = permanent = min(start, needed)  # `permanent`: what completed orders alone give, as the card status shows
     rewards = set()
     for visit in visits:
         if visit.completed:
@@ -50,8 +51,8 @@ def plan(needed: int, start: int, visits: Sequence[Visit]) -> Plan:
             if reward:
                 rewards.add(visit.line_id)
         stamps = 0 if reward else min(stamps + 1, needed)
-        if visit.completed:
-            permanent = stamps
+        if visit.completed and not visit.reopened:
+            permanent = 0 if reward else min(permanent + 1, needed)
     return Plan(frozenset(rewards), permanent)
 
 
@@ -75,31 +76,33 @@ def _visits_query(organization_id: uuid.UUID, key: CardKey):
     )
 
 
-def draft_lines(db: Session, organization_id: uuid.UUID, key: CardKey) -> list[tuple[TransactionLine, Transaction]]:
-    query = _visits_query(organization_id, key).where(Transaction.status == TransactionStatus.DRAFT)
+def open_lines(db: Session, organization_id: uuid.UUID, key: CardKey) -> list[tuple[TransactionLine, Transaction]]:
+    """The visits not decided yet: on draft orders and never completed. Only these are repriced."""
+    query = _visits_query(organization_id, key).where(Transaction.status == TransactionStatus.DRAFT, TransactionLine.completed_at.is_(None))
     return list(db.execute(query.order_by(TransactionLine.performed_at, TransactionLine.created_at, TransactionLine.position, TransactionLine.id)).all())
 
 
 def card_lines(db: Session, organization_id: uuid.UUID, key: CardKey, since: datetime) -> list[tuple[TransactionLine, Transaction]]:
-    """The visits of one card in counting order: orders completed since `since`, then every draft. Cancelled orders are
-    left out."""
+    """The visits of one card in counting order: those first completed since `since` (reopened ones keep their place),
+    then every open one. Cancelled orders are left out, and a sale completed before `since` stays out when reopened."""
     query = _visits_query(organization_id, key)
     completed = db.execute(
-        query.where(Transaction.status == TransactionStatus.COMPLETED, Transaction.completed_at >= since).order_by(
-            Transaction.completed_at, TransactionLine.performed_at, TransactionLine.position, TransactionLine.id
+        query.where(Transaction.status != TransactionStatus.CANCELLED, TransactionLine.completed_at >= since).order_by(
+            TransactionLine.completed_at, TransactionLine.performed_at, TransactionLine.position, TransactionLine.id
         )
     ).all()
     credited: set[uuid.UUID] = set()  # fully credited sales did not happen (Invoicing answers)
     if completed:
         for answer in registry.call_hooks("order.credited_lines", db, organization_id, [line.id for line, _ in completed]):
             credited |= answer
-    return [(line, tx) for line, tx in (*completed, *draft_lines(db, organization_id, key)) if line.id not in credited]
+    return [(line, tx) for line, tx in (*completed, *open_lines(db, organization_id, key)) if line.id not in credited]
 
 
 def as_visit(line: TransactionLine, tx: Transaction) -> Visit:
     return Visit(
         line_id=line.id,
-        completed=tx.status == TransactionStatus.COMPLETED,
+        completed=line.completed_at is not None,
+        reopened=tx.status == TransactionStatus.DRAFT,
         rewarded=line.loyalty_discount_percent is not None,
         held=line.loyalty_held,
         hand_priced=line.priced_by_hand or line.list_unit_price is None,
@@ -143,7 +146,7 @@ def draft_keys(db: Session, ctx: TenantContext, *conditions) -> set[CardKey]:
 
 
 def refresh(db: Session, ctx: TenantContext, keys: set[CardKey]) -> None:
-    """Make the open orders' lines of these cards carry exactly the rewards the count gives. Completed orders are never
+    """Make the open, never-completed lines of these cards carry exactly the rewards the count gives. Completed orders are never
     touched. A changed line is recorded and moves its ORDER's version, not its own: a booking treats a line with a moved
     version as edited by a person. Flushes, never commits."""
     db.flush()
@@ -160,7 +163,7 @@ def refresh(db: Session, ctx: TenantContext, keys: set[CardKey]) -> None:
                 )
             )
             rewards = card_plan(db, ctx.organization_id, key, switch, rule, start).rewards
-        for line, tx in draft_lines(db, ctx.organization_id, key):
+        for line, tx in open_lines(db, ctx.organization_id, key):
             percent = rule.percent if line.id in rewards else None
             if percent is None and line.loyalty_discount_percent is None:
                 continue

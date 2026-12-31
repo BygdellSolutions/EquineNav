@@ -69,6 +69,10 @@ def delete_rule(item_id: uuid.UUID, ctx: TenantContext = Depends(card_admin), db
         raise _not_found()
     audit.deleted(db, ctx, rule, RULE, context=("item", item_id))
     db.delete(rule)
+    # Typed numbers go with the card (as when a horse is switched off), or adding the card again would hand them out again.
+    for start in db.scalars(scoped_select(LoyaltyStart, ctx).where(LoyaltyStart.item_id == item_id)):
+        audit.deleted(db, ctx, start, CARD, context=(start.subject_type, start.subject_id))
+        db.delete(start)
     loyalty.refresh(db, ctx, loyalty.draft_keys(db, ctx, TransactionLine.item_id == item_id))
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -159,6 +163,8 @@ def set_starting_number(
     if payload.starting > rule.visits:
         reference_error(("starting",), f"At most {rule.visits}, the number of visits on the card", "loyalty.starting_too_high")
     start = _starts(db, ctx, subject_type, subject_id).get(item_id)
+    if payload.starting == (start.stamps if start else 0):
+        return _cards(db, ctx, subject_type, subject_id)  # nothing typed anew: saving it again must not restart the count
     values = dict(stamps=payload.starting, set_at=clock.utcnow())
     context = (subject_type, subject_id)
     if start is None:

@@ -250,3 +250,97 @@ def test_another_organizations_line_cannot_be_held(w):
     add_member(w.db, other, stranger, Role.OWNER)
     response = w.client.post(f"{line_url(tx, line)}/loyalty", json={"held": True}, headers={"X-Dev-User-Email": stranger.email})
     assert response.status_code == 404
+
+
+# --- correcting completed orders, and changing the card itself ------------------------------
+
+
+def stamps(w, horse=None) -> int:
+    return ok(w.client.get(f"/api/loyalty/subjects/horse/{(horse or w.bob).id}", headers=w.headers))["cards"][0]["stamps"]
+
+
+def done(w, day: int, **more) -> dict:
+    tx = order(w, day, **more)
+    step(w, tx, "complete")
+    return tx
+
+
+def test_reopening_an_old_visit_does_not_let_it_take_the_reward(w):
+    ok(w.client.post(f"/api/loyalty/rules/{w.massage.id}", json={"visits": 2, "percent": "50"}, headers=w.headers))
+    visits = [done(w, day) for day in range(1, 6)]  # the third is the reward, the last two fill the card again
+    open_order = order(w, 20)
+    assert prices(w, open_order) == [REWARD]
+    step(w, visits[0], "reopen")
+    assert (prices(w, visits[0]), prices(w, open_order)) == ([NORMAL], [REWARD])
+    step(w, visits[0], "complete")
+    assert (prices(w, visits[0]), prices(w, open_order), stamps(w)) == ([NORMAL], [REWARD], 2)
+
+
+def test_correcting_and_completing_again_leaves_the_count_as_it_was(w):
+    start_at(w, w.bob, 5)
+    sixth, reward, after = done(w, 6), done(w, 7), done(w, 8)
+    assert stamps(w) == 1
+    for tx in (reward, sixth, after):
+        step(w, tx, "reopen")
+        step(w, tx, "complete")
+        assert stamps(w) == 1
+    assert (prices(w, sixth), prices(w, reward), prices(w, after)) == ([NORMAL], [REWARD], [NORMAL])
+
+
+def test_an_order_from_before_the_switch_stays_out_when_reopened(w):
+    switch(w, w.bob, False)
+    old = done(w, 1)
+    switch(w, w.bob)
+    start_at(w, w.bob, 6)
+    upcoming = order(w, 20)
+    step(w, old, "reopen")
+    assert (prices(w, old), prices(w, upcoming)) == ([NORMAL], [REWARD])
+    step(w, old, "complete")
+    assert (prices(w, old), prices(w, upcoming), stamps(w)) == ([NORMAL], [REWARD], 6)
+
+
+def test_a_reopened_order_gives_its_stamp_back_and_a_new_line_on_it_is_a_new_visit(w):
+    start_at(w, w.bob, 5)
+    tx = done(w, 6)
+    assert stamps(w) == 6
+    step(w, tx, "reopen")
+    assert stamps(w) == 5
+    added = ok(w.client.post(f"/api/transactions/{tx['id']}/lines", json=massage(w, w.bob, 9), headers=w.headers))
+    assert added["unit_price_ex_vat"] == REWARD
+
+
+def test_the_reward_of_a_reopened_order_can_be_held(w):
+    start_at(w, w.bob, 6)
+    tx = done(w, 7)
+    step(w, tx, "reopen")
+    line = read(w, tx)["lines"][0]
+    held = ok(w.client.post(f"{line_url(tx, line)}/loyalty", json={"held": True}, headers=w.headers))
+    assert held["unit_price_ex_vat"] == NORMAL
+
+
+def test_removing_a_card_forgets_the_typed_numbers(w):
+    start_at(w, w.bob, 6)
+    ok(w.client.delete(f"/api/loyalty/rules/{w.massage.id}", headers=w.headers))
+    ok(w.client.post(f"/api/loyalty/rules/{w.massage.id}", json={"visits": 6, "percent": "50"}, headers=w.headers))
+    assert stamps(w) == 0
+
+
+def test_saving_the_same_starting_number_keeps_the_stamps(w):
+    start_at(w, w.bob, 4)
+    done(w, 1), done(w, 2)
+    start_at(w, w.bob, 4)
+    assert stamps(w) == 6
+    switch(w, w.kalle)
+    done(w, 3, horse=w.kalle)
+    start_at(w, w.kalle, 0)  # the field shows 0 when nothing was typed
+    assert stamps(w, w.kalle) == 1
+
+
+def test_a_held_line_moved_to_another_horse_is_no_longer_held(w):
+    switch(w, w.kalle)
+    start_at(w, w.bob, 6), start_at(w, w.kalle, 6)
+    tx = order(w, 7)
+    line = read(w, tx)["lines"][0]
+    ok(w.client.post(f"{line_url(tx, line)}/loyalty", json={"held": True}, headers=w.headers))
+    moved = ok(w.client.patch(line_url(tx, read(w, tx)["lines"][0]), json={"subject_type": "horse", "subject_id": str(w.kalle.id)}, headers=w.headers))
+    assert (moved["loyalty_held"], moved["unit_price_ex_vat"]) == (False, REWARD)

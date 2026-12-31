@@ -130,9 +130,6 @@ class Transaction(TenantOwned, Numbered, Authored, Base):
     payment_method: Mapped[str | None] = mapped_column(String(16))
     receipt_number: Mapped[int | None] = mapped_column(BigInteger)
     receipt_number_text: Mapped[str | None] = mapped_column(String(32))
-    # When it was last completed (NULL: not completed, or completed before this was recorded). The loyalty card counts
-    # visits in this order, and not those completed before the card was switched on.
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class TransactionLine(TenantOwned, Authored, Base):
@@ -219,6 +216,9 @@ class TransactionLine(TenantOwned, Authored, Base):
     priced_by_hand: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     # The loyalty card's reward on this line (it replaces the other discounts), and whether a person asked for it to wait.
     loyalty_discount_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # When this line's order was FIRST completed (NULL: never). Reopening keeps it, so a correction does not move the
+    # visit in the loyalty card's counting order or decide its reward again. Cleared when it becomes a different visit.
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     loyalty_held: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     vat_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2))
     net_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))

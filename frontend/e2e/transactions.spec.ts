@@ -252,10 +252,10 @@ test.describe("lines from the catalog", () => {
     await expect(page.getByTestId("error-item_id")).toHaveText("Choose an item.");
 
     await pick(page, "item_id", item.name);
-    for (const typed of ["", "abc", "1,5", "-2"]) {
+    for (const typed of ["", "abc", "1,000", "-2"]) {
       await quantity(page).fill(typed);
       await page.getByTestId("submit-line").click();
-      await expect(page.getByTestId("error-quantity")).toContainText("Enter a number");
+      await expect(page.getByTestId("error-quantity")).toContainText("Enter a quantity");
     }
     expect(posts).toEqual([]);
   });

@@ -5,7 +5,7 @@ import { ItemDialogs } from "@/features/catalog/ItemDialogs";
 import { ItemForm } from "@/features/catalog/ItemForm";
 import { Notice } from "@/components/ui/Notice";
 import { readActiveRole } from "@/lib/active-role";
-import type { Backorder, Incoming, Item, ItemAvailability, ItemDiscount, Organization, Stock } from "@/lib/api/types";
+import type { Backorder, Incoming, Item, ItemAvailability, ItemDiscount, LoyaltyRule, Organization, Stock } from "@/lib/api/types";
 import { readRecordHistory } from "@/lib/history-server";
 import { canWriteRecords } from "@/lib/roles";
 import { requireUuid, serverRead } from "@/lib/server-api";
@@ -24,7 +24,7 @@ export default async function ItemPage({
   const { created, stock: stockResult } = await searchParams;
   const recordId = requireUuid(id);
   const t = CATALOG[await orgLanguage(orgId)];
-  const [item, role, organization, history, discounts, stock, availability, incoming, backorders] = await Promise.all([
+  const [item, role, organization, history, discounts, stock, availability, incoming, backorders, rules] = await Promise.all([
     serverRead<Item>(orgId, `/api/items/${recordId}`),
     readActiveRole(orgId),
     serverRead<Organization>(orgId, "/api/organization"),
@@ -34,7 +34,10 @@ export default async function ItemPage({
     serverRead<ItemAvailability[]>(orgId, "/api/inventory/availability", `?${new URLSearchParams({ item_id: recordId })}`),
     serverRead<Incoming[]>(orgId, "/api/inventory/incoming", `?${new URLSearchParams({ item_id: recordId, open_only: "false" })}`),
     serverRead<Backorder[]>(orgId, "/api/inventory/backorders", `?${new URLSearchParams({ item_id: recordId })}`),
+    serverRead<LoyaltyRule[]>(orgId, "/api/loyalty/rules"),
   ]);
+
+  const loyalty = rules.find((rule) => rule.item_id === item.id) ?? null;
 
   const dialogs = (
     <ItemDialogs
@@ -45,6 +48,7 @@ export default async function ItemPage({
       backorders={backorders}
       incoming={incoming}
       discounts={discounts}
+      loyalty={item.type === "service" ? loyalty : undefined}
       canWriteRecords={canWriteRecords(role)}
       canManageDiscounts={role === "owner" || role === "admin"}
       timeZone={organization.timezone}
@@ -65,7 +69,7 @@ export default async function ItemPage({
       {canWriteRecords(role) ? <ItemForm key={item.id} item={item} actions={dialogs} /> : (
         <>
           <div className="flex flex-wrap gap-2">{dialogs}</div>
-          <ItemDetails item={item} />
+          <ItemDetails item={item} loyalty={loyalty} />
         </>
       )}
       {item.type === "product" && !item.track_stock && canWriteRecords(role) && (

@@ -1699,6 +1699,13 @@ export interface History {
 
 /** A temporary catalog discount (GET /api/items/{id}/discounts). Dates are inclusive; no end means open-ended. */
 
+/** "After `visits` visits of this service for one horse, the next one is `percent` % off." */
+export interface LoyaltyRule {
+  item_id: string;
+  visits: number;
+  percent: PercentString;
+}
+
 export interface ItemDiscount {
 
   id: string;

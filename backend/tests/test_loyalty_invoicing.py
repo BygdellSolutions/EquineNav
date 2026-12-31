@@ -100,7 +100,7 @@ def test_an_invoice_not_yet_due_and_another_organizations_invoice_do_not_count(w
 
 
 def test_a_free_reward_is_completed_invoiced_and_paid_at_the_counter(w):
-    ok(w.client.put(f"/api/loyalty/rules/{w.massage.id}", json={"visits": 6, "percent": "100"}, headers=w.headers))
+    ok(w.client.post(f"/api/loyalty/rules/{w.massage.id}", json={"visits": 6, "percent": "100"}, headers=w.headers))
     start_at(w, w.bob, 6)
     invoice = invoiced(w, order(w, 7))
     assert (invoice["gross_amount"], invoice["lines"][0]["loyalty_discount_percent"]) == ("0.00", "100.00")

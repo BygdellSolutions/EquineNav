@@ -39,9 +39,9 @@ def ok(response):
 
 def test_a_rule_is_set_changed_listed_and_removed(client: TestClient, db_session: Session):
     w = world(db_session)
-    saved = ok(client.put(rule_url(w.massage), json={"visits": 6, "percent": "50"}, headers=w.headers))
+    saved = ok(client.post(rule_url(w.massage), json={"visits": 6, "percent": "50"}, headers=w.headers))
     assert saved == {"item_id": str(w.massage.id), "visits": 6, "percent": "50.00"}
-    ok(client.put(rule_url(w.massage), json={"visits": 5, "percent": "100"}, headers=w.headers))
+    ok(client.post(rule_url(w.massage), json={"visits": 5, "percent": "100"}, headers=w.headers))
     assert [(r["visits"], r["percent"]) for r in ok(client.get("/api/loyalty/rules", headers=w.headers))] == [(5, "100.00")]
     ok(client.delete(rule_url(w.massage), headers=w.headers))
     assert ok(client.get("/api/loyalty/rules", headers=w.headers)) == []
@@ -55,13 +55,13 @@ def test_a_rule_is_set_changed_listed_and_removed(client: TestClient, db_session
 @pytest.mark.parametrize("body", [{"visits": 0, "percent": "50"}, {"visits": 101, "percent": "50"}, {"visits": 6, "percent": "0.5"}, {"visits": 6, "percent": "101"}])
 def test_a_rule_out_of_range_is_refused(client: TestClient, db_session: Session, body):
     w = world(db_session)
-    assert client.put(rule_url(w.massage), json=body, headers=w.headers).status_code == 422
+    assert client.post(rule_url(w.massage), json=body, headers=w.headers).status_code == 422
 
 
 def test_only_a_service_can_have_a_card(client: TestClient, db_session: Session):
     w = world(db_session)
     pad = make_item(db_session, w.org, "Saddle pad", type=ItemType.PRODUCT, unit="pcs")
-    response = client.put(rule_url(pad), json={"visits": 6, "percent": "50"}, headers=w.headers)
+    response = client.post(rule_url(pad), json={"visits": 6, "percent": "50"}, headers=w.headers)
     assert response.status_code == 422 and response.json()["detail"][0]["type"] == "service.not_a_service"
 
 
@@ -69,10 +69,10 @@ def test_only_a_service_can_have_a_card(client: TestClient, db_session: Session)
 def test_only_owners_and_admins_change_anything(client: TestClient, db_session: Session, role):
     w = world(db_session, role)
     for method, url, body in (
-        ("put", rule_url(w.massage), {"visits": 6, "percent": "50"}),
+        ("post", rule_url(w.massage), {"visits": 6, "percent": "50"}),
         ("delete", rule_url(w.massage), None),
-        ("put", card_url(w.horse), {"enabled": True}),
-        ("put", f"{card_url(w.horse)}/items/{w.massage.id}", {"starting": 1}),
+        ("post", card_url(w.horse), {"enabled": True}),
+        ("post", f"{card_url(w.horse)}/items/{w.massage.id}", {"starting": 1}),
     ):
         response = client.request(method, url, json=body, headers=w.headers)
         assert response.status_code == 403, (method, url, response.text)
@@ -82,44 +82,44 @@ def test_only_owners_and_admins_change_anything(client: TestClient, db_session: 
 
 def test_switching_a_horse_on_shows_one_card_per_rule(client: TestClient, db_session: Session):
     w = world(db_session)
-    ok(client.put(rule_url(w.massage), json={"visits": 6, "percent": "50"}, headers=w.headers))
+    ok(client.post(rule_url(w.massage), json={"visits": 6, "percent": "50"}, headers=w.headers))
     off = ok(client.get(card_url(w.horse), headers=w.headers))
     assert off["enabled"] is False and [c["item_name"] for c in off["cards"]] == ["Massage"]
-    on = ok(client.put(card_url(w.horse), json={"enabled": True}, headers=w.headers))
+    on = ok(client.post(card_url(w.horse), json={"enabled": True}, headers=w.headers))
     assert on["enabled"] is True
     assert on["cards"] == [{"item_id": str(w.massage.id), "item_name": "Massage", "visits": 6, "percent": "50.00", "starting": 0, "stamps": 0, "reward_waiting": False}]
     trim = make_item(db_session, w.org, "Trim")  # a card added later is on for the horse too
-    ok(client.put(rule_url(trim), json={"visits": 3, "percent": "100"}, headers=w.headers))
+    ok(client.post(rule_url(trim), json={"visits": 3, "percent": "100"}, headers=w.headers))
     assert [c["item_name"] for c in ok(client.get(card_url(w.horse), headers=w.headers))["cards"]] == ["Massage", "Trim"]
 
 
 def test_a_starting_number_is_the_stamps_already_collected(client: TestClient, db_session: Session):
     w = world(db_session)
-    ok(client.put(rule_url(w.massage), json={"visits": 6, "percent": "50"}, headers=w.headers))
+    ok(client.post(rule_url(w.massage), json={"visits": 6, "percent": "50"}, headers=w.headers))
     start_url = f"{card_url(w.horse)}/items/{w.massage.id}"
-    assert client.put(start_url, json={"starting": 4}, headers=w.headers).status_code == 409  # not switched on yet
-    ok(client.put(card_url(w.horse), json={"enabled": True}, headers=w.headers))
-    card = ok(client.put(start_url, json={"starting": 4}, headers=w.headers))["cards"][0]
+    assert client.post(start_url, json={"starting": 4}, headers=w.headers).status_code == 409  # not switched on yet
+    ok(client.post(card_url(w.horse), json={"enabled": True}, headers=w.headers))
+    card = ok(client.post(start_url, json={"starting": 4}, headers=w.headers))["cards"][0]
     assert (card["starting"], card["stamps"], card["reward_waiting"]) == (4, 4, False)
-    card = ok(client.put(start_url, json={"starting": 6}, headers=w.headers))["cards"][0]
+    card = ok(client.post(start_url, json={"starting": 6}, headers=w.headers))["cards"][0]
     assert (card["stamps"], card["reward_waiting"]) == (6, True)
-    assert client.put(start_url, json={"starting": 7}, headers=w.headers).status_code == 422
+    assert client.post(start_url, json={"starting": 7}, headers=w.headers).status_code == 422
     # Switched off and on again: the number is typed afresh.
-    ok(client.put(card_url(w.horse), json={"enabled": False}, headers=w.headers))
-    card = ok(client.put(card_url(w.horse), json={"enabled": True}, headers=w.headers))["cards"][0]
+    ok(client.post(card_url(w.horse), json={"enabled": False}, headers=w.headers))
+    card = ok(client.post(card_url(w.horse), json={"enabled": True}, headers=w.headers))["cards"][0]
     assert (card["starting"], card["stamps"]) == (0, 0)
 
 
 def test_another_organizations_item_and_horse_do_not_exist(client: TestClient, db_session: Session):
     mine, theirs = world(db_session), world(db_session, name="Other")
-    ok(client.put(rule_url(theirs.massage), json={"visits": 6, "percent": "50"}, headers=theirs.headers))
+    ok(client.post(rule_url(theirs.massage), json={"visits": 6, "percent": "50"}, headers=theirs.headers))
     assert ok(client.get("/api/loyalty/rules", headers=mine.headers)) == []
     for method, url, body in (
-        ("put", rule_url(theirs.massage), {"visits": 2, "percent": "50"}),
+        ("post", rule_url(theirs.massage), {"visits": 2, "percent": "50"}),
         ("delete", rule_url(theirs.massage), None),
         ("get", card_url(theirs.horse), None),
-        ("put", card_url(theirs.horse), {"enabled": True}),
-        ("put", f"{card_url(theirs.horse)}/items/{theirs.massage.id}", {"starting": 1}),
+        ("post", card_url(theirs.horse), {"enabled": True}),
+        ("post", f"{card_url(theirs.horse)}/items/{theirs.massage.id}", {"starting": 1}),
         ("get", f"/api/loyalty/subjects/horse/{uuid.uuid4()}", None),
         ("get", f"/api/loyalty/subjects/transaction/{uuid.uuid4()}", None),  # not something a service is performed for
     ):

@@ -11,8 +11,9 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { YesNo } from "@/components/ui/YesNo";
 import { SortHeader } from "@/components/ui/SortHeader";
 import { ITEM_TYPES } from "@/features/catalog/item-types";
+import { LoyaltyBadge } from "@/features/catalog/LoyaltyPanel";
 import { readActiveRole } from "@/lib/active-role";
-import type { Item } from "@/lib/api/types";
+import type { Item, LoyaltyRule } from "@/lib/api/types";
 import {
   backendQuery,
   listHref, sortHref,
@@ -44,6 +45,7 @@ export default async function CatalogPage({
   const { rows: items, hasNext } = pageOf(
     await serverRead<Item[]>(orgId, "/api/items", backendQuery(list)),
   );
+  const loyalty = new Map((await serverRead<LoyaltyRule[]>(orgId, "/api/loyalty/rules")).map((rule) => [rule.item_id, rule]));
   const base = `/o/${orgId}/catalog`;
   const filtered = list.q !== "" || list.active !== "all" || list.type !== "";
 
@@ -110,6 +112,7 @@ export default async function CatalogPage({
                   <SortHeader label={t.columns.vat} sortKey="vat_rate" current={list.sort} dir={list.dir} href={sortHref(base, list, "vat_rate")} align="right" />
                   <SortHeader label={t.columns.incVat} sortKey="price_inc_vat" current={list.sort} dir={list.dir} href={sortHref(base, list, "price_inc_vat")} align="right" title={t.incVatTitle} />
                   <th className="py-1 pr-4">{t.columns.tracksStock}</th>
+                  <th className="py-1 pr-4">{t.columns.loyalty}</th>
                   <SortHeader label={t.columns.status} sortKey="active" current={list.sort} dir={list.dir} href={sortHref(base, list, "active")} last />
                 </tr>
               </thead>
@@ -159,6 +162,9 @@ export default async function CatalogPage({
                     </td>
                     <td className="py-1 pr-4" data-testid="item-tracks-stock">
                       <YesNo yes={item.track_stock} />
+                    </td>
+                    <td className="py-1 pr-4" data-testid="item-loyalty">
+                      <LoyaltyBadge rule={loyalty.get(item.id) ?? null} />
                     </td>
                     <td className="py-1">
                       <StatusBadge active={item.active} />

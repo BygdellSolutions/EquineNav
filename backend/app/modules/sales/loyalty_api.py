@@ -41,7 +41,7 @@ def list_rules(ctx: TenantContext = Depends(get_tenant_context), db: Session = D
     return list(db.scalars(scoped_select(LoyaltyRule, ctx).order_by(LoyaltyRule.item_id)))
 
 
-@router.put("/rules/{item_id}", response_model=RuleRead)
+@router.post("/rules/{item_id}", response_model=RuleRead)
 def set_rule(item_id: uuid.UUID, payload: RuleWrite, ctx: TenantContext = Depends(card_admin), db: Session = Depends(get_db)) -> LoyaltyRule:
     loyalty.lock(db, ctx)
     item = get_scoped_or_404(db, ctx, Item, item_id, for_update=True)  # the item's row lock serializes its rule
@@ -121,7 +121,7 @@ def read_cards(subject_type: str, subject_id: uuid.UUID, ctx: TenantContext = De
     return _cards(db, ctx, subject_type, subject_id)
 
 
-@router.put("/subjects/{subject_type}/{subject_id}", response_model=SubjectCards)
+@router.post("/subjects/{subject_type}/{subject_id}", response_model=SubjectCards)
 def switch_cards(
     subject_type: str, subject_id: uuid.UUID, payload: SubjectWrite, ctx: TenantContext = Depends(card_admin), db: Session = Depends(get_db)
 ) -> SubjectCards:
@@ -144,7 +144,7 @@ def switch_cards(
     return _cards(db, ctx, subject_type, subject_id)
 
 
-@router.put("/subjects/{subject_type}/{subject_id}/items/{item_id}", response_model=SubjectCards)
+@router.post("/subjects/{subject_type}/{subject_id}/items/{item_id}", response_model=SubjectCards)
 def set_starting_number(
     subject_type: str, subject_id: uuid.UUID, item_id: uuid.UUID, payload: StartWrite,
     ctx: TenantContext = Depends(card_admin), db: Session = Depends(get_db),

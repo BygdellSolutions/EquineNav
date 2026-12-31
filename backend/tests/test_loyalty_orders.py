@@ -30,7 +30,7 @@ def w(client: TestClient, db_session: Session):
         bob=make_horse(db_session, org, "Bob", owner=anna),
         kalle=make_horse(db_session, org, "Kalle", owner=anna),
     )
-    ok(client.put(f"/api/loyalty/rules/{world.massage.id}", json={"visits": 6, "percent": "50"}, headers=headers))
+    ok(client.post(f"/api/loyalty/rules/{world.massage.id}", json={"visits": 6, "percent": "50"}, headers=headers))
     switch(world, world.bob)
     return world
 
@@ -41,11 +41,11 @@ def ok(response):
 
 
 def switch(w, horse, enabled: bool = True):
-    ok(w.client.put(f"/api/loyalty/subjects/horse/{horse.id}", json={"enabled": enabled}, headers=w.headers))
+    ok(w.client.post(f"/api/loyalty/subjects/horse/{horse.id}", json={"enabled": enabled}, headers=w.headers))
 
 
 def start_at(w, horse, stamps: int):
-    ok(w.client.put(f"/api/loyalty/subjects/horse/{horse.id}/items/{w.massage.id}", json={"starting": stamps}, headers=w.headers))
+    ok(w.client.post(f"/api/loyalty/subjects/horse/{horse.id}/items/{w.massage.id}", json={"starting": stamps}, headers=w.headers))
 
 
 def massage(w, horse, day: int, **more) -> dict:
@@ -201,7 +201,7 @@ def test_changing_the_rule_or_switching_off_updates_open_orders(w):
     start_at(w, w.bob, 5)
     tx = order(w, 7)
     assert prices(w, tx) == [NORMAL]
-    ok(w.client.put(f"/api/loyalty/rules/{w.massage.id}", json={"visits": 5, "percent": "100"}, headers=w.headers))
+    ok(w.client.post(f"/api/loyalty/rules/{w.massage.id}", json={"visits": 5, "percent": "100"}, headers=w.headers))
     assert prices(w, tx) == ["0.00"]
     switch(w, w.bob, False)
     assert prices(w, tx) == [NORMAL]

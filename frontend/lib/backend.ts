@@ -38,6 +38,7 @@ export const ALLOWED_API_AREAS = [
   "customers",
   "suppliers",
   "items",
+  "loyalty",
   "horses",
   "transactions",
   "custom-fields",

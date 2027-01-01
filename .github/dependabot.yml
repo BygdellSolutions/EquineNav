@@ -15,6 +15,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # Follows the Node version of the runtime image.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -25,6 +29,9 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # Its database schema is vendored in an Alembic migration: an upgrade needs a hand-written migration.
+      - dependency-name: procrastinate
     groups:
       minor-and-patch:
         update-types: [minor, patch]

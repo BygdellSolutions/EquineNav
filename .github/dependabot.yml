@@ -1,6 +1,6 @@
-# Weekly proposals for action SHAs, application libraries and base images; CI decides whether they are safe to merge.
-# Minor and patch updates come as one pull request per area, major versions one by one. The cooldown skips releases younger
-# than a week (it does not delay security updates).
+# Proposals for action SHAs and application libraries (weekly) and base images (weekdays); CI decides whether they are safe
+# to merge. Minor and patch updates come as one pull request per area, major versions one by one. The cooldown skips young
+# releases (it does not delay security updates).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -30,12 +30,13 @@ updates:
         update-types: [minor, patch]
 
   # Base images. A language version change is a decision, not an update; uv is pinned together with ci.yml.
+  # Daily (weekdays) with a short wait: base images get no security pull requests, so this is how their fixes arrive.
   - package-ecosystem: docker
     directories: [/frontend, /backend]
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
-      default-days: 7
+      default-days: 1
     ignore:
       - dependency-name: node
         update-types: [version-update:semver-major]

@@ -42,6 +42,13 @@ test("an owner sets up a card, switches it on for a horse, and the third visit i
   await page.getByTestId("save-starting").click();
   await expect(page.getByTestId("loyalty-progress")).toContainText("4");
   await shot("2-horse");
+  // Typed once: the field is gone, and the list shows how far Bob has come.
+  await expect(page.getByTestId("loyalty-started")).toContainText("4");
+  await expect(starting).toHaveCount(0);
+  await page.goto(`/o/${world.orgId}/horses`);
+  await expect(page.getByTestId("horse-stamps")).toHaveText("4/6");
+  await expect(page.getByTestId("horse-stamps")).toBeVisible(); // past the loading skeleton
+  await shot("2b-horses");
 
   // Three bookings on one order: the third is the reward.
   const tx = await createTransaction(context, world.orgId, { billing_customer_id: anna.id });

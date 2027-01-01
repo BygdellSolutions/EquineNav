@@ -40,13 +40,19 @@ function CardRow({ horseId, card, enabled, canManage }: { horseId: string; card:
         {enabled && <span>{t.progress(card.stamps, card.visits)}</span>}
         {card.reward_waiting && <span className="badge tone-success">{t.next(trimQuantity(card.percent))}</span>}
       </p>
-      {enabled && canManage && (
+      {card.starting_saved && (
+        <p className="text-sm text-zinc-500" data-testid="loyalty-started">
+          {t.started(card.starting)}
+        </p>
+      )}
+      {enabled && canManage && !card.starting_saved && (
         <form onSubmit={save} noValidate className="flex flex-wrap items-end gap-2">
           <TextField label={t.starting} name="starting" value={starting} onChange={setStarting} error={problems.byField.starting} inputMode="decimal" autoComplete="off" />
           <Button type="submit" variant="tonal" disabled={pending} data-testid="save-starting">
             {t.saveStarting}
           </Button>
           <ErrorSummary messages={problems.general} />
+          <p className="w-full text-sm text-zinc-500">{t.startingOnce}</p>
         </form>
       )}
     </li>
@@ -81,8 +87,7 @@ export function HorseLoyalty({ horseId, status, canManage }: { horseId: string; 
       <p className="text-sm">{status.enabled ? t.isOn : t.isOff}</p>
       <ul className="flex flex-col gap-3">
         {status.cards.map((card) => (
-          // Keyed by the stored number too, so the field follows what was saved.
-          <CardRow key={`${card.item_id}:${card.starting}`} horseId={horseId} card={card} enabled={status.enabled} canManage={canManage} />
+          <CardRow key={card.item_id} horseId={horseId} card={card} enabled={status.enabled} canManage={canManage} />
         ))}
       </ul>
       <ErrorSummary messages={problems.general} />

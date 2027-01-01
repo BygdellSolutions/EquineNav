@@ -87,7 +87,7 @@ def test_switching_a_horse_on_shows_one_card_per_rule(client: TestClient, db_ses
     assert off["enabled"] is False and [c["item_name"] for c in off["cards"]] == ["Massage"]
     on = ok(client.post(card_url(w.horse), json={"enabled": True}, headers=w.headers))
     assert on["enabled"] is True
-    assert on["cards"] == [{"item_id": str(w.massage.id), "item_name": "Massage", "visits": 6, "percent": "50.00", "starting": 0, "stamps": 0, "reward_waiting": False}]
+    assert on["cards"] == [{"item_id": str(w.massage.id), "item_name": "Massage", "visits": 6, "percent": "50.00", "starting": 0, "starting_saved": False, "stamps": 0, "reward_waiting": False}]
     trim = make_item(db_session, w.org, "Trim")  # a card added later is on for the horse too
     ok(client.post(rule_url(trim), json={"visits": 3, "percent": "100"}, headers=w.headers))
     assert [c["item_name"] for c in ok(client.get(card_url(w.horse), headers=w.headers))["cards"]] == ["Massage", "Trim"]
@@ -101,13 +101,16 @@ def test_a_starting_number_is_the_stamps_already_collected(client: TestClient, d
     ok(client.post(card_url(w.horse), json={"enabled": True}, headers=w.headers))
     card = ok(client.post(start_url, json={"starting": 4}, headers=w.headers))["cards"][0]
     assert (card["starting"], card["stamps"], card["reward_waiting"]) == (4, 4, False)
-    card = ok(client.post(start_url, json={"starting": 6}, headers=w.headers))["cards"][0]
-    assert (card["stamps"], card["reward_waiting"]) == (6, True)
-    assert client.post(start_url, json={"starting": 7}, headers=w.headers).status_code == 422
+    assert card["starting_saved"] is True
+    # Once only: the paper card is carried over, and the count is the system's from then on.
+    refused = client.post(start_url, json={"starting": 6}, headers=w.headers)
+    assert refused.status_code == 409 and refused.json()["detail"] == "The number from the paper card has already been saved"
+    assert ok(client.post(start_url, json={"starting": 4}, headers=w.headers))["cards"][0]["stamps"] == 4  # a repeated click is harmless
     # Switched off and on again: the number is typed afresh.
     ok(client.post(card_url(w.horse), json={"enabled": False}, headers=w.headers))
     card = ok(client.post(card_url(w.horse), json={"enabled": True}, headers=w.headers))["cards"][0]
-    assert (card["starting"], card["stamps"]) == (0, 0)
+    assert (card["starting"], card["stamps"], card["starting_saved"]) == (0, 0, False)
+    assert client.post(start_url, json={"starting": 7}, headers=w.headers).status_code == 422
 
 
 def test_another_organizations_item_and_horse_do_not_exist(client: TestClient, db_session: Session):
@@ -125,3 +128,17 @@ def test_another_organizations_item_and_horse_do_not_exist(client: TestClient, d
     ):
         response = client.request(method, url, json=body, headers=mine.headers)
         assert response.status_code == 404, (method, url, response.text)
+
+
+def test_a_list_gets_the_cards_of_the_switched_on_horses_only(client: TestClient, db_session: Session):
+    w, theirs = world(db_session), world(db_session, name="Other")
+    off = make_horse(db_session, w.org, "Kalle")
+    for side in (w, theirs):
+        ok(client.post(rule_url(side.massage), json={"visits": 6, "percent": "50"}, headers=side.headers))
+        ok(client.post(card_url(side.horse), json={"enabled": True}, headers=side.headers))
+        ok(client.post(f"{card_url(side.horse)}/items/{side.massage.id}", json={"starting": 4}, headers=side.headers))
+
+    found = ok(client.get("/api/loyalty/subjects/horse", params={"id": [str(w.horse.id), str(off.id), str(theirs.horse.id)]}, headers=w.headers))
+
+    assert [(row["subject_id"], [(card["stamps"], card["visits"]) for card in row["cards"]]) for row in found] == [(str(w.horse.id), [(4, 6)])]
+    assert ok(client.get("/api/loyalty/subjects/horse", headers=w.headers)) == []

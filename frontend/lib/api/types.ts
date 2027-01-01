@@ -1729,6 +1729,7 @@ export interface LoyaltyStatus {
     visits: number;
     percent: PercentString;
     starting: number;
+    starting_saved: boolean;
     stamps: number;
     reward_waiting: boolean;
   }[];

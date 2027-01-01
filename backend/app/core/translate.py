@@ -39,6 +39,7 @@ SV: dict[str, str] = {
     "No second factor is set up.": "Ingen tvåstegsverifiering är inställd.",
     "Your role requires a second factor.": "Din roll kräver tvåstegsverifiering.",
     "Switch the loyalty card on first": "Slå på stämpelkortet först",
+    "The number from the paper card has already been saved": "Antalet från pappersklippkortet är redan sparat",
     "Only a service can have a loyalty card": "Bara en tjänst kan ha ett stämpelkort",
     "The loyalty reward replaces other discounts": "Stämpelkortets belöning ersätter andra rabatter",
     "This line has no loyalty reward to hold": "Den här raden har ingen belöning att hålla inne",

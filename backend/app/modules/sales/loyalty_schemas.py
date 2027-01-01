@@ -28,12 +28,18 @@ class CardRead(BaseModel):
     visits: int
     percent: PercentOut
     starting: int  # the number typed from a paper card
+    starting_saved: bool  # typed once; only switching the card off and on again opens it
     stamps: int  # permanent stamps: completed visits since the last reward, plus the starting number
     reward_waiting: bool
 
 
 class SubjectCards(BaseModel):
     enabled: bool
+    cards: list[CardRead]
+
+
+class ListedCards(BaseModel):
+    subject_id: uuid.UUID
     cards: list[CardRead]
 
 

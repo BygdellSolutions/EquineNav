@@ -19,7 +19,7 @@ const ITEM = "22222222-2222-4222-8222-222222222222";
 const mocked = vi.mocked(apiFetch);
 const ok = <T,>(data: T): ApiResult<T> => ({ ok: true, status: 200, data });
 
-const card = { item_id: ITEM, item_name: "Massage", visits: 6, percent: "50.00" as PercentString, starting: 0, stamps: 4, reward_waiting: false };
+const card = { item_id: ITEM, item_name: "Massage", visits: 6, percent: "50.00" as PercentString, starting: 0, starting_saved: false, stamps: 4, reward_waiting: false };
 const on: LoyaltyStatus = { enabled: true, cards: [card] };
 const off: LoyaltyStatus = { enabled: false, cards: [{ ...card, stamps: 0 }] };
 
@@ -61,6 +61,13 @@ describe("the loyalty card of a horse", () => {
     await userEvent.type(starting, "3");
     await userEvent.click(screen.getByRole("button", { name: "Save number" }));
     expect(mocked).toHaveBeenCalledWith(ORG, `/loyalty/subjects/horse/${HORSE}/items/${ITEM}`, { method: "POST", body: { starting: "3" } });
+  });
+
+  it("shows the saved paper card number as text: it is typed once", () => {
+    mount({ enabled: true, cards: [{ ...card, starting: 4, starting_saved: true }] });
+    expect(screen.getByTestId("loyalty-started")).toHaveTextContent("From the paper card: 4");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save number" })).toBeNull();
   });
 
   it("says when the next service is rewarded", () => {

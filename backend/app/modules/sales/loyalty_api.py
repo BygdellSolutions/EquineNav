@@ -6,7 +6,7 @@ it is. Reading is for every member; changing gives money away, so it is for owne
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,7 +18,7 @@ from app.core.tenant import TenantContext, get_tenant_context
 from app.core.tenant_scope import create_scoped, get_scoped_or_404, reference_error, scoped_select
 from app.models import Item, Role
 from app.modules.sales import loyalty
-from app.modules.sales.loyalty_schemas import CardRead, RuleRead, RuleWrite, StartWrite, SubjectCards, SubjectWrite
+from app.modules.sales.loyalty_schemas import CardRead, ListedCards, RuleRead, RuleWrite, StartWrite, SubjectCards, SubjectWrite
 from app.modules.sales.models import LoyaltyRule, LoyaltyStart, LoyaltySubject, TransactionLine
 
 router = APIRouter(prefix="/api/loyalty", tags=["loyalty"])
@@ -113,10 +113,21 @@ def _cards(db: Session, ctx: TenantContext, subject_type: str, subject_id: uuid.
         if switch is not None:
             stamps = loyalty.card_plan(db, ctx.organization_id, (subject_type, subject_id, rule.item_id), switch, rule, start).stamps
         cards.append(CardRead(
-            item_id=rule.item_id, item_name=name, visits=rule.visits, percent=rule.percent, starting=start.stamps if start else 0,
+            item_id=rule.item_id, item_name=name, visits=rule.visits, percent=rule.percent, starting=start.stamps if start else 0, starting_saved=start is not None,
             stamps=stamps, reward_waiting=switch is not None and stamps >= rule.visits,
         ))
     return SubjectCards(enabled=switch is not None, cards=cards)
+
+
+@router.get("/subjects/{subject_type}", response_model=list[ListedCards])
+def list_cards(
+    subject_type: str, ids: list[uuid.UUID] = Query(default=[], alias="id", max_length=100),
+    ctx: TenantContext = Depends(get_tenant_context), db: Session = Depends(get_db),
+) -> list[ListedCards]:
+    """The cards of those among `id` that are switched on, for a list of subjects. The rest, and unknown ids, are left out."""
+    on = db.scalars(scoped_select(LoyaltySubject, ctx).where(LoyaltySubject.subject_type == subject_type, LoyaltySubject.subject_id.in_(ids)))
+    # shortcut: counts one subject and service at a time, batch the visit query if a page of horses gets slow
+    return [ListedCards(subject_id=row.subject_id, cards=_cards(db, ctx, subject_type, row.subject_id).cards) for row in on]
 
 
 @router.get("/subjects/{subject_type}/{subject_id}", response_model=SubjectCards)
@@ -165,13 +176,11 @@ def set_starting_number(
     start = _starts(db, ctx, subject_type, subject_id).get(item_id)
     if payload.starting == (start.stamps if start else 0):
         return _cards(db, ctx, subject_type, subject_id)  # nothing typed anew: saving it again must not restart the count
-    values = dict(stamps=payload.starting, set_at=clock.utcnow())
-    context = (subject_type, subject_id)
-    if start is None:
-        start = create_scoped(db, ctx, LoyaltyStart, subject_type=subject_type, subject_id=subject_id, item_id=item_id, **values)
-        audit.created(db, ctx, start, CARD, context=context)
-    else:
-        audit.set_audited(db, ctx, start, CARD, values, context=context)
+    if start is not None:
+        # Typing again would overwrite what the system has counted since.
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="The number from the paper card has already been saved")
+    start = create_scoped(db, ctx, LoyaltyStart, subject_type=subject_type, subject_id=subject_id, item_id=item_id, stamps=payload.starting, set_at=clock.utcnow())
+    audit.created(db, ctx, start, CARD, context=(subject_type, subject_id))
     loyalty.refresh(db, ctx, {(subject_type, subject_id, item_id)})
     db.commit()
     return _cards(db, ctx, subject_type, subject_id)

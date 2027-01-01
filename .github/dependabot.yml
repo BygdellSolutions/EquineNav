@@ -1,5 +1,6 @@
-# Keeps the pinned action SHAs (and their `# vX.Y.Z` comments) current. Only GitHub Actions: application dependencies and base
-# images are reviewed deliberately (see docs/architecture.md, "Continuous integration (D3 as built)").
+# Weekly proposals for action SHAs, application libraries and base images; CI decides whether they are safe to merge.
+# Minor and patch updates come as one pull request per area, major versions one by one. The cooldown skips releases younger
+# than a week (it does not delay security updates).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -7,3 +8,37 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Base images. A language version change is a decision, not an update; uv is pinned together with ci.yml.
+  - package-ecosystem: docker
+    directories: [/frontend, /backend]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: astral-sh/uv

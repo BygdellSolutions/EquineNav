@@ -9,16 +9,16 @@
 # them are rendered per request, never prerendered). The build-time ARGs below exist only so the image tests can
 # prove that a build environment has no effect; a real build passes none of them.
 #
-# The final image contains Node 22, the standalone server (`server.js` plus the few traced node_modules it needs),
+# The final image contains Node 26, the standalone server (`server.js` plus the few traced node_modules it needs),
 # `.next/static` and `public`: no sources, tests, dev dependencies, host node_modules or .env files. It runs as the
 # non-root `node` user on port 3000. No font service is contacted (the sans font is bundled in app/fonts).
 
-FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS deps
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS build
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG TEST_BUILD_MODE
@@ -30,7 +30,7 @@ COPY . .
 # Only the variables a caller passed are set for the build step; none is set by default.
 RUN env ${TEST_BUILD_MODE:+AUTH_MODE=$TEST_BUILD_MODE} ${TEST_BUILD_ENVIRONMENT:+APP_ENV=$TEST_BUILD_ENVIRONMENT} ${TEST_BUILD_ORIGIN:+PUBLIC_ORIGIN=$TEST_BUILD_ORIGIN} ${TEST_BUILD_BACKEND:+BACKEND_URL=$TEST_BUILD_BACKEND} npm run build
 
-FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS runtime
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
 COPY --from=build /app/.next/standalone ./

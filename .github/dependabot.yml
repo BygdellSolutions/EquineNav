@@ -29,12 +29,12 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    ignore:
-      # Its database schema is vendored in an Alembic migration: an upgrade needs a hand-written migration.
-      - dependency-name: procrastinate
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+        # Its database schema is vendored in an Alembic migration, so it gets its own pull request: a test fails until
+        # the matching migration is written.
+        exclude-patterns: [procrastinate]
 
   # Base images. A language version change is a decision, not an update; uv is pinned together with ci.yml.
   # Daily (weekdays) with a short wait: base images get no security pull requests, so this is how their fixes arrive.

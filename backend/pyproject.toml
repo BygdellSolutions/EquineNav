@@ -14,14 +14,14 @@ dependencies = [
     "pillow>=13.0.0",
     "argon2-cffi>=25.1.0",
     "tzdata>=2026.4",
-    "procrastinate==3.10.0",
+    "procrastinate==3.12.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest",
     "httpx",
-    "pypdf>=6.19.0",
+    "pypdf>=7.4.2",
 ]
 
 [tool.pytest.ini_options]

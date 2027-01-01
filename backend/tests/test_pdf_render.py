@@ -60,8 +60,8 @@ def test_totals_and_the_vat_breakdown_are_printed_exactly_once_each():
     for label in ("Net total (SEK)", "VAT total (SEK)", "Gross total (SEK)", "VAT rate (%)"):
         assert text.count(label) == 1, label
     assert text.count("1 168.50") == 2  # the gross total, and the same stored figure as the amount due
-    rows = [row for row in text.splitlines() if row.strip() in ("6", "25")]
-    assert rows  # both rates were printed in the breakdown
+    for row in ("6 100.00 6.00", "25 850.00 212.50"):  # both rates of the breakdown, each with its own figures
+        assert [printed.strip() for printed in text.splitlines()].count(row) == 1, row
 
 
 def test_the_empty_invoice_says_so_and_still_prints_totals():

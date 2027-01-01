@@ -104,7 +104,7 @@ REQUIRED_FUNCTIONS = {
     "assign_record_number",
     "horse_journal_entries_final_immutable",
     "horse_journal_corrections_append_only",
-    "procrastinate_defer_jobs_v1", "procrastinate_defer_periodic_job_v2", "procrastinate_fetch_job_v2", "procrastinate_finish_job_v1",
+    "procrastinate_defer_jobs_v2", "procrastinate_defer_periodic_job_v3", "procrastinate_fetch_job_v2", "procrastinate_finish_job_v1",
     "procrastinate_cancel_job_v1", "procrastinate_retry_job_v1", "procrastinate_retry_job_v2", "procrastinate_notify_queue_job_inserted_v1",
     "procrastinate_notify_queue_abort_job_v1", "procrastinate_trigger_function_status_events_insert_v1",
     "procrastinate_trigger_function_status_events_update_v1", "procrastinate_trigger_function_scheduled_events_v1",

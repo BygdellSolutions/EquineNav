@@ -161,7 +161,7 @@ def set_starting_number(
     if _switch(db, ctx, subject_type, subject_id) is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Switch the loyalty card on first")
     if payload.starting > rule.visits:
-        reference_error(("starting",), f"At most {rule.visits}, the number of visits on the card", "loyalty.starting_too_high")
+        reference_error(("starting",), f"At most {rule.visits}, the number of services needed on the card", "loyalty.starting_too_high")
     start = _starts(db, ctx, subject_type, subject_id).get(item_id)
     if payload.starting == (start.stamps if start else 0):
         return _cards(db, ctx, subject_type, subject_id)  # nothing typed anew: saving it again must not restart the count

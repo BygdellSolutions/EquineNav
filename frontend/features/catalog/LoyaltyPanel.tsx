@@ -17,14 +17,14 @@ import { useLanguage } from "@/lib/i18n/language";
 
 const CONTROLS = ["visits", "percent"] as const;
 
-/** A service's loyalty card as it reads in a list or on the item: "After 6: 50 %", or No. */
+/** A service's loyalty card as it reads in a list or on the item: "6 services, then 50 %", or No. */
 export function LoyaltyBadge({ rule }: { rule: LoyaltyRule | null }) {
   const t = CATALOG[useLanguage()].loyalty;
   if (rule === null) return <YesNo yes={false} />;
   return <span className="badge tone-success">{t.rule(rule.visits, trimQuantity(rule.percent))}</span>;
 }
 
-/** "After N visits, the next one is X % off" for one service. Horses are switched on one by one on their own pages. */
+/** "After N of this service, the next one is X % off" for one service. Horses are switched on one by one on their own pages. */
 export function LoyaltyPanel({ itemId, rule, canManage }: { itemId: string; rule: LoyaltyRule | null; canManage: boolean }) {
   const t = CATALOG[useLanguage()].loyalty;
   const orgId = useOrgId();
@@ -34,6 +34,11 @@ export function LoyaltyPanel({ itemId, rule, canManage }: { itemId: string; rule
   const [visits, setVisits] = useState(rule === null ? "" : String(rule.visits));
   const [percent, setPercent] = useState(rule === null ? "" : trimQuantity(rule.percent));
   const problems = problemsFrom(error, CONTROLS);
+  // Only for values the server would accept, so the sentence is never about half-typed input.
+  // A count of services, not money.
+  // eslint-disable-next-line no-restricted-syntax
+  const count = /^[1-9]\d{0,2}$/.test(visits) ? Number(visits) : null;
+  const example = count !== null && /^\d{1,3}([.,]\d{1,2})?$/.test(percent) ? t.example(count, percent) : null;
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -63,6 +68,11 @@ export function LoyaltyPanel({ itemId, rule, canManage }: { itemId: string; rule
         <>
           <TextField label={t.visits} name="visits" value={visits} onChange={setVisits} error={problems.byField.visits} inputMode="decimal" autoComplete="off" />
           <DecimalField label={t.percent} name="percent" value={percent} onChange={setPercent} error={problems.byField.percent} />
+          {example && (
+            <p className="text-sm" data-testid="loyalty-example">
+              {example}
+            </p>
+          )}
         </>
       )}
       <ErrorSummary messages={problems.general} />

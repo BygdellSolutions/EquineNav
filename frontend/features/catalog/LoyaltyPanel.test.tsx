@@ -32,17 +32,31 @@ describe("the loyalty card of a service", () => {
   it("is switched on with a number of visits and a discount, sent as typed", async () => {
     mount(<LoyaltyPanel itemId={ITEM} rule={null} canManage />);
     await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.type(screen.getByLabelText("Visits before the reward"), "6");
-    await userEvent.type(screen.getByLabelText("Discount on the next visit (%)"), "12,5");
+    await userEvent.type(screen.getByLabelText("Services needed for the discount"), "6");
+    await userEvent.type(screen.getByLabelText("Discount (%)"), "12,5");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(mocked).toHaveBeenCalledWith(ORG, `/loyalty/rules/${ITEM}`, { method: "POST", body: { visits: "6", percent: "12,5" } });
     expect(router.refresh).toHaveBeenCalled();
   });
 
+  it("spells out which service is discounted, following what is typed", async () => {
+    mount(<LoyaltyPanel itemId={ITEM} rule={null} canManage />);
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(screen.queryByTestId("loyalty-example")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Services needed for the discount"), "6");
+    await userEvent.type(screen.getByLabelText("Discount (%)"), "12,5");
+    expect(screen.getByTestId("loyalty-example")).toHaveTextContent("Services 1–6 count. Service 7 gets 12,5 % off, then the card starts over.");
+    await userEvent.clear(screen.getByLabelText("Services needed for the discount"));
+    await userEvent.type(screen.getByLabelText("Services needed for the discount"), "1");
+    expect(screen.getByTestId("loyalty-example")).toHaveTextContent("Service 1 counts. Service 2 gets 12,5 % off");
+    await userEvent.type(screen.getByLabelText("Services needed for the discount"), ".5");
+    expect(screen.queryByTestId("loyalty-example")).toBeNull();
+  });
+
   it("is switched off by removing the rule", async () => {
     mount(<LoyaltyPanel itemId={ITEM} rule={RULE} canManage />);
-    expect(screen.getByLabelText("Visits before the reward")).toHaveValue("6");
-    expect(screen.getByLabelText("Discount on the next visit (%)")).toHaveValue("50");
+    expect(screen.getByLabelText("Services needed for the discount")).toHaveValue("6");
+    expect(screen.getByLabelText("Discount (%)")).toHaveValue("50");
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(mocked).toHaveBeenCalledWith(ORG, `/loyalty/rules/${ITEM}`, { method: "DELETE" });
@@ -52,7 +66,7 @@ describe("the loyalty card of a service", () => {
     mount(<LoyaltyPanel itemId={ITEM} rule={RULE} canManage={false} />);
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByTestId("loyalty-rule")).toHaveTextContent("After 6: 50 %");
+    expect(screen.getByTestId("loyalty-rule")).toHaveTextContent("6 services, then 50 %");
   });
 
   it("shows as a badge, or No without one", () => {
@@ -62,7 +76,7 @@ describe("the loyalty card of a service", () => {
         <LoyaltyBadge rule={null} />
       </>,
     );
-    expect(screen.getByText("After 6: 50 %")).toHaveClass("tone-success");
+    expect(screen.getByText("6 services, then 50 %")).toHaveClass("tone-success");
     expect(screen.getByText("No")).toBeInTheDocument();
   });
 
@@ -83,7 +97,7 @@ describe("the loyalty card of a service", () => {
       />
     );
     const service = mount(dialogs(RULE));
-    expect(screen.getByTestId("open-loyalty")).toHaveTextContent("Loyalty card (After 6: 50 %)");
+    expect(screen.getByTestId("open-loyalty")).toHaveTextContent("Loyalty card (6 services, then 50 %)");
     service.unmount();
     mount(dialogs(undefined)); // a product has no loyalty card at all
     expect(screen.queryByTestId("open-loyalty")).toBeNull();

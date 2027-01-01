@@ -84,7 +84,7 @@ test("an owner sets up a card, switches it on for a horse, and the third visit i
   await expect(page.getByTestId("loyalty-progress")).toContainText("av 6");
   await shot("6-horse-sv");
   await page.goto(`/o/${world.orgId}/catalog`);
-  await expect(page.getByTestId("item-loyalty")).toContainText("Efter 6");
+  await expect(page.getByTestId("item-loyalty")).toContainText("6 tjänster");
   await expect(page.getByTestId("item-loyalty")).toBeVisible(); // past the loading skeleton
   await shot("7-catalog-sv");
 });

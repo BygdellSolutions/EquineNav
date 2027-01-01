@@ -38,7 +38,7 @@ def _raised_messages() -> dict[str, str]:
             if not isinstance(node, ast.Call):
                 continue
             called = getattr(node.func, "id", getattr(node.func, "attr", ""))
-            raising = called.endswith(("Error", "Exception", "Refused", "Conflict", "Problem", "conflict", "_invalid", "unprocessable", "NotAllowed"))
+            raising = called.endswith(("Error", "Exception", "Refused", "Conflict", "Problem", "conflict", "_invalid", "_error", "unprocessable", "NotAllowed"))
             values = [*node.args, *(k.value for k in node.keywords)] if raising else [k.value for k in node.keywords if k.arg in ("detail", "message")]
             for value in values:
                 text = _text(value)
@@ -49,6 +49,7 @@ def _raised_messages() -> dict[str, str]:
 
 # Raised for programmers or operators, never answered to a screen.
 NOT_SHOWN = {
+    "subject_type and subject_id go together",  # only a hand-made request
     "unknown queue {}", "the limit cannot be negative", "could not find a free ticket reference",
     "organization_id is derived from the tenant context", "organization_id of a tenant-owned record cannot be changed",
     "unknown definition flag {}", "invoice filter {}: values without a label {}, labels without a value {}",

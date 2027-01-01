@@ -56,16 +56,16 @@ describe("the loyalty card of a horse", () => {
     mount(on);
     expect(screen.getByTestId("loyalty-card")).toHaveTextContent("Massage");
     expect(screen.getByTestId("loyalty-progress")).toHaveTextContent("4 of 6");
-    const starting = screen.getByLabelText("Visits already made (from a paper card)");
+    const starting = screen.getByLabelText("Services already done (from a paper card)");
     await userEvent.clear(starting);
     await userEvent.type(starting, "3");
     await userEvent.click(screen.getByRole("button", { name: "Save number" }));
     expect(mocked).toHaveBeenCalledWith(ORG, `/loyalty/subjects/horse/${HORSE}/items/${ITEM}`, { method: "POST", body: { starting: "3" } });
   });
 
-  it("says when the next visit is rewarded", () => {
+  it("says when the next service is rewarded", () => {
     mount({ enabled: true, cards: [{ ...card, stamps: 6, reward_waiting: true }] });
-    expect(screen.getByTestId("loyalty-progress")).toHaveTextContent("Next visit: 50 %");
+    expect(screen.getByTestId("loyalty-progress")).toHaveTextContent("Next service: 50 % off");
   });
 
   it("is only read by someone who may not manage it", () => {

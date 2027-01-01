@@ -46,3 +46,9 @@ describe("the baseline security headers", () => {
     }
   });
 });
+
+describe("the image optimizer", () => {
+  it("is off: /_next/image answers 404", () => {
+    expect(nextConfig.images?.unoptimized).toBe(true);
+  });
+});

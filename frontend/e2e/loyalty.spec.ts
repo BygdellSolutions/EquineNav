@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-import { addLine, bffUrl, createCustomer, createHorse, createItem, createTransaction, createWorld, lifecycle, signIn, type World } from "./support";
+import { addLine, bffUrl, createCustomer, createHorse, createInvoiceApi, createItem, createTransaction, createWorld, issueInvoiceApi, lifecycle, signIn, type World } from "./support";
 
 /**
  * The loyalty card as a person meets it: after 6 massages the next one is half price. Bob already has 4 on a paper card,
@@ -94,4 +94,42 @@ test("an owner sets up a card, switches it on for a horse, and the third visit i
   await expect(page.getByTestId("item-loyalty")).toContainText("6 tjänster");
   await expect(page.getByTestId("item-loyalty")).toBeVisible(); // past the loading skeleton
   await shot("7-catalog-sv");
+});
+
+test("an overdue customer is warned about on the reward line, and the reward can be held and used again", async ({ page, context }, info) => {
+  world = createWorld({ label: "Loyalty overdue" });
+  await signIn(context, world.email);
+  const massage = await createItem(context, world.orgId, { name: "Massage", price_ex_vat: "300.00" });
+  const anna = await createCustomer(context, world.orgId, "Anna Andersson");
+  const bob = await createHorse(context, world.orgId, { name: "Bob", owner_customer_id: anna.id });
+  const post = async (path: string, data: object) => {
+    const response = await context.request.post(bffUrl(world.orgId, path), { data });
+    expect(response.ok(), await response.text()).toBe(true);
+  };
+  await post(`/loyalty/rules/${massage.id}`, { visits: "6", percent: "50" });
+  await post(`/loyalty/subjects/horse/${bob.id}`, { enabled: true });
+  await post(`/loyalty/subjects/horse/${bob.id}/items/${massage.id}`, { starting: "6" });
+
+  // Anna owes money on an invoice whose date to pay by has passed.
+  const old = await createTransaction(context, world.orgId, { billing_customer_id: anna.id });
+  await addLine(context, world.orgId, old.id, { kind: "standard", description: "Old visit", unit: "pcs", quantity: "1", unit_price_ex_vat: "100.00", vat_rate: "25" });
+  await lifecycle(context, world.orgId, old.id, "complete");
+  await issueInvoiceApi(context, world.orgId, await createInvoiceApi(context, world.orgId, [old.id], { invoice_date: "2026-10-01", due_date: "2026-10-02" }));
+
+  const tx = await createTransaction(context, world.orgId, { billing_customer_id: anna.id });
+  await addLine(context, world.orgId, tx.id, { kind: "service", item_id: massage.id, quantity: "1", subject_type: "horse", subject_id: bob.id });
+  await page.goto(`/o/${world.orgId}/transactions/${tx.id}`);
+  const price = page.getByTestId("line-price");
+  await expect(price).toContainText("150.00");
+  await expect(page.getByTestId("loyalty-warning")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("1-warning.png"), fullPage: true });
+
+  await page.getByTestId("loyalty-warning").getByRole("button").click();
+  await expect(page.getByTestId("loyalty-held")).toBeVisible();
+  await expect(price).toContainText("300.00");
+  await page.screenshot({ path: info.outputPath("2-held.png"), fullPage: true });
+
+  await page.getByTestId("loyalty-held").getByRole("button").click();
+  await expect(price).toContainText("150.00");
+  await expect(page.getByTestId("loyalty-warning")).toBeVisible();
 });

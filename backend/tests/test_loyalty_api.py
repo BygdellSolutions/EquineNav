@@ -142,3 +142,15 @@ def test_a_list_gets_the_cards_of_the_switched_on_horses_only(client: TestClient
 
     assert [(row["subject_id"], [(card["stamps"], card["visits"]) for card in row["cards"]]) for row in found] == [(str(w.horse.id), [(4, 6)])]
     assert ok(client.get("/api/loyalty/subjects/horse", headers=w.headers)) == []
+
+
+def test_zero_is_a_number_to_save_for_a_horse_starting_from_scratch(client: TestClient, db_session: Session):
+    w = world(db_session)
+    ok(client.post(rule_url(w.massage), json={"visits": 6, "percent": "50"}, headers=w.headers))
+    ok(client.post(card_url(w.horse), json={"enabled": True}, headers=w.headers))
+    start_url = f"{card_url(w.horse)}/items/{w.massage.id}"
+
+    card = ok(client.post(start_url, json={"starting": 0}, headers=w.headers))["cards"][0]
+
+    assert (card["starting"], card["starting_saved"], card["stamps"]) == (0, True, 0)
+    assert client.post(start_url, json={"starting": 4}, headers=w.headers).status_code == 409  # saved once, zero too

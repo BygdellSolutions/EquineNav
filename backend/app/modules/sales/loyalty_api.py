@@ -169,17 +169,20 @@ def set_starting_number(
     rule = _rule(db, ctx, item_id)
     if rule is None:
         raise _not_found()
-    if _switch(db, ctx, subject_type, subject_id) is None:
+    switch = _switch(db, ctx, subject_type, subject_id)
+    if switch is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Switch the loyalty card on first")
     if payload.starting > rule.visits:
         reference_error(("starting",), f"At most {rule.visits}, the number of services needed on the card", "loyalty.starting_too_high")
     start = _starts(db, ctx, subject_type, subject_id).get(item_id)
-    if payload.starting == (start.stamps if start else 0):
-        return _cards(db, ctx, subject_type, subject_id)  # nothing typed anew: saving it again must not restart the count
     if start is not None:
+        if payload.starting == start.stamps:
+            return _cards(db, ctx, subject_type, subject_id)  # a repeated click must not restart the count
         # Typing again would overwrite what the system has counted since.
         raise HTTPException(status.HTTP_409_CONFLICT, detail="The number from the paper card has already been saved")
-    start = create_scoped(db, ctx, LoyaltyStart, subject_type=subject_type, subject_id=subject_id, item_id=item_id, stamps=payload.starting, set_at=clock.utcnow())
+    # Zero carries nothing over, so counting goes on from the switch instead of restarting here.
+    set_at = clock.utcnow() if payload.starting else switch.enabled_at
+    start = create_scoped(db, ctx, LoyaltyStart, subject_type=subject_type, subject_id=subject_id, item_id=item_id, stamps=payload.starting, set_at=set_at)
     audit.created(db, ctx, start, CARD, context=(subject_type, subject_id))
     loyalty.refresh(db, ctx, {(subject_type, subject_id, item_id)})
     db.commit()

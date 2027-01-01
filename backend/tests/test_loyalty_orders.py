@@ -332,7 +332,7 @@ def test_saving_the_same_starting_number_keeps_the_stamps(w):
     assert stamps(w) == 6
     switch(w, w.kalle)
     done(w, 3, horse=w.kalle)
-    start_at(w, w.kalle, 0)  # the field shows 0 when nothing was typed
+    start_at(w, w.kalle, 0)  # "nothing on paper": saved, without wiping what is already counted
     assert stamps(w, w.kalle) == 1
 
 

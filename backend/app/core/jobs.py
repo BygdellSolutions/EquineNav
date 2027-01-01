@@ -26,9 +26,9 @@ from app.models.job_effect import JobEffect
 QUEUES = ("maintenance", "pdf", "bulk", "email")
 
 _DEFER = text(
-    "SELECT (procrastinate_defer_jobs_v1(ARRAY[ROW(CAST(:queue AS varchar), CAST(:task AS varchar), CAST(:priority AS integer), "
-    "CAST(:lock AS text), CAST(:queueing_lock AS text), CAST(:args AS jsonb), CAST(:scheduled_at AS timestamptz))"
-    "::procrastinate_job_to_defer_v1]))[1]"
+    "SELECT (procrastinate_defer_jobs_v2(ARRAY[ROW(CAST(:queue AS varchar), CAST(:task AS varchar), CAST(:priority AS integer), "
+    "CAST(:lock AS text), CAST(:queueing_lock AS text), CAST(:args AS jsonb), CAST(:scheduled_at AS timestamptz), "
+    "CAST('ordered' AS procrastinate_lock_mode))::procrastinate_job_to_defer_v2]))[1]"
 )
 
 

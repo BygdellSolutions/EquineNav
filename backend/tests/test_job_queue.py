@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import uuid
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -118,3 +119,27 @@ def test_a_worker_that_dies_after_the_effect_does_not_apply_it_twice(key):
     with SessionLocal() as db:
         db.execute(text("DELETE FROM procrastinate_jobs WHERE queueing_lock = :k"), {"k": f"{key}-r"})
         db.commit()
+
+
+def test_the_queue_tables_and_functions_match_the_installed_library():
+    """Our migrations carry a frozen copy of the library's schema: a library upgrade without its migration fails here."""
+    shape = text(
+        "SELECT 'column ' || table_name || '.' || column_name || ' ' || udt_name FROM information_schema.columns "
+        "WHERE table_schema = :s AND table_name LIKE 'procrastinate%' "
+        "UNION ALL SELECT 'function ' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ') ' "
+        "|| regexp_replace(p.prosrc, '--[^\\n]*|\\s+', '', 'g') "
+        "FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = :s AND p.proname LIKE 'procrastinate%' "
+        "UNION ALL SELECT 'index ' || indexname FROM pg_indexes WHERE schemaname = :s AND tablename LIKE 'procrastinate%' "
+        "UNION ALL SELECT 'trigger ' || tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+        "WHERE c.relnamespace = CAST(:s AS regnamespace) AND c.relname LIKE 'procrastinate%' AND NOT tgisinternal"
+    )
+    schema = files("procrastinate").joinpath("sql/schema.sql").read_text(encoding="utf-8")
+    with SessionLocal() as db:  # never committed: the probe schema disappears with the transaction
+        db.execute(text("SET LOCAL search_path = public"))
+        ours = set(db.scalars(shape, {"s": "public"}))
+        db.execute(text("CREATE SCHEMA queue_probe"))
+        db.execute(text("SET LOCAL search_path = queue_probe"))
+        db.connection().connection.driver_connection.execute(schema)
+        theirs = set(db.scalars(shape, {"s": "queue_probe"}))
+        db.rollback()
+    assert ours == theirs

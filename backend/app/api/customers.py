@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query, Response, status
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,7 +12,8 @@ from app.core.db import get_db
 from app.core.query import commit_and_refresh, contains_pattern, delete_or_409, number_matches
 from app.core.tenant import TenantContext, get_tenant_context
 from app.core.tenant_scope import create_scoped, get_scoped_or_404, scoped_select
-from app.models import Customer, Role
+from app.models import Customer, Organization, Role
+from app.models.customer import WALK_IN_NAMES
 from app.schemas.customer import CustomerCreate, CustomerRead, CustomerUpdate
 
 router = APIRouter(prefix="/api/customers", tags=["customers"])
@@ -53,9 +54,10 @@ def walk_in_customer(ctx: TenantContext = Depends(record_writer), db: Session = 
     found = db.scalar(scoped_select(Customer, ctx).where(Customer.walk_in.is_(True)))
     if found is not None:
         return found
+    language = db.scalar(select(Organization.default_language).where(Organization.id == ctx.organization_id))
     try:
         with db.begin_nested():
-            customer = create_scoped(db, ctx, Customer, customer_type="person", name="Walk-in customer", walk_in=True)
+            customer = create_scoped(db, ctx, Customer, customer_type="person", name=WALK_IN_NAMES[language], walk_in=True)
             audit.created(db, ctx, customer, "customer")
     except IntegrityError:
         found = db.scalar(scoped_select(Customer, ctx).where(Customer.walk_in.is_(True)))

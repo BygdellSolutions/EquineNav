@@ -16,7 +16,9 @@ from sqlalchemy.orm import Session
 
 from app.core import history_access
 from app.core.db import get_db
+from app.core.language import screen_language
 from app.core.tenant import TenantContext, get_tenant_context
+from app.core.translate import translate_recorded
 from app.models import AuditEvent, User
 
 router = APIRouter(prefix="/api/history", tags=["history"])
@@ -67,16 +69,20 @@ def read_history(
         .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
         .limit(MAX_EVENTS)
     ).all()
+    language = screen_language(db, ctx.organization_id)
     people: dict[uuid.UUID, Person] = {}
     events = []
     for event, user in rows:
         actor = None
         if user is not None:
             actor = people.setdefault(user.id, Person(id=user.id, name=user.name))
+        changes = event.changes
+        if event.action.startswith("return_"):  # these hold a sentence the system wrote
+            changes = {key: {**change, "to": translate_recorded(change["to"], language)} for key, change in changes.items()}
         events.append(
             HistoryEvent(
                 id=event.id, occurred_at=event.occurred_at, actor=actor, entity_type=event.entity_type,
-                entity_id=event.entity_id, action=event.action, changes=event.changes,
+                entity_id=event.entity_id, action=event.action, changes=changes,
             )
         )
     return History(events=events, people=list(people.values()))

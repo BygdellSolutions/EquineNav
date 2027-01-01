@@ -32,6 +32,9 @@ SV: dict[str, str] = {
     "Someone asked to reset the password of your account.\n\nChoose a new password here:\n{}\n\nThe link works once, for {} minutes.\nIf you did not ask for this, you can ignore this email: your password has not changed.":
         "Någon har bett att få återställa lösenordet till ditt konto.\n\nVälj ett nytt lösenord här:\n{}\n\nLänken fungerar en gång och gäller i {} minuter.\nOm du inte har bett om detta kan du bortse från mejlet: ditt lösenord är oförändrat.",
     "Your password was changed": "Ditt lösenord har bytts",
+    "We got your message [{}]": "Vi har fått ditt meddelande [{}]",
+    "Thank you for writing to support. Your ticket number is {}.\n\nWe will answer by email. If you write to us again about this, keep the ticket number in the subject.\n\nIf you did not send this message, you can ignore this email.":
+        "Tack för att du har skrivit till supporten. Ditt ärendenummer är {}.\n\nVi svarar med e-post. Om du skriver till oss igen om samma sak, behåll ärendenumret i ämnesraden.\n\nOm du inte har skickat meddelandet kan du bortse från det här mejlet.",
     "The password of your account was just changed.\n\nIf this was not you, use \"Forgot password?\" on the sign-in page at once and contact support.":
         "Lösenordet till ditt konto har just bytts.\n\nOm det inte var du, använd ”Glömt lösenordet?” på inloggningssidan direkt och kontakta supporten.",
     "That code is not correct.": "Koden är fel.",
@@ -368,6 +371,37 @@ SV: dict[str, str] = {
     "List should have at most {} items after validation, not {}": "Listan får ha högst {} rader",
     "value is not a valid email address: {}": "Ange en giltig e-postadress",
 }
+
+# Sentences the system writes into records that are never changed afterwards (stock movements, return logs, history). They are
+# stored in English and put in the organization's language when read. Only these, and only whole: translate() must not be used
+# on a stored note, which may hold a person's own words.
+_RECORDED = [
+    (re.compile(english, re.DOTALL), swedish)
+    for english, swedish in (
+        (r"Order reopened", "Ordern öppnades igen"),
+        (r"Order cancelled", "Ordern annullerades"),
+        (r"Backorder fulfilled", "Restorder levererad"),
+        (r"Credit note ([^\s:]+)(: .*)?", r"Kreditfaktura \1\2"),
+        (r"Return: (.*)", r"Retur: \1"),
+        (r"Follow up on (\S+) \(was (\S+)\)", r"Följ upp \1 (tidigare \2)"),
+        (r"Return opened: (.*)", r"Retur öppnad: \1"),
+        (r"Goods received", "Varorna mottagna"),
+        (r"Goods received and returned to stock", "Varorna mottagna och återlagda i lager"),
+        (r"Return approved: to be credited", "Returen godkänd: ska krediteras"),
+        (r"Return rejected: (.*)", r"Retur avvisad: \1"),
+    )
+]
+
+
+def translate_recorded(text: str, language: str) -> str:
+    """A stored system sentence in `language`; anything else is returned as it is."""
+    if language == "sv":
+        for pattern, swedish in _RECORDED:
+            found = pattern.fullmatch(text)
+            if found:
+                return found.expand(swedish)
+    return text
+
 
 # A sentence with values, as a pattern. The most specific (longest) first, so that a general one never takes its place.
 _TEMPLATES = [

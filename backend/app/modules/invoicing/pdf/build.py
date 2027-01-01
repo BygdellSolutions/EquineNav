@@ -15,27 +15,23 @@ from app.modules.invoicing.pdf.document import PdfCredit, PdfDocument, PdfRemind
 from app.modules.invoicing.pdf.format import money, trimmed
 from app.modules.invoicing.pdf.labels import decimal_separator, labels
 
-GONE = "(no longer existed)"
-YES, NO = "Yes", "No"
-
-
 def _text(value: Any) -> str:
     return clean_text("" if value is None else str(value))
 
 
-def field_text(entry: dict[str, Any]) -> str:
+def field_text(entry: dict[str, Any], words: dict[str, str]) -> str:
     """The text of one stored custom-field value. Generic: it depends on the field's TYPE only."""
     kind = entry.get("field_type")
     if kind == "boolean":
-        return YES if entry.get("value") is True else NO if entry.get("value") is False else ""
+        return words["yes"] if entry.get("value") is True else words["no"] if entry.get("value") is False else ""
     if kind in ("select", "reference"):
-        return GONE if entry.get("missing") else _text(entry.get("display"))
+        return words["gone"] if entry.get("missing") else _text(entry.get("display"))
     display = entry.get("display")
     return _text(display if display is not None else entry.get("value"))
 
 
-def _fields(entries: list[dict[str, Any]]) -> tuple[PdfField, ...]:
-    return tuple(PdfField(label=_text(entry.get("label")), text=field_text(entry)) for entry in entries)
+def _fields(entries: list[dict[str, Any]], words: dict[str, str]) -> tuple[PdfField, ...]:
+    return tuple(PdfField(label=_text(entry.get("label")), text=field_text(entry, words)) for entry in entries)
 
 
 def _party(snapshot: dict[str, Any], *, prefer_legal_name: bool, words: dict[str, str]) -> PdfParty:
@@ -168,7 +164,7 @@ def document_from_invoice(invoice: Any, logo: bytes | None = None) -> PdfDocumen
         sources=tuple(PdfSource(
                 date=_text(source["transaction_date"]),
                 number=str(source["transaction_number"]) if source.get("transaction_number") is not None else None,
-                fields=_fields(source["fields"]),
+                fields=_fields(source["fields"], words),
             ) for source in data["transactions"]),
         lines=tuple(
             PdfLine(
@@ -181,7 +177,7 @@ def document_from_invoice(invoice: Any, logo: bytes | None = None) -> PdfDocumen
                 net=_text(line["net_amount"]),
                 vat=_text(line["vat_amount"]),
                 gross=_text(line["gross_amount"]),
-                fields=_fields(line["fields"]),
+                fields=_fields(line["fields"], words),
                 notes=_notes(line, words, separator),
             )
             for line in data["lines"]

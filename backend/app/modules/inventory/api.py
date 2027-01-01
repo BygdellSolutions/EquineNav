@@ -11,9 +11,11 @@ from app.core import audit, clock
 from app.core.authz import record_writer
 from app.core.db import get_db
 from app.core.entity_registry import registry
+from app.core.language import screen_language
 from app.core.query import contains_pattern
 from app.core.tenant import TenantContext, get_tenant_context
 from app.core.tenant_scope import get_scoped, get_scoped_or_404, reference_error
+from app.core.translate import translate_recorded
 from app.models import Customer, Item, ItemType, Supplier, User
 from app.modules.inventory import service
 from app.modules.inventory.models import IncomingStock, LineFulfillment, MovementReason, StockMovement
@@ -500,9 +502,16 @@ def _stock_read(db: Session, ctx: TenantContext, item: Item) -> StockRead:
         .order_by(StockMovement.sequence.desc())
         .limit(MOVEMENTS_SHOWN)
     ).all()
+    language = screen_language(db, ctx.organization_id)
+    system = (MovementReason.DELIVERY, MovementReason.RETURN)  # the others carry a person's own note
+
+    def read(movement: StockMovement, name: str | None) -> StockMovementRead:
+        note = translate_recorded(movement.note, language) if movement.note and movement.reason in system else movement.note
+        return StockMovementRead.model_validate(movement).model_copy(update={"created_by_name": name, "note": note})
+
     return StockRead(
         item_id=item.id,
         track_stock=item.track_stock,
         on_hand=service.on_hand(db, ctx.organization_id, [item.id])[item.id],
-        movements=[StockMovementRead.model_validate(movement).model_copy(update={"created_by_name": name}) for movement, name in rows],
+        movements=[read(movement, name) for movement, name in rows],
     )

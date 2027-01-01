@@ -21,6 +21,7 @@ from app.core import email as mail
 from app.core.auth import get_current_user
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.error_language import request_language
 from app.core.security_events import client_source
 from app.models import User
 from app.models.support_ticket import MAX_MESSAGE
@@ -76,5 +77,5 @@ def send_message(
     name = user.name if user else (payload.name or None)
     email = user.email if user else payload.email
     ticket = support.create_ticket(db, name=name, email=email, message=payload.message, user=user, source=source)
-    support.deliver(db, ticket)
+    support.deliver(db, ticket, request_language(request))
     return SupportReceipt(reference=ticket.reference)

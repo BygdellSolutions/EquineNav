@@ -408,7 +408,7 @@ def _violated(error: IntegrityError) -> str | None:
     return getattr(diag, "constraint_name", None)
 
 
-def _service_snapshots(db: Session, ctx: TenantContext, lines: list[TransactionLine]) -> dict[uuid.UUID, dict[str, Any]]:
+def service_snapshots(db: Session, ctx: TenantContext, lines: list[TransactionLine]) -> dict[uuid.UUID, dict[str, Any]]:
     """What an invoice shows of each service line, as it reads at invoicing (never resolved again): when, by whom
     and for whom, in words. The subject's label comes from the registry (Invoicing does not know what it is)."""
     service_lines = [line for line in lines if line.kind == "service"]
@@ -446,7 +446,7 @@ def _insert_children(
 ) -> None:
     """Sources, lines (whole lines copied verbatim, delivered parts priced the same way) and the stored VAT
     breakdown of a new invoice. Only orders with something to invoice are sources."""
-    services = _service_snapshots(db, ctx, [part.line for parts in parts_of.values() for part in parts])
+    services = service_snapshots(db, ctx, [part.line for parts in parts_of.values() for part in parts])
     position = 0
     for index, source in enumerate([t for t in ordered if parts_of.get(t.id)], start=1):
         # The unique key on the source is checked here, when the link row is flushed.

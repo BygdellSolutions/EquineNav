@@ -17,8 +17,10 @@ from sqlalchemy.orm import Session
 
 from app.core import audit, clock
 from app.core.entity_registry import registry
+from app.core.language import screen_language
 from app.core.tenant import TenantContext
 from app.core.tenant_scope import get_scoped_or_404, reference_error, scoped_select
+from app.core.translate import translate_recorded
 from app.models import User
 from app.modules.invoicing.credits import credited_quantities
 from app.modules.invoicing.models import (
@@ -209,6 +211,8 @@ def list_returns(db: Session, ctx: TenantContext, invoice_id: uuid.UUID) -> list
             .order_by(InvoiceReturnEvent.created_at, InvoiceReturnEvent.id)
         )
     )
+    language = screen_language(db, ctx.organization_id)
+    system = ("follow_up", "credited")  # the other steps carry a person's own note
     return [
         ReturnRead(
             id=case.id,
@@ -224,7 +228,7 @@ def list_returns(db: Session, ctx: TenantContext, invoice_id: uuid.UUID) -> list
                 if row.return_id == case.id
             ],
             events=[
-                ReturnEventRead(kind=event.kind, note=event.note, created_at=event.created_at, created_by_name=name) for event, name in events if event.return_id == case.id
+                ReturnEventRead(kind=event.kind, note=translate_recorded(event.note, language) if event.note and event.kind in system else event.note, created_at=event.created_at, created_by_name=name) for event, name in events if event.return_id == case.id
             ],
         )
         for case in cases

@@ -4,7 +4,8 @@ import uuid
 
 import pytest
 
-from app.modules.invoicing.pdf.build import GONE, NO, YES, document_from_invoice, field_text
+from app.modules.invoicing.pdf.labels import labels
+from app.modules.invoicing.pdf.build import document_from_invoice, field_text
 from app.modules.invoicing.pdf.document import canonical_json, source_sha256
 
 DEFINITION = str(uuid.uuid4())
@@ -92,18 +93,18 @@ def test_source_dates_and_both_field_levels_are_kept_in_order():
         (entry("text", value="plain", display="shown"), "shown"),
         (entry("number", value="12.5", display="12.5"), "12.5"),
         (entry("date", value="2026-10-01", display="2026-10-01"), "2026-10-01"),
-        (entry("boolean", value=True, display="Yes"), YES),
-        (entry("boolean", value=False, display="No"), NO),
+        (entry("boolean", value=True, display="Yes"), "Yes"),
+        (entry("boolean", value=False, display="No"), "No"),
         (entry("boolean", value=None, display=None), ""),
         (entry("select", value="opt", display="Therapy"), "Therapy"),
         (entry("reference", value="id", display="Anna Andersson"), "Anna Andersson"),
-        (entry("reference", value="id", display=None, missing=True), GONE),
-        (entry("select", value="id", display=None, missing=True), GONE),
+        (entry("reference", value="id", display=None, missing=True), "(no longer existed)"),
+        (entry("select", value="id", display=None, missing=True), "(no longer existed)"),
         (entry("text", value=None, display=None), ""),
     ],
 )
 def test_a_field_becomes_the_text_its_type_says(stored_entry, expected):
-    assert field_text(stored_entry) == expected
+    assert field_text(stored_entry, labels("en")) == expected
 
 
 def test_a_reference_that_no_longer_exists_says_so_in_the_document():

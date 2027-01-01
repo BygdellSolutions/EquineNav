@@ -5,6 +5,8 @@ import { attachmentHeader, DEFAULT_PDF_NAME, pdfFilename } from "@/lib/pdf-filen
 describe("pdfFilename", () => {
   it.each([
     ['attachment; filename="invoice-7.pdf"', "invoice-7.pdf"],
+    ['attachment; filename="kvitto-1001.pdf"', "kvitto-1001.pdf"],
+    ["attachment; filename=\"paminnelse-7.pdf\"; filename*=UTF-8''p%C3%A5minnelse-7.pdf", "påminnelse-7.pdf"],
     ['attachment; filename="Journal entry no. 2 - Blixten.pdf"', "Journal entry no. 2 - Blixten.pdf"],
     ["attachment; filename=\"Journalanteckning nr 2 - Alvan.pdf\"; filename*=UTF-8''Journalanteckning%20nr%202%20-%20%C3%84lvan.pdf", "Journalanteckning nr 2 - Älvan.pdf"],
   ])("accepts %j", (given, expected) => {

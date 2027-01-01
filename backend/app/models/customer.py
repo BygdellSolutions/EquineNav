@@ -13,6 +13,10 @@ class CustomerType(StrEnum):
     COMPANY = "company"  # not "organization": that word means the tenant
 
 
+# The built-in name of an organization's walk-in customer, by the organization's language.
+WALK_IN_NAMES = {"en": "Walk-in customer", "sv": "Kontantkund"}
+
+
 class Customer(TenantOwned, Numbered, Authored, BusinessProfile, Base):
     """A person or company that an organization does business with."""
 

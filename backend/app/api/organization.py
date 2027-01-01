@@ -3,7 +3,7 @@ import binascii
 import hashlib
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api.members import require_recent_authentication, run_membership_change
@@ -24,7 +24,8 @@ from app.core.query import apply_update
 from app.core.security_events import client_source
 from app.core.tenant import TenantContext, get_tenant_context
 from app.core.translate import translate
-from app.models import Organization, OrganizationLogo, Role
+from app.models import Customer, Organization, OrganizationLogo, Role
+from app.models.customer import WALK_IN_NAMES
 from app.schemas.members import OrganizationDeletion, OwnershipTransfer, RecentAuthentication
 from app.schemas.organization import LogoRead, LogoUpload, OrganizationRead, OrganizationUpdate
 
@@ -93,6 +94,14 @@ def update_organization(
                     "message": f"The default currency can no longer be changed. {reason}",
                 },
             )
+    language = values.get("default_language")
+    if language is not None and language != organization.default_language:
+        # The walk-in customer's built-in name follows the language; a name someone typed stays.
+        db.execute(
+            update(Customer)
+            .where(Customer.organization_id == organization.id, Customer.walk_in.is_(True), Customer.name == WALK_IN_NAMES[organization.default_language])
+            .values(name=WALK_IN_NAMES[language])
+        )
     apply_update(db, organization, values)
     return read_organization_profile(db, organization)
 

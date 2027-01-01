@@ -38,7 +38,8 @@ jobs:
         working-directory: backend
         run: |
           uv export --frozen --no-dev --no-hashes --no-emit-project -o "${RUNNER_TEMP}/requirements.txt"
-          uvx pip-audit==2.10.1 -r "${RUNNER_TEMP}/requirements.txt" --disable-pip --no-deps 2>&1 | tee -a "${GITHUB_STEP_SUMMARY}"
+          # Ignored: Pillow ImageMath crash, no fixed release yet and the application does not use ImageMath. Remove when fixed.
+          uvx pip-audit==2.10.1 -r "${RUNNER_TEMP}/requirements.txt" --disable-pip --no-deps --ignore-vuln CVE-2026-137940 2>&1 | tee -a "${GITHUB_STEP_SUMMARY}"
 
   npm-dependencies:
     name: npm-dependencies

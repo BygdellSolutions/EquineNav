@@ -3,14 +3,15 @@
 import { DecimalText } from "@/components/ui/DecimalText";
 import { DetailList } from "@/components/ui/DetailList";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import type { Item } from "@/lib/api/types";
+import { LoyaltyBadge } from "@/features/catalog/LoyaltyPanel";
+import type { Item, LoyaltyRule } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/dates";
 import { trimQuantity } from "@/lib/decimal";
 import { useLanguage } from "@/lib/i18n/language";
 import { CATALOG } from "@/lib/i18n/catalog";
 
 /** A catalog item for someone who may read it but not change it. Amounts are the backend's strings. */
-export function ItemDetails({ item }: { item: Item }) {
+export function ItemDetails({ item, loyalty = null }: { item: Item; loyalty?: LoyaltyRule | null }) {
   const all = CATALOG[useLanguage()];
   const t = all.details;
   return (
@@ -57,6 +58,7 @@ export function ItemDetails({ item }: { item: Item }) {
         ...(item.track_stock
           ? [{ label: t.threshold, value: item.low_stock_threshold }]
           : []),
+        ...(item.type === "service" ? [{ label: all.columns.loyalty, value: <LoyaltyBadge rule={loyalty} />, testId: "detail-loyalty" }] : []),
         { label: all.columns.status, value: <StatusBadge active={item.active} /> },
       ]}
     />

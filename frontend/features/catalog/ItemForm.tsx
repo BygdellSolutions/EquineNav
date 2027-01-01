@@ -20,9 +20,9 @@ import { apiFetch } from "@/lib/api/client";
 import type { FieldErrors } from "@/lib/api/errors";
 import type { Item, ItemCreate, ItemType, ItemUpdate } from "@/lib/api/types";
 import { parseMoney, parsePercent, type QuantityString } from "@/lib/decimal";
+import { words } from "@/lib/api/errors";
 import { ITEM_TYPES } from "./item-types";
 import {
-  NOT_A_DECIMAL,
   blankToNull,
   problemsFrom,
   useMutation,
@@ -112,8 +112,8 @@ export function ItemForm({ item, actions }: { item?: Item; /** Buttons shown bes
     if (price !== null && vat !== null)
       return { ok: true as const, price, vat };
     const errors: FieldErrors = {};
-    if (price === null) errors[priceField] = [NOT_A_DECIMAL];
-    if (vat === null) errors.vat_rate = [NOT_A_DECIMAL];
+    if (price === null) errors[priceField] = [words().notAnAmount];
+    if (vat === null) errors.vat_rate = [words().notAPercent];
     return { ok: false as const, errors };
   }
 

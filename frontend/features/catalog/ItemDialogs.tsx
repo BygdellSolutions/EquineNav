@@ -7,18 +7,19 @@ import { Modal } from "@/components/ui/Modal";
 import { BackordersPanel } from "@/features/catalog/BackordersPanel";
 import { IncomingPanel } from "@/features/catalog/IncomingPanel";
 import { ItemDiscounts } from "@/features/catalog/ItemDiscounts";
+import { LoyaltyPanel } from "@/features/catalog/LoyaltyPanel";
 import { StockPanel } from "@/features/catalog/StockPanel";
 import { trimQuantity } from "@/lib/decimal";
-import type { Backorder, Incoming, ItemAvailability, ItemDiscount, Stock } from "@/lib/api/types";
+import type { Backorder, Incoming, ItemAvailability, ItemDiscount, LoyaltyRule, Stock } from "@/lib/api/types";
 import { useLanguage } from "@/lib/i18n/language";
 import { CATALOG } from "@/lib/i18n/catalog";
 
-type Window = "stock" | "backorders" | "incoming" | "discounts";
+type Window = "stock" | "backorders" | "incoming" | "discounts" | "loyalty";
 
 /**
  * What is done to a catalog item besides editing it, as buttons that open pop-up windows (the same way as on an invoice): "Stock" (on hand,
  * the change form and the movements), "Backorders" (only while some wait for stock), "Incoming" (deliveries on their way) and "Campaign
- * discounts". The windows hold the very same panels as before. Stock, Backorders and Incoming exist only for an item that tracks stock.
+ * discounts" (a service also has "Loyalty card"). The windows hold the very same panels as before. Stock, Backorders and Incoming exist only for an item that tracks stock.
  * A link ending in `#backorders` (from the inventory page) opens the Backorders window.
  */
 export function ItemDialogs({
@@ -29,6 +30,7 @@ export function ItemDialogs({
   backorders,
   incoming,
   discounts,
+  loyalty,
   canWriteRecords,
   canManageDiscounts,
   timeZone,
@@ -40,11 +42,14 @@ export function ItemDialogs({
   backorders: Backorder[];
   incoming: Incoming[];
   discounts: ItemDiscount[];
+  /** The service's card (null: none). Left out for what is not a service. */
+  loyalty?: LoyaltyRule | null;
   canWriteRecords: boolean;
   canManageDiscounts: boolean;
   timeZone: string | null;
 }) {
-  const t = CATALOG[useLanguage()].dialogs;
+  const all = CATALOG[useLanguage()];
+  const t = all.dialogs;
   const [open, setOpen] = useState<Window | null>(() =>
     tracksStock && typeof window !== "undefined" && window.location.hash === "#backorders" ? "backorders" : null,
   );
@@ -75,6 +80,12 @@ export function ItemDialogs({
           <ButtonIcon path={ICONS.discount} />
           {discounts.length > 0 ? t.discountsButton(discounts.length) : t.discounts}
         </Button>
+        {loyalty !== undefined && (
+          <Button type="button" variant="tonal" onClick={() => setOpen("loyalty")} data-testid="open-loyalty">
+            <ButtonIcon path={ICONS.discount} />
+            {loyalty === null ? t.loyalty : t.loyaltyButton(all.loyalty.rule(loyalty.visits, trimQuantity(loyalty.percent)))}
+          </Button>
+        )}
       </>
       {tracksStock && (
         <>
@@ -92,6 +103,11 @@ export function ItemDialogs({
       <Modal open={open === "discounts"} onClose={close} title={t.discounts} testId="discounts-dialog">
         <ItemDiscounts itemId={itemId} discounts={discounts} canManage={canManageDiscounts} bare />
       </Modal>
+      {loyalty !== undefined && (
+        <Modal open={open === "loyalty"} onClose={close} title={t.loyalty} testId="loyalty-dialog">
+          <LoyaltyPanel itemId={itemId} rule={loyalty} canManage={canManageDiscounts} />
+        </Modal>
+      )}
     </>
   );
 }

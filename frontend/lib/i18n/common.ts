@@ -35,6 +35,7 @@ const en = {
   campaign: "campaign",
   customerDiscount: "customer",
   discount: "discount",
+  loyaltyCard: "loyalty card",
   profile: PROFILE_LABELS,
   pdf: {
     gone: (noun: string) => `This ${noun} no longer exists, or you do not have access to it.`,
@@ -94,6 +95,7 @@ const sv: typeof en = {
   campaign: "kampanj",
   customerDiscount: "kundrabatt",
   discount: "rabatt",
+  loyaltyCard: "stämpelkort",
   pdf: {
     gone: (noun) => `${noun} finns inte längre, eller så har du inte tillgång.`,
     nouns: { invoice: "Fakturan", entry: "Anteckningen" },

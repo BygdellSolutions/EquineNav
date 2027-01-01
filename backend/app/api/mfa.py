@@ -35,6 +35,19 @@ def read_status(user: User = Depends(get_current_user), db: Session = Depends(ge
     return MfaStatus(enabled=enabled, required=mfa_policy.required_for_user(db, user), recovery_codes_left=mfa_service.recovery_codes_left(db, user.id) if enabled else 0)
 
 
+@router.post("/postpone", status_code=status.HTTP_204_NO_CONTENT)
+def postpone(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """"Remind me next time": this sign-in goes on without the required second factor. Nothing to do when none is required."""
+    session = sessions.current_session(request)
+    if mfa_policy.required_for_user(db, user) and not mfa_service.is_enabled(db, user.id):
+        if mfa_policy.postpone_until(user) is None:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail={"code": "required", "message": "Your role requires a second factor."})
+        user.mfa_reminder_started_at = user.mfa_reminder_started_at or clock.utcnow()
+        session.mfa_postponed = True
+        db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/enroll", response_model=MfaEnrollment)
 def enroll(payload: MfaPasswordRequest, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> MfaEnrollment:
     """Start enrolling: proves the password, then returns the key to put into an authenticator app. Not in force until confirmed."""

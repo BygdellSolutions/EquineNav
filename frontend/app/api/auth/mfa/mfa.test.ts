@@ -184,3 +184,20 @@ describe("the account routes", () => {
     expect((await post("confirm", { code: "123456" })).status).toBe(502);
   });
 });
+
+describe("remind me next time", () => {
+  const context = { params: Promise.resolve({ action: "postpone" }) };
+
+  it("asks FastAPI with the session and CSRF, and needs no password or code", async () => {
+    fetchMock.mockResolvedValue(reply(204));
+    const response = await action.POST(req("POST", "/api/auth/mfa/postpone", LOGGED_IN), context);
+    expect(await response.json()).toEqual({ postponed: true });
+    expect(upstreamCall()[0]).toContain("/api/auth/mfa/postpone");
+  });
+
+  it("is refused without a CSRF token before FastAPI is asked", async () => {
+    const response = await action.POST(req("POST", "/api/auth/mfa/postpone", { headers: { origin: ORIGIN }, cookies: { bp_session: SESSION } }), context);
+    expect(response.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

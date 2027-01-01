@@ -66,6 +66,7 @@ def receipt_pdf(db: Session, ctx: TenantContext, transaction_id: uuid.UUID) -> t
                 "catalog_discount_percent": f"{line.catalog_discount_percent:.2f}" if line.catalog_discount_percent is not None else None,
                 "customer_discount_percent": f"{line.customer_discount_percent:.2f}" if line.customer_discount_percent is not None else None,
                 "line_discount_percent": f"{line.line_discount_percent:.2f}" if line.line_discount_percent is not None else None,
+                "loyalty_discount_percent": f"{line.loyalty_discount_percent:.2f}" if line.loyalty_discount_percent is not None else None,
                 "fields": [],
             }
             for line in lines

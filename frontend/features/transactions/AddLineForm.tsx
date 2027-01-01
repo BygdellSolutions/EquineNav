@@ -11,11 +11,11 @@ import { itemSearch } from "@/features/catalog/item-picker";
 import { useEditor, useRegisterEditor } from "@/features/transactions/editor-context";
 import { classify } from "@/features/transactions/failures";
 import { apiFetch } from "@/lib/api/client";
-import type { FieldErrors } from "@/lib/api/errors";
+import { words, type FieldErrors } from "@/lib/api/errors";
 import { SUBJECT_KINDS } from "@/features/transactions/service-subjects";
 import type { Colleague, ItemAvailability, LineCreate, TransactionLine } from "@/lib/api/types";
 import { parseMoney, parsePercent, parseQuantity, trimQuantity } from "@/lib/decimal";
-import { NOT_A_DECIMAL, NO_PROBLEMS, problemsFrom, type Problems } from "@/lib/forms";
+import { NO_PROBLEMS, problemsFrom, type Problems } from "@/lib/forms";
 import { useLanguage } from "@/lib/i18n/language";
 import { ORDERS } from "@/lib/i18n/orders";
 
@@ -61,7 +61,7 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
   const { transaction, busy, mutate, report } = useEditor();
   const [mode, setMode] = useState<Mode>("item");
   const [item, setItem] = useState<PickerEntity | null>(null);
-  const [fields, setFields] = useState({ quantity: "", description: "", unit: "", unit_price_ex_vat: "", vat_rate: "", line_discount_percent: "" });
+  const [fields, setFields] = useState({ quantity: "1", description: "", unit: "", unit_price_ex_vat: "", vat_rate: "", line_discount_percent: "" });
   const [local, setLocal] = useState<FieldErrors>({});
   const [problems, setProblems] = useState<Problems>(NO_PROBLEMS);
   const [saving, setSaving] = useState(false);
@@ -87,8 +87,14 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (mode !== "service" || colleagues.length > 0) return;
     const controller = new AbortController();
-    void apiFetch<Colleague[]>(orgId, "/members/people", { signal: controller.signal }).then((result) => {
-      if (result.ok) setColleagues(result.data);
+    void Promise.all([
+      apiFetch<Colleague[]>(orgId, "/members/people", { signal: controller.signal }),
+      apiFetch<{ id: string }>(orgId, "/me/user", { signal: controller.signal }),
+    ]).then(([people, me]) => {
+      if (!people.ok) return;
+      setColleagues(people.data);
+      // The one signed in is the likely performer; the options and the default arrive together, so no choice is overwritten.
+      if (me.ok && people.data.some((person) => person.user_id === me.data.id)) setService((current) => ({ ...current, performed_by_user_id: me.data.id }));
     });
     return () => controller.abort();
   }, [mode, orgId, colleagues.length]);
@@ -98,11 +104,11 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
   function build(): { body: LineCreate } | { errors: FieldErrors } {
     const errors: FieldErrors = {};
     const quantity = parseQuantity(fields.quantity.trim());
-    if (quantity === null) errors.quantity = [NOT_A_DECIMAL];
+    if (quantity === null) errors.quantity = [words().notAQuantity];
     // The line's own discount, optional in every mode: empty means none.
     const discountText = fields.line_discount_percent.trim();
     const discount = discountText === "" ? null : parsePercent(discountText);
-    if (discountText !== "" && discount === null) errors.line_discount_percent = [NOT_A_DECIMAL];
+    if (discountText !== "" && discount === null) errors.line_discount_percent = [words().notAPercent];
     const withDiscount = discount === null ? {} : { line_discount_percent: discount };
 
     if (mode === "service") {
@@ -132,8 +138,8 @@ function AddLinePanel({ onClose }: { onClose: () => void }) {
 
     const price = parseMoney(fields.unit_price_ex_vat.trim());
     const vat = parsePercent(fields.vat_rate.trim());
-    if (price === null) errors.unit_price_ex_vat = [NOT_A_DECIMAL];
-    if (vat === null) errors.vat_rate = [NOT_A_DECIMAL];
+    if (price === null) errors.unit_price_ex_vat = [words().notAnAmount];
+    if (vat === null) errors.vat_rate = [words().notAPercent];
     if (Object.keys(errors).length > 0 || quantity === null || price === null || vat === null) return { errors };
     return { body: { description: fields.description, quantity, unit_price_ex_vat: price, vat_rate: vat, ...withDiscount } };
   }

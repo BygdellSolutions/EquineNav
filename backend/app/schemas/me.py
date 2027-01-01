@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from pydantic import BaseModel
 
@@ -32,6 +33,8 @@ class MyUser(BaseModel):
     max_owned_organizations: int  # how many it may create (historical name; app.core.ownership)
     mfa_enabled: bool = False
     mfa_required: bool = False  # an owner or admin, with the policy on: the application sends them to set it up first
+    mfa_postponed: bool = False  # ... unless this sign-in pressed "Remind me next time"
+    mfa_postpone_until: datetime | None = None  # offered until this moment; None when it cannot be (or need not be) put off
 
 
 class MeOrganization(BaseModel):

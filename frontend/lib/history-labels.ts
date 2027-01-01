@@ -19,6 +19,8 @@ const en = {
     },
     item: { type: "Type", name: "Name", description: "Description", unit: "Unit", price_ex_vat: "Price excl. VAT", vat_rate: "VAT %", active: "Active" },
     horse_note: { body: "Note" },
+    loyalty_rule: { item_id: "Item", visits: "Services needed", percent: "Discount %" },
+    loyalty_card: { subject_type: "Kind", subject_id: "Record", item_id: "Service", enabled_at: "Switched on", stamps: "Starting number", set_at: "Set" },
     incoming_stock: { item_id: "Item", quantity: "Quantity", received: "Received", expected_on: "Expected on", supplier_id: "Supplier", reference: "Reference", unit_cost: "Unit cost", cancelled_at: "Cancelled" },
     horse_document: { filename: "File name", content_type: "Type", byte_size: "Size (bytes)" },
     appointment: {
@@ -46,6 +48,8 @@ const en = {
       vat_amount: "VAT",
       gross_amount: "Gross",
       transaction_id: "Order",
+      loyalty_discount_percent: "Loyalty reward %",
+      loyalty_held: "Reward held",
     },
     invoice: {
       to: "Sent to",
@@ -76,6 +80,8 @@ const en = {
     incoming_stock: "Incoming stock",
     horse: "Horse",
     horse_note: "Note",
+    loyalty_rule: "Loyalty card",
+    loyalty_card: "Loyalty card",
     appointment: "Appointment",
     transaction: "Order",
     transaction_line: "Line",
@@ -107,6 +113,8 @@ const sv: typeof en = {
     supplier: { name: "Namn", contact_person: "Kontaktperson", email: "E-post", phone: "Telefon", our_customer_number: "Vårt kundnummer", active: "Aktiv", ...COMMON.sv.profile },
     item: { type: "Typ", name: "Namn", description: "Beskrivning", unit: "Enhet", price_ex_vat: "Pris exkl. moms", vat_rate: "Moms %", active: "Aktiv" },
     horse_note: { body: "Anteckning" },
+    loyalty_rule: { item_id: "Artikel", visits: "Antal tjänster", percent: "Rabatt %" },
+    loyalty_card: { subject_type: "Typ", subject_id: "Post", item_id: "Tjänst", enabled_at: "Aktiverat", stamps: "Startantal", set_at: "Angivet" },
     incoming_stock: { item_id: "Artikel", quantity: "Antal", received: "Mottaget", expected_on: "Förväntas", supplier_id: "Leverantör", reference: "Referens", unit_cost: "Styckkostnad", cancelled_at: "Avbruten" },
     horse_document: { filename: "Filnamn", content_type: "Typ", byte_size: "Storlek (byte)" },
     appointment: {
@@ -134,6 +142,8 @@ const sv: typeof en = {
       vat_amount: "Moms",
       gross_amount: "Brutto",
       transaction_id: "Order",
+      loyalty_discount_percent: "Stämpelkort %",
+      loyalty_held: "Belöningen väntar",
     },
     invoice: {
       to: "Skickad till",
@@ -164,6 +174,8 @@ const sv: typeof en = {
     incoming_stock: "Inkommande lager",
     horse: "Häst",
     horse_note: "Anteckning",
+    loyalty_rule: "Stämpelkort",
+    loyalty_card: "Stämpelkort",
     appointment: "Bokning",
     transaction: "Order",
     transaction_line: "Rad",

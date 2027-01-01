@@ -73,7 +73,7 @@ from app.modules.invoicing.pdf.labels import decimal_separator, labels
 # 23: the payment box's terms are the days between the printed dates: invoice date to due date, or on a reminder its date to the new due date.
 # 24: a reminder's header lists the invoice's own rows (including delivery and order) first; its date and the new due date come below them.
 # 25: the PDF's creator metadata is EquineNav; nothing printed changes.
-TEMPLATE_VERSION = 25
+TEMPLATE_VERSION = 26
 LOGO_MAX_WIDTH = 60 * mm
 LOGO_MAX_HEIGHT = 22 * mm
 ACCENT = colors.HexColor("#1f4e5f")

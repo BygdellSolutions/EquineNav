@@ -5,7 +5,7 @@ fractional part are rejected, because by the time the backend sees `19.99` it
 has already been parsed into a binary float and the original text is gone.
 Accepting only strings/integers means no float is ever converted to a Decimal.
 
-Strings are matched against a strict pattern, so exponents ("1e2"), signs,
+A decimal comma with one or two digits ("2,5") is read as a dot. Strings are matched against a strict pattern, so exponents ("1e2"), signs,
 spaces, "NaN" and "Infinity" are all rejected, and more decimals than the
 column allows is an error instead of silent rounding.
 
@@ -24,6 +24,9 @@ _PERCENT_RE = re.compile(r"\d{1,3}(\.\d{1,2})?")  # NUMERIC(5,2): up to 3 intege
 _RATE_RE = re.compile(r"\d{1,6}(\.\d{1,6})?")  # NUMERIC(12,6): an exchange rate
 _QUANTITY_RE = re.compile(r"\d{1,9}(\.\d{1,3})?")  # NUMERIC(12,3): up to 9 integer digits
 
+# Swedish decimals. At most two digits, so "1,000" (a thousand to some) is refused rather than read as 1.
+_COMMA_RE = re.compile(r"(\d+),(\d{1,2})")
+
 _HINT = 'send it as a decimal string such as "19.99", not as a JSON number with decimals'
 
 
@@ -31,6 +34,8 @@ def _strict_decimal_input(pattern: re.Pattern[str]):
     def validate(value: Any) -> Any:
         if isinstance(value, bool) or isinstance(value, float):
             raise ValueError(_HINT)
+        if isinstance(value, str) and (comma := _COMMA_RE.fullmatch(value)):
+            value = f"{comma[1]}.{comma[2]}"
         if isinstance(value, str) and not pattern.fullmatch(value):
             raise ValueError("must be a non-negative decimal within the allowed precision; " + _HINT)
         return value  # ints and valid strings go straight to Decimal
@@ -67,6 +72,13 @@ DiscountPercentIn = Annotated[
     Decimal,
     BeforeValidator(_strict_decimal_input(_PERCENT_RE)),
     Field(gt=0, lt=100, max_digits=5, decimal_places=2, allow_inf_nan=False),
+]
+
+# A loyalty card reward: 1 to 100 (100: the visit is free).
+RewardPercentIn = Annotated[
+    Decimal,
+    BeforeValidator(_strict_decimal_input(_PERCENT_RE)),
+    Field(ge=1, le=100, max_digits=5, decimal_places=2, allow_inf_nan=False),
 ]
 
 # NUMERIC(12,3), strictly positive (quantities of units, hours, kilograms, ...).

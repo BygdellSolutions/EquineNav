@@ -5,7 +5,7 @@
  * (totals and VAT breakdowns are calculated by the backend and displayed as received).
  *
  * This module only checks the SHAPE of what the user typed (digits with an optional decimal
- * part), so a value that is not a decimal at all ("abc", "1,5", "1e2") never gets typed as
+ * part), so a value that is not a decimal at all ("abc", "1,000", "1e2") never gets typed as
  * one. It does NOT repeat the backend's rules: the number of digits, the allowed range
  * (0 to 100 for a percentage, greater than zero for a quantity) and similar limits belong to
  * the backend, whose 422 answer is shown on the field. Duplicated limits would drift.
@@ -34,22 +34,29 @@ export type PercentString = DecimalString & { readonly [percentBrand]: true };
 const UNSIGNED_DECIMAL = /^\d+(\.\d+)?$/;
 const SIGNED_DECIMAL = /^-?\d+(\.\d+)?$/;
 
+/** A Swedish decimal comma becomes a dot. At most two digits, so "1,000" stays refused instead of being read as 1. */
+const dotted = (input: string) => input.replace(/^(-?\d+),(\d{1,2})$/, "$1.$2");
+
 /** Money is written as digits with an optional decimal part; the backend decides the limits. */
 export function parseMoney(input: string): MoneyString | null {
-  return UNSIGNED_DECIMAL.test(input) ? (input as MoneyString) : null;
+  const value = dotted(input);
+  return UNSIGNED_DECIMAL.test(value) ? (value as MoneyString) : null;
 }
 
 export function parseQuantity(input: string): QuantityString | null {
-  return UNSIGNED_DECIMAL.test(input) ? (input as QuantityString) : null;
+  const value = dotted(input);
+  return UNSIGNED_DECIMAL.test(value) ? (value as QuantityString) : null;
 }
 
 export function parsePercent(input: string): PercentString | null {
-  return UNSIGNED_DECIMAL.test(input) ? (input as PercentString) : null;
+  const value = dotted(input);
+  return UNSIGNED_DECIMAL.test(value) ? (value as PercentString) : null;
 }
 
 /** A custom-field number: may be negative. */
 export function parseCustomNumber(input: string): DecimalString | null {
-  return SIGNED_DECIMAL.test(input) ? (input as DecimalString) : null;
+  const value = dotted(input);
+  return SIGNED_DECIMAL.test(value) ? (value as DecimalString) : null;
 }
 
 export function isDecimalString(value: unknown): value is string {

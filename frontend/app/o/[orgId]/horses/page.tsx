@@ -8,8 +8,9 @@ import { Pagination } from "@/components/ui/Pagination";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SortHeader } from "@/components/ui/SortHeader";
 import { CustomerFilter } from "@/features/customers/CustomerFilter";
+import { HorseStamps } from "@/features/horses/HorseStamps";
 import { readActiveRole } from "@/lib/active-role";
-import type { Customer, CustomerRef, Horse } from "@/lib/api/types";
+import type { Customer, CustomerRef, Horse, LoyaltyStatus } from "@/lib/api/types";
 import { backendQuery, listHref, sortHref, pageOf, parseListParams } from "@/lib/list-params";
 import { canWriteRecords } from "@/lib/roles";
 import { serverRead, serverReadOrNull } from "@/lib/server-api";
@@ -60,6 +61,10 @@ export default async function HorsesPage({
     filterEntity(orgId, list.refs.stable_customer_id, language),
   ]);
   const { rows: horses, hasNext } = pageOf(rows);
+  const cards = horses.length
+    ? await serverRead<{ subject_id: string; cards: LoyaltyStatus["cards"] }[]>(orgId, "/api/loyalty/subjects/horse", `?${new URLSearchParams(horses.map((horse) => ["id", horse.id]))}`)
+    : [];
+  const cardsByHorse = new Map(cards.map((row) => [row.subject_id, row.cards]));
   const base = `/o/${orgId}/horses`;
   const filtered = list.q !== "" || list.active !== "all" || Object.keys(list.refs).length > 0;
 
@@ -101,6 +106,9 @@ export default async function HorsesPage({
                   <SortHeader label={t.columns.birthYear} sortKey="birth_year" current={list.sort} dir={list.dir} href={sortHref(base, list, "birth_year")} />
                   <SortHeader label={t.columns.sex} sortKey="sex" current={list.sort} dir={list.dir} href={sortHref(base, list, "sex")} />
                   <SortHeader label={t.columns.breed} sortKey="breed" current={list.sort} dir={list.dir} href={sortHref(base, list, "breed")} />
+                  <th scope="col" className="py-1 pr-4 font-medium">
+                    {t.loyalty.title}
+                  </th>
                   <SortHeader label={t.columns.status} sortKey="active" current={list.sort} dir={list.dir} href={sortHref(base, list, "active")} last />
                 </tr>
               </thead>
@@ -124,6 +132,9 @@ export default async function HorsesPage({
                     <td className="py-1 pr-4">{horse.birth_year}</td>
                     <td className="py-1 pr-4">{horse.sex && t.sexShown[horse.sex]}</td>
                     <td className="py-1 pr-4">{horse.breed}</td>
+                    <td className="py-1 pr-4" data-testid="horse-stamps">
+                      <HorseStamps cards={cardsByHorse.get(horse.id)} language={language} />
+                    </td>
                     <td className="py-1">
                       <StatusBadge active={horse.active} />
                     </td>

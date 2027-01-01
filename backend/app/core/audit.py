@@ -26,7 +26,7 @@ UPDATED = "updated"
 DELETED = "deleted"
 
 NOT_A_CHANGE = frozenset(
-    {"id", "organization_id", "created_at", "updated_at", "created_by", "updated_by", "version", "header_version", "position"}
+    {"id", "organization_id", "created_at", "updated_at", "created_by", "updated_by", "version", "header_version", "position", "completed_at"}
 )
 
 

@@ -17,7 +17,7 @@ import { instrument } from "@/lib/observability";
 
 /**
  * The signed-in person's own second factor: `enroll` (needs the password), `confirm`, `recovery-codes` and `disable` (each needs a
- * code). Origin and CSRF are checked before FastAPI is asked; only FastAPI's own small set of answers is passed on, reduced to
+ * code), and `postpone` ("Remind me next time", needs neither). Origin and CSRF are checked before FastAPI is asked; only FastAPI's own small set of answers is passed on, reduced to
  * fixed shapes (a recovery code leaves this route only inside the one answer that creates it).
  */
 export const POST = instrument(async function POST(
@@ -25,7 +25,7 @@ export const POST = instrument(async function POST(
   context: { params: Promise<{ action: string }> },
 ) {
   const { action } = await context.params;
-  if (action !== "enroll" && !isCodeAction(action))
+  if (action !== "enroll" && action !== "postpone" && !isCodeAction(action))
     return problem(404, "not_found", "Not found.");
 
   const input = await readJsonObject(request);
@@ -37,17 +37,21 @@ export const POST = instrument(async function POST(
       input.password.length > 4096
     )
       return problem(400, "invalid_request", "Enter your password.");
-  } else if (input === null || !isTypedCode(input.code)) {
+  } else if (action !== "postpone" && (input === null || !isTypedCode(input.code))) {
     return problem(400, "invalid_request", "Enter a code.");
   }
 
   const body =
-    action === "enroll" ? { password: input!.password } : { code: input!.code };
+    action === "postpone"
+      ? undefined
+      : action === "enroll"
+        ? { password: input!.password }
+        : { code: input!.code };
   const result = await callOwnAuth(
     request,
     `/api/auth/mfa/${action}`,
     "POST",
-    body as Record<string, unknown>,
+    body as Record<string, unknown> | undefined,
   );
   if ("refused" in result) return result.refused;
   const { upstream } = result;
@@ -89,6 +93,8 @@ export const POST = instrument(async function POST(
   }
   if (action === "disable" && upstream.status === 204)
     return json({ disabled: true });
+  if (action === "postpone" && upstream.status === 204)
+    return json({ postponed: true });
   if (upstream.status === 200) {
     const answer = await upstream.json().catch(() => null);
     if (action === "enroll") {

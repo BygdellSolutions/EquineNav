@@ -32,7 +32,7 @@ const fingerprint = () =>
       .replace(/^/, "select "),
   );
 
-const READ_ONLY_WINDOWS = /^((Horses|Orders|Products bought|Services billed|Services performed|Documents|Notes|Deliveries|Invoices) \(\d+\)|Campaign discounts)/;
+const READ_ONLY_WINDOWS = /^((Horses|Orders|Products bought|Services billed|Services performed|Documents|Notes|Deliveries|Invoices) \(\d+\)|Campaign discounts|Loyalty card)/;
 
 test.describe("viewer: reads records but cannot change them", () => {
   test("lists offer no create links, records are shown without forms, create pages refuse", async ({ page, context }) => {

@@ -10,7 +10,7 @@ Secrets are never stored: a session or setup token is kept only as the SHA-256 o
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Identity, Index, String, func, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Identity, Index, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -90,6 +90,8 @@ class AuthSession(Base):
     revoked_reason: Mapped[str | None] = mapped_column(String(32))
     user_agent: Mapped[str | None] = mapped_column(String(200))
     source: Mapped[str | None] = mapped_column(String(64))
+    # "Remind me next time": this sign-in may go on without the required second factor (app/core/mfa_policy.py).
+    mfa_postponed: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
 
 
 class UserSetupToken(Base):

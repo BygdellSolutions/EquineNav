@@ -162,7 +162,7 @@ describe("decimals are strings from the input to the request body", () => {
 });
 
 describe("only the shape of a decimal is checked locally", () => {
-  it.each(["", "abc", "1,5", "1e2", "-1", "1.", ".5", "1 000"])("%j is not sent: it is not a decimal at all", async (typed) => {
+  it.each(["", "abc", "1,000", "1e2", "-1", "1.", ".5", "1 000"])("%j is not sent: it is not a decimal at all", async (typed) => {
     mount(A);
     await userEvent.type(screen.getByLabelText("Name"), "Saddle fitting");
       if (typed !== "") await userEvent.type(screen.getByLabelText("Price excluding VAT"), typed); // typing "" is not an event
@@ -171,7 +171,7 @@ describe("only the shape of a decimal is checked locally", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create item" }));
 
     expect(mocked).not.toHaveBeenCalled();
-    expect(screen.getByTestId("error-price_ex_vat")).toHaveTextContent("Enter a number such as 850.00");
+    expect(screen.getByTestId("error-price_ex_vat")).toHaveTextContent("Enter an amount such as 850.00");
     expect(screen.queryByTestId("error-vat_rate")).toBeNull();
   });
 
@@ -217,7 +217,7 @@ describe("only the shape of a decimal is checked locally", () => {
   it("a local shape error is cleared on the next submit", async () => {
     mocked.mockResolvedValue(ok(item({ id: "x" }), 201));
     mount(A);
-    await fillNew("1,5", "25");
+    await fillNew("1,000", "25");
     await userEvent.click(screen.getByRole("button", { name: "Create item" }));
     expect(screen.getByTestId("error-price_ex_vat")).toBeInTheDocument();
 

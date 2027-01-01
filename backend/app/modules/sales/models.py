@@ -28,18 +28,22 @@ from app.models.mixins import Authored, Numbered, TenantOwned
 
 
 def discount_constraints(table: str) -> tuple[CheckConstraint, ...]:
-    """The discount layers of a line, as the database enforces them (the same rule as
-    `pricing.discounted_unit_price`): a line either has no list price and no discounts (ad-hoc or a manually set
-    price without a discount), or its unit price is the list price after the catalog layer, rounded, then the customer
-    layer, rounded, then the line's own discount, rounded."""
+    """The discounts of a line, as the database enforces them (the same rule as `pricing.discounted_unit_price`): a
+    line either has no list price and no discounts (ad-hoc or a manually set price without a discount), or its unit
+    price is the list price after the catalog layer, rounded, then the customer layer, rounded, then the line's own
+    discount, rounded; or a loyalty card reward, which replaces all three."""
     percent = "{0} IS NULL OR ({0} > 0 AND {0} < 100)"
     return (
         CheckConstraint(percent.format("catalog_discount_percent"), name=f"ck_{table}_catalog_discount_range"),
         CheckConstraint(percent.format("customer_discount_percent"), name=f"ck_{table}_customer_discount_range"),
         CheckConstraint(percent.format("line_discount_percent"), name=f"ck_{table}_line_discount_range"),
+        # A reward may be the whole price (100: the visit is free), unlike the other discounts.
+        CheckConstraint("loyalty_discount_percent IS NULL OR (loyalty_discount_percent > 0 AND loyalty_discount_percent <= 100)", name=f"ck_{table}_loyalty_discount_range"),
         CheckConstraint(
-            "(list_unit_price IS NULL AND catalog_discount_percent IS NULL AND customer_discount_percent IS NULL AND line_discount_percent IS NULL)"
-            " OR (list_unit_price IS NOT NULL AND unit_price_ex_vat = round(round(round(list_unit_price * (100 - coalesce(catalog_discount_percent, 0)) / 100, 2) * (100 - coalesce(customer_discount_percent, 0)) / 100, 2) * (100 - coalesce(line_discount_percent, 0)) / 100, 2))",
+            "(list_unit_price IS NULL AND catalog_discount_percent IS NULL AND customer_discount_percent IS NULL AND line_discount_percent IS NULL AND loyalty_discount_percent IS NULL)"
+            " OR (list_unit_price IS NOT NULL AND loyalty_discount_percent IS NULL AND unit_price_ex_vat = round(round(round(list_unit_price * (100 - coalesce(catalog_discount_percent, 0)) / 100, 2) * (100 - coalesce(customer_discount_percent, 0)) / 100, 2) * (100 - coalesce(line_discount_percent, 0)) / 100, 2))"
+            " OR (list_unit_price IS NOT NULL AND loyalty_discount_percent IS NOT NULL AND catalog_discount_percent IS NULL AND customer_discount_percent IS NULL AND line_discount_percent IS NULL"
+            " AND unit_price_ex_vat = round(list_unit_price * (100 - loyalty_discount_percent) / 100, 2))",
             name=f"ck_{table}_discount_layers",
         ),
     )
@@ -210,6 +214,12 @@ class TransactionLine(TenantOwned, Authored, Base):
     # The price was typed by a person (an ad-hoc line or an overridden price): the catalog and customer layers never
     # apply, and a new billing customer or date does not reprice it.
     priced_by_hand: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # The loyalty card's reward on this line (it replaces the other discounts), and whether a person asked for it to wait.
+    loyalty_discount_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # When this line's order was FIRST completed (NULL: never). Reopening keeps it, so a correction does not move the
+    # visit in the loyalty card's counting order or decide its reward again. Cleared when it becomes a different visit.
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    loyalty_held: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     vat_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2))
     net_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     vat_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
@@ -227,3 +237,51 @@ class TransactionLine(TenantOwned, Authored, Base):
     source_type: Mapped[str | None] = mapped_column(String(32))
     source_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     notes: Mapped[str | None] = mapped_column(Text)
+
+
+def _item_reference(table: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(["organization_id", "item_id"], ["items.organization_id", "items.id"], ondelete="CASCADE", name=f"fk_{table}_item")
+
+
+class LoyaltyRule(TenantOwned, Authored, Base):
+    """The loyalty card of one catalog service: after `visits` visits, the next one is `percent` off (100: free)."""
+
+    __tablename__ = "loyalty_rules"
+    __table_args__ = (
+        _item_reference("loyalty_rules"),
+        UniqueConstraint("organization_id", "item_id", name="uq_loyalty_rules_item"),
+        CheckConstraint("visits BETWEEN 1 AND 100", name="ck_loyalty_rules_visits_range"),
+        CheckConstraint("percent > 0 AND percent <= 100", name="ck_loyalty_rules_percent_range"),
+    )
+
+    item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    visits: Mapped[int] = mapped_column(Integer)
+    percent: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+
+
+class LoyaltySubject(TenantOwned, Authored, Base):
+    """The cards are switched on for this subject (a registered service subject, as on a line: type and id)."""
+
+    __tablename__ = "loyalty_subjects"
+    __table_args__ = (UniqueConstraint("organization_id", "subject_type", "subject_id", name="uq_loyalty_subjects_subject"),)
+
+    subject_type: Mapped[str] = mapped_column(String(64))
+    subject_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    enabled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LoyaltyStart(TenantOwned, Authored, Base):
+    """The stamps a person typed for one card of a subject (from a paper card): counting restarts from them at `set_at`."""
+
+    __tablename__ = "loyalty_starts"
+    __table_args__ = (
+        _item_reference("loyalty_starts"),
+        UniqueConstraint("organization_id", "subject_type", "subject_id", "item_id", name="uq_loyalty_starts_card"),
+        CheckConstraint("stamps >= 0", name="ck_loyalty_starts_stamps_nonnegative"),
+    )
+
+    subject_type: Mapped[str] = mapped_column(String(64))
+    subject_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    stamps: Mapped[int] = mapped_column(Integer)
+    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

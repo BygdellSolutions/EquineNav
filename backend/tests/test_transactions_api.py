@@ -260,7 +260,7 @@ def test_quantity_roundtrips_exactly(client: TestClient, db_session: Session, sa
 
 @pytest.mark.parametrize(
     "bad",
-    ["0", "0.000", "-1", "-0.001", "1.0001", "1e1", "1E1", "NaN", "Infinity", "", " ", " 1", "1 ", "+1", "1,5", "1.", ".5",
+    ["0", "0.000", "-1", "-0.001", "1.0001", "1e1", "1E1", "NaN", "Infinity", "", " ", " 1", "1 ", "+1", "1,000", "1.", ".5",
      "abc", "1000000000", True, False, None, [], {}, 0, -1],
     ids=repr,
 )

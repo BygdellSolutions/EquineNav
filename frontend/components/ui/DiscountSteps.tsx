@@ -7,7 +7,7 @@ import { COMMON } from "@/lib/i18n/common";
 
 /**
  * The discount layers of a line as stored: the list price, then the catalog discount, the customer discount and the
- * line's own discount. Each value is the backend's string; nothing is calculated here. Nothing is shown for a line
+ * line's own discount, or the loyalty reward that replaces all three. Each value is the backend's string; nothing is calculated here. Nothing is shown for a line
  * without layers.
  */
 export function DiscountSteps({
@@ -15,14 +15,16 @@ export function DiscountSteps({
   catalog,
   customer,
   line = null,
+  loyalty = null,
 }: {
   list: MoneyString | null;
   catalog: PercentString | null;
   customer: PercentString | null;
   line?: PercentString | null;
+  loyalty?: PercentString | null;
 }) {
   const t = COMMON[useLanguage()];
-  if (list === null || (catalog === null && customer === null && line === null)) return null;
+  if (list === null || (catalog === null && customer === null && line === null && loyalty === null)) return null;
   return (
     <span className="block text-xs text-zinc-500" data-testid="discount-steps">
       {t.listPrice} <DecimalText value={list} />
@@ -42,6 +44,12 @@ export function DiscountSteps({
         <>
           {" "}
           · −<DecimalText value={line} />% {t.discount}
+        </>
+      )}
+      {loyalty !== null && (
+        <>
+          {" "}
+          · −<DecimalText value={loyalty} />% {t.loyaltyCard}
         </>
       )}
     </span>

@@ -381,3 +381,71 @@ def test_a_wrong_code_counts_against_its_challenge_in_the_same_commit_as_the_fai
         mfa_service.complete_challenge(db_session, token, "000000", now[0], "10.0.0.1")
     challenge = db_session.scalar(select(MfaChallenge).where(MfaChallenge.user_id == user.id).execution_options(populate_existing=True))
     assert challenge.attempts == 1
+
+
+# --- "Remind me next time": 14 days from the first press, one sign-in at a time ---------------------------------------------------
+
+POSTPONE = f"{BASE}/postpone"
+
+
+def owner_with_policy(db, monkeypatch):
+    monkeypatch.setattr(settings, "mfa_required_for_admins", True)
+    org = make_org(db)
+    owner = login_user(db)
+    add_member(db, org, owner, Role.OWNER)
+    return org, owner
+
+
+def test_postponing_lets_this_sign_in_work_and_the_next_one_is_asked_again(session_client, db_session, now, monkeypatch):
+    org, owner = owner_with_policy(db_session, monkeypatch)
+    handle = make_session(db_session, owner)
+    headers = lambda h: {**h.read_headers, "X-Organization-Id": str(org.id)}  # noqa: E731
+    before = session_client.get("/api/me/user", headers=handle.read_headers).json()
+    assert before["mfa_postponed"] is False and before["mfa_postpone_until"] == "2026-10-29T12:00:00Z"  # offered before it is used
+
+    assert session_client.post(POSTPONE, headers=handle.headers).status_code == 204
+
+    assert session_client.get(CUSTOMERS, headers=headers(handle)).status_code == 200
+    me = session_client.get("/api/me/user", headers=handle.read_headers).json()
+    assert me["mfa_postponed"] is True and me["mfa_required"] is True
+
+    now[0] += timedelta(days=3)
+    later = make_session(db_session, owner)  # the next sign-in
+    assert session_client.get(CUSTOMERS, headers=headers(later)).status_code == 403
+    assert session_client.post(POSTPONE, headers=later.headers).status_code == 204
+    assert session_client.get(CUSTOMERS, headers=headers(later)).status_code == 200
+    # pressing again does not move the deadline
+    assert session_client.get("/api/me/user", headers=later.read_headers).json()["mfa_postpone_until"] == "2026-10-29T12:00:00Z"
+
+
+def test_after_14_days_it_cannot_be_postponed_and_an_earlier_postponement_ends(session_client, db_session, now, monkeypatch):
+    org, owner = owner_with_policy(db_session, monkeypatch)
+    handle = make_session(db_session, owner)
+    headers = {**handle.read_headers, "X-Organization-Id": str(org.id)}
+    assert session_client.post(POSTPONE, headers=handle.headers).status_code == 204
+    owner.mfa_reminder_started_at = now[0] - timedelta(days=14)
+    db_session.commit()
+
+    assert session_client.get(CUSTOMERS, headers=headers).status_code == 403
+    refused = session_client.post(POSTPONE, headers=handle.headers)
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "required"
+    me = session_client.get("/api/me/user", headers=handle.read_headers).json()
+    assert me["mfa_postponed"] is False and me["mfa_postpone_until"] is None
+
+
+def test_postponing_when_nothing_is_required_starts_no_clock(session_client, db_session, now, monkeypatch):
+    monkeypatch.setattr(settings, "mfa_required_for_admins", True)
+    employee = login_user(db_session)
+    add_member(db_session, make_org(db_session), employee, Role.EMPLOYEE)
+    handle = make_session(db_session, employee)
+
+    assert session_client.post(POSTPONE, headers=handle.headers).status_code == 204
+    db_session.refresh(employee)
+    assert employee.mfa_reminder_started_at is None  # their 14 days start if they ever become an admin
+
+
+def test_postponing_needs_the_csrf_token(session_client, db_session, now, monkeypatch):
+    _, owner = owner_with_policy(db_session, monkeypatch)
+    handle = make_session(db_session, owner)
+
+    assert session_client.post(POSTPONE, headers=handle.read_headers).status_code == 403

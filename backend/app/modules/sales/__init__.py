@@ -9,6 +9,7 @@ tests/test_module_boundaries.py enforces the import rules in both directions.
 """
 
 from app.modules.sales.api import router
+from app.modules.sales.loyalty_api import router as loyalty_router
 from app.modules.sales.registration import register
 
-__all__ = ["register", "router"]
+__all__ = ["loyalty_router", "register", "router"]

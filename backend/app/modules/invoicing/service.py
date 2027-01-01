@@ -484,6 +484,7 @@ def _insert_children(
                 catalog_discount_percent=line.catalog_discount_percent,
                 customer_discount_percent=line.customer_discount_percent,
                 line_discount_percent=line.line_discount_percent,
+                loyalty_discount_percent=line.loyalty_discount_percent,
                 vat_rate=line.vat_rate,
                 net_amount=part.net_amount,
                 vat_amount=part.vat_amount,
@@ -689,7 +690,7 @@ def _verify_unchanged(
         raise _source_changed("A line of a source order is on this invoice twice")
     columns = (
         "description", "unit", "unit_price_ex_vat", "list_unit_price", "catalog_discount_percent", "customer_discount_percent",
-        "line_discount_percent", "vat_rate",
+        "line_discount_percent", "loyalty_discount_percent", "vat_rate",
     )
     for copy in lines:
         source_line = sources_of.get(copy.source_line_id)

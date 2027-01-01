@@ -967,6 +967,18 @@ export interface TransactionLine {
 
   line_discount_percent: PercentString | null;
 
+  /** The loyalty card's reward; it replaces the discounts above. */
+
+  loyalty_discount_percent: PercentString | null;
+
+  /** A person asked for the reward to wait (it moves to the next visit). */
+
+  loyalty_held: boolean;
+
+  /** A reward on an open order whose billing customer has an overdue invoice. A warning only. */
+
+  loyalty_overdue: boolean;
+
   /** The price was typed by a person (no catalog or customer layer). */
 
   priced_by_hand: boolean;
@@ -1385,6 +1397,8 @@ export interface InvoiceLine {
 
   line_discount_percent: PercentString | null;
 
+  loyalty_discount_percent: PercentString | null;
+
   vat_rate: PercentString;
 
   net_amount: MoneyString;
@@ -1698,6 +1712,28 @@ export interface History {
 
 
 /** A temporary catalog discount (GET /api/items/{id}/discounts). Dates are inclusive; no end means open-ended. */
+
+/** "After `visits` visits of this service for one horse, the next one is `percent` % off." */
+export interface LoyaltyRule {
+  item_id: string;
+  visits: number;
+  percent: PercentString;
+}
+
+/** A horse's loyalty cards: whether they are switched on, and how far each service's card has come. */
+export interface LoyaltyStatus {
+  enabled: boolean;
+  cards: {
+    item_id: string;
+    item_name: string;
+    visits: number;
+    percent: PercentString;
+    starting: number;
+    starting_saved: boolean;
+    stamps: number;
+    reward_waiting: boolean;
+  }[];
+}
 
 export interface ItemDiscount {
 

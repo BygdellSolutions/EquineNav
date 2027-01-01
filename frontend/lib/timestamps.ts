@@ -23,3 +23,6 @@ export function formatDay(iso: string, timeZone: string | null): string {
     day: "2-digit",
   }).format(new Date(iso));
 }
+
+/** Whole days still to go until a stored moment, the last day counting as 1. Display only. */
+export const daysLeft = (iso: string): number => Math.max(1, Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000));

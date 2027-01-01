@@ -68,6 +68,7 @@ describe("adding a line from the catalog", () => {
     await openAdd();
 
     await chooseItem(/Saddle fitting/);
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), "2.5");
     await userEvent.click(screen.getByTestId("submit-line"));
 
@@ -97,6 +98,7 @@ describe("adding a line from the catalog", () => {
     render(<Harness initial={tx()} />);
     await openAdd();
     await chooseItem(/Saddle fitting/);
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), "1");
     await userEvent.click(screen.getByTestId("submit-line"));
 
@@ -108,6 +110,7 @@ describe("adding a line from the catalog", () => {
   it("without an item nothing is sent: 'Choose an item.' on the picker", async () => {
     render(<Harness initial={tx()} />);
     await openAdd();
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), "1");
 
     await userEvent.click(screen.getByTestId("submit-line"));
@@ -116,15 +119,16 @@ describe("adding a line from the catalog", () => {
     expect(writes()).toHaveLength(0);
   });
 
-  it.each(["", "abc", "1,5", "-1", "1e2"])("a quantity that is not a decimal at all (%j) is stopped locally", async (typed) => {
+  it.each(["", "abc", "1,000", "-1", "1e2"])("a quantity that is not a decimal at all (%j) is stopped locally", async (typed) => {
     render(<Harness initial={tx()} />);
     await openAdd();
     await chooseItem(/Horse massage/);
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     if (typed !== "") await userEvent.type(screen.getByLabelText("Quantity"), typed);
 
     await userEvent.click(screen.getByTestId("submit-line"));
 
-    expect(screen.getByTestId("error-quantity")).toHaveTextContent("Enter a number such as 850.00");
+    expect(screen.getByTestId("error-quantity")).toHaveTextContent("Enter a quantity such as 1 or 2.5");
     expect(writes()).toHaveLength(0);
   });
 
@@ -133,6 +137,7 @@ describe("adding a line from the catalog", () => {
     render(<Harness initial={tx()} />);
     await openAdd();
     await chooseItem(/Horse massage/);
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), typed);
 
     await userEvent.click(screen.getByTestId("submit-line"));
@@ -146,6 +151,7 @@ describe("adding a line from the catalog", () => {
     render(<Harness initial={tx()} />);
     await openAdd();
     await chooseItem(/Horse massage/);
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), "1");
 
     await userEvent.click(screen.getByTestId("submit-line"));
@@ -162,6 +168,7 @@ describe("adding a line from the catalog", () => {
     render(<Harness initial={tx()} />);
     await openAdd();
     await chooseItem(/Horse massage/);
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), "999999999");
     await userEvent.click(screen.getByTestId("submit-line"));
     expect(await screen.findByTestId("error-quantity")).toHaveTextContent("The line amount is too large");
@@ -173,6 +180,7 @@ describe("adding a line from the catalog", () => {
     render(<Harness initial={tx()} />);
     await openAdd();
     await chooseItem(/Horse massage/);
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), "1");
 
     await userEvent.click(screen.getByTestId("submit-line"));
@@ -195,6 +203,7 @@ describe("adding an ad-hoc line", () => {
   async function fillAdHoc(values: { description?: string; unit?: string; quantity?: string; price?: string; vat?: string }) {
     await openAdd("Ad-hoc line");
     if (values.description) await userEvent.type(screen.getByLabelText("Description"), values.description);
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     if (values.quantity) await userEvent.type(screen.getByLabelText("Quantity"), values.quantity);
     if (values.price) await userEvent.type(screen.getByLabelText("Unit price excluding VAT"), values.price);
     if (values.vat) await userEvent.type(screen.getByLabelText("VAT rate (%)"), values.vat);
@@ -220,9 +229,9 @@ describe("adding an ad-hoc line", () => {
 
   it.each([["unit_price_ex_vat", "Unit price excluding VAT"], ["vat_rate", "VAT rate (%)"]])("a %s that is not a decimal is stopped locally", async (key, label) => {
     render(<Harness initial={tx()} />);
-    await fillAdHoc({ description: "Travel", quantity: "1", price: key === "unit_price_ex_vat" ? "1,5" : "10", vat: key === "vat_rate" ? "abc" : "25" });
+    await fillAdHoc({ description: "Travel", quantity: "1", price: key === "unit_price_ex_vat" ? "1,000" : "10", vat: key === "vat_rate" ? "abc" : "25" });
     await userEvent.click(screen.getByTestId("submit-line"));
-    expect(screen.getByTestId(`error-${key}`)).toHaveTextContent("Enter a number such as 850.00");
+    expect(screen.getByTestId(`error-${key}`)).toHaveTextContent(key === "vat_rate" ? "Enter a percentage such as 25" : "Enter an amount such as 850.00");
     expect(screen.getByLabelText(label)).toHaveAttribute("aria-invalid", "true");
     expect(writes()).toHaveLength(0);
   });
@@ -252,6 +261,7 @@ describe("adding an ad-hoc line", () => {
   it("switching kind keeps what the user typed in the quantity", async () => {
     render(<Harness initial={tx()} />);
     await openAdd();
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), "3");
     await userEvent.click(screen.getByLabelText("Ad-hoc line"));
     expect(screen.getByLabelText("Quantity")).toHaveValue("3");
@@ -300,7 +310,7 @@ describe("editing a line", () => {
     expect(vi.mocked(apiFetch).mock.calls.some(([, path]) => path.startsWith("/items/") || path.includes(ITEM_ID))).toBe(false);
   });
 
-  it.each(["", "abc", "1,5", "-1", "1e2"])("a changed decimal that is not a decimal at all (%j) is stopped locally on its control", async (typed) => {
+  it.each(["", "abc", "1,000", "-1", "1e2"])("a changed decimal that is not a decimal at all (%j) is stopped locally on its control", async (typed) => {
     render(<Harness initial={tx()} />);
     await openEditor();
     const field = screen.getByLabelText("Unit price excluding VAT");
@@ -309,7 +319,7 @@ describe("editing a line", () => {
 
     await userEvent.click(screen.getByTestId("save-line"));
 
-    expect(screen.getByTestId("error-unit_price_ex_vat")).toHaveTextContent("Enter a number such as 850.00");
+    expect(screen.getByTestId("error-unit_price_ex_vat")).toHaveTextContent("Enter an amount such as 850.00");
     expect(writes()).toHaveLength(0);
     expect(screen.getByTestId("line-editor")).toBeInTheDocument();
   });
@@ -510,7 +520,8 @@ describe("the kinds of line", () => {
   });
 
   it("a service asks for the service, for whom, by whom, when and notes, and sends nothing without them", async () => {
-    installBackend((call) => (call.path === "/members/people" ? ok([{ user_id: "u1", name: "Tina Therapist" }]) : ok(line())));
+    const people = [{ user_id: "u1", name: "Tina Therapist" }, { user_id: "u2", name: "Sam Signedin" }];
+    installBackend((call) => (call.path === "/members/people" ? ok(people) : call.path === "/me/user" ? ok({ id: "u2" }) : ok(line())));
     render(<Harness initial={tx()} />);
     await userEvent.click(screen.getByTestId("add-line"));
     await userEvent.click(screen.getByLabelText("Service"));
@@ -518,6 +529,9 @@ describe("the kinds of line", () => {
     expect(screen.getByLabelText("Performed for")).toHaveValue("horse");
     expect((screen.getByLabelText(/Performed on/) as HTMLInputElement).type).toBe("date"); // a day, not a time
     expect(await within(screen.getByLabelText("Performed by")).findByRole("option", { name: "Tina Therapist" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Performed by")).toHaveValue("u2"); // the one signed in, unless another is chosen
+    expect(screen.getByLabelText("Quantity")).toHaveValue("1");
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), "1");
     await userEvent.click(screen.getByTestId("submit-line"));
     expect(writes()).toEqual([]);
@@ -585,6 +599,7 @@ describe("a discount on the line", () => {
     render(<Harness initial={tx()} />);
     await openAdd();
     await chooseItem(/Saddle fitting/);
+    await userEvent.clear(screen.getByLabelText("Quantity"));
     await userEvent.type(screen.getByLabelText("Quantity"), "1");
     await userEvent.type(screen.getByLabelText("Discount % (optional)"), "10");
     await userEvent.click(screen.getByTestId("submit-line"));
@@ -661,5 +676,43 @@ describe("editing follows the rules of adding", () => {
 
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0].body).toEqual({ notes: "Better" });
+  });
+});
+
+describe("the loyalty reward on a line", () => {
+  const reward = (overrides = {}) =>
+    line({
+      item_id: ITEM_ID,
+      list_unit_price: "300.00" as MoneyString,
+      unit_price_ex_vat: "150.00" as MoneyString,
+      loyalty_discount_percent: "50.00" as PercentString,
+      ...overrides,
+    });
+  const holdUrl = `/transactions/${TX_ID}/lines/${LINE_1}/loyalty`;
+
+  it("is shown as its own step, and the line has no discount field", async () => {
+    render(<Harness initial={tx({ lines: [reward()] })} />);
+    expect(within(rowOf(LINE_1)).getByTestId("discount-steps")).toHaveTextContent("−50.00% loyalty card");
+    const editor = await openEditor();
+    expect(editor.queryByLabelText("Discount %")).toBeNull();
+    expect(screen.queryByTestId("loyalty-warning")).toBeNull();
+  });
+
+  it("warns about an overdue invoice and can be held", async () => {
+    render(<Harness initial={tx({ lines: [reward({ loyalty_overdue: true })] })} />);
+    expect(within(rowOf(LINE_1)).getByTestId("loyalty-warning")).toHaveTextContent("This customer has an overdue invoice.");
+    await userEvent.click(within(rowOf(LINE_1)).getByRole("button", { name: "Hold the reward" }));
+    expect(writes()[0]).toMatchObject({ method: "POST", path: holdUrl, body: { held: true } });
+  });
+
+  it("that is held can be used after all", async () => {
+    render(<Harness initial={tx({ lines: [reward({ loyalty_discount_percent: null, loyalty_held: true })] })} />);
+    await userEvent.click(within(rowOf(LINE_1)).getByRole("button", { name: "Use the reward" }));
+    expect(writes()[0]).toMatchObject({ method: "POST", path: holdUrl, body: { held: false } });
+  });
+
+  it("offers nothing on a completed order", () => {
+    render(<Harness initial={tx({ status: "completed", lines: [reward({ loyalty_held: true }), second({ loyalty_overdue: true, loyalty_discount_percent: "50.00" as PercentString })] })} />);
+    expect(screen.queryByRole("button", { name: /reward/ })).toBeNull();
   });
 });

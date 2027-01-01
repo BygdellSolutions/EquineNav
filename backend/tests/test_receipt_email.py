@@ -70,7 +70,7 @@ def test_the_receipt_with_the_current_logo_goes_as_an_attachment_from_the_organi
     assert body["from"] == {"address": "kalle-hastterapi@invoice.equinenav.com", "name": "Kalle Hästterapi"}
     assert body["to"] == ["kund@example.test"] and body["subject"] in ("Kvitto 1001", "Receipt 1001")
     [attachment] = body["attachments"]
-    assert attachment["type"] == "application/pdf" and attachment["filename"] == "receipt-1001.pdf"
+    assert attachment["type"] == "application/pdf" and attachment["filename"] == "kvitto-1001.pdf"
     pdf = base64.b64decode(attachment["content"])
     page = reader(pdf).pages[0]
     assert len(page.images) == 1 and page.images[0].image.convert("RGB").getpixel((1, 1)) == (200, 0, 0)  # the logo is on the receipt that was sent

@@ -123,7 +123,7 @@ const en = {
     deleteQuestion: "Delete this draft for good? Only a draft can be deleted; once finalized an entry stays.",
     deleteConfirm: "Yes, delete it",
     deleteDecline: "No, keep the draft",
-    autosave: "Changes are saved automatically a moment after you stop.",
+    autosave: "Changes are saved automatically a moment after you stop editing.",
   },
   send: {
     status: { sending: "Unknown: may have been sent", sent: "Sent", queued: "Sent", failed: "Not sent" } as Record<string, string>,
@@ -267,7 +267,7 @@ const sv: Omit<typeof en, "columns"> & { columns: Columns } = {
     deleteQuestion: "Ta bort utkastet för gott? Bara ett utkast kan tas bort; en slutförd anteckning finns kvar.",
     deleteConfirm: "Ja, ta bort det",
     deleteDecline: "Nej, behåll utkastet",
-    autosave: "Ändringar sparas automatiskt en stund efter att du slutat.",
+    autosave: "Ändringar sparas automatiskt en stund efter att du slutat redigera.",
   },
   send: {
     status: { sending: "Okänt: kan ha skickats", sent: "Skickad", queued: "Skickad", failed: "Inte skickad" },

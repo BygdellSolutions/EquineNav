@@ -1,11 +1,12 @@
 /**
  * The name of a downloaded PDF, accepted only in the shapes the backend makes (shared by the BFF, which re-sends it, and the browser,
- * which saves the file under it): `invoice-7.pdf`, or a journal entry's readable "Journal entry no. 2 - Blixten.pdf" (letters of any
+ * which saves the file under it): `invoice-7.pdf` (or `faktura-7.pdf`), or a journal entry's readable "Journal entry no. 2 - Blixten.pdf" (letters of any
  * language; never a path). The header carries a plain ASCII name for every client, plus the real UTF-8 name when it differs.
  */
 export const DEFAULT_PDF_NAME = "invoice.pdf";
 
-const INVOICE = /^(?:invoice|credit-note|receipt)(?:-[A-Za-z0-9._-]{1,60})?\.pdf$/;
+// In the document's language; the plain ASCII name of a reminder's Swedish one has no ring over the a.
+const INVOICE = /^(?:invoice|faktura|credit-note|kreditfaktura|receipt|kvitto|reminder|p[åa]minnelse)(?:-[A-Za-z0-9._-]{1,60})?\.pdf$/;
 const JOURNAL = /^(?:Journal entry no\.|Journalanteckning nr) \d{1,9} - [\p{L}\p{N} ._,()-]{1,80}\.pdf$/u;
 const HEADER = /^attachment;\s*filename="([^"\\\r\n]*)"(?:;\s*filename\*=UTF-8''([A-Za-z0-9%._-]*))?$/;
 

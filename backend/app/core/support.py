@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core import email as mail
 from app.core.config import settings
+from app.core.translate import translate
 from app.models import SupportTicket, User
 from app.models.support_ticket import TICKET_OPEN
 
@@ -89,21 +90,22 @@ def _to_support(ticket: SupportTicket) -> mail.EmailMessage:
     )
 
 
-def _confirmation(ticket: SupportTicket, address: str) -> mail.EmailMessage:
+def _confirmation(ticket: SupportTicket, address: str, language: str) -> mail.EmailMessage:
     return mail.EmailMessage(
         to=[address],
-        subject=f"We got your message [{ticket.reference}]",
-        text=(
-            f"Thank you for writing to support. Your ticket number is {ticket.reference}.\n\n"
+        subject=translate("We got your message [{}]", language).format(ticket.reference),
+        text=translate(
+            "Thank you for writing to support. Your ticket number is {}.\n\n"
             "We will answer by email. If you write to us again about this, keep the ticket number in the subject.\n\n"
-            "If you did not send this message, you can ignore this email."
-        ),
+            "If you did not send this message, you can ignore this email.",
+            language,
+        ).format(ticket.reference),
         reply_to=settings.support_inbox,
         from_address=settings.support_inbox,
     )
 
 
-def deliver(db: Session, ticket: SupportTicket) -> None:
+def deliver(db: Session, ticket: SupportTicket, language: str = "en") -> None:
     """Mail the ticket to support and the confirmation to the sender, then record what happened. Never raises."""
     to_support = mail.send(_to_support(ticket))
     status = "sent" if to_support.code == "sent" else "queued" if to_support.code == "queued" else "not_configured" if to_support.code == "not_configured" else "failed"
@@ -111,7 +113,7 @@ def deliver(db: Session, ticket: SupportTicket) -> None:
     # Only a signed-in sender gets one, and at the ACCOUNT's own address: the address typed into the form is not verified, so mailing
     # it would let anyone make this domain write to a stranger. An anonymous sender still sees the ticket number on the page.
     account = db.get(User, ticket.user_id) if ticket.user_id is not None else None
-    confirmation = mail.send(_confirmation(ticket, account.email)) if to_support.ok and account is not None and account.is_active else None
+    confirmation = mail.send(_confirmation(ticket, account.email, language)) if to_support.ok and account is not None and account.is_active else None
     db.execute(
         update(SupportTicket)
         .where(SupportTicket.id == ticket.id)

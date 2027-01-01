@@ -4,12 +4,12 @@ invoiced (completed and put on the customer's open draft invoice, or a new one).
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import ItemType, Role
-from tests.factories import make_customer, make_item, make_org
+from app.models import ItemType, Role, User
+from tests.factories import make_customer, make_horse, make_item, make_org
 from tests.invoicing_support import member_of
 
 
@@ -195,3 +195,40 @@ def test_the_dashboard_counts_counter_sales_as_paid_and_never_as_ready_to_invoic
     assert summary["paid_this_month"] == {"count": 1, "amounts": [{"currency": "SEK", "amount": "1000.00"}]}
     assert summary["counter_sales_this_year"]["count"] == 1
     assert summary["ready_to_invoice"]["count"] == 0  # neither the paid one nor the walk-in one
+
+
+def test_a_receipt_names_who_took_the_payment_and_whom_the_service_was_for(client: TestClient, db_session: Session, world):
+    """As on an invoice (owner, 2027-01-01): "Vår referens" and "Tjänst för <subject> · <date>"."""
+    from tests.pdf_support import pdf_text
+
+    org, owner, _ = world
+    org.default_language = "sv"
+    db_session.flush()
+    walk_in = client.post("/api/customers/walk-in", headers=owner).json()
+    horse = make_horse(db_session, org, "Bob")
+    massage = make_item(db_session, org)
+    line = {"kind": "service", "item_id": str(massage.id), "quantity": "1", "subject_type": "horse", "subject_id": str(horse.id), "performed_at": "2026-10-09T10:00:00Z"}
+    till = member_of(db_session, org, Role.EMPLOYEE)
+    db_session.scalar(select(User).where(User.email == till["X-Dev-User-Email"])).name = "Fredrik"
+    db_session.flush()
+    paid = _pay(client, till, _draft(client, owner, walk_in["id"], line)).json()
+
+    text = pdf_text(client.get(f"/api/invoices/receipts/{paid['id']}/pdf", headers=owner).content)  # downloaded by someone else
+    assert "Vår referens: Fredrik" in text and "Tjänst för Bob · 2026-10-09" in text and "Kontantkund" in text
+
+
+def test_the_walk_in_customers_name_follows_the_organizations_language(client: TestClient, db_session: Session, world):
+    org, owner, _ = world
+    org.default_language = "sv"
+    db_session.flush()
+    walk_in = client.post("/api/customers/walk-in", headers=owner).json()
+    assert walk_in["name"] == "Kontantkund"
+
+    def name_after(language: str) -> str:
+        assert client.patch("/api/organization", json={"default_language": language}, headers=owner).status_code == 200
+        return client.get(f"/api/customers/{walk_in['id']}", headers=owner).json()["name"]
+
+    assert name_after("en") == "Walk-in customer"
+    assert name_after("sv") == "Kontantkund"
+    assert client.patch(f"/api/customers/{walk_in['id']}", json={"name": "Butiken"}, headers=owner).status_code == 200
+    assert name_after("en") == "Butiken"  # a name someone typed stays

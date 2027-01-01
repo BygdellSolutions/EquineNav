@@ -39,6 +39,7 @@ from app.core.pdf.errors import DocumentTooLarge
 from app.core.pdf.filename import safe_filename
 from app.core.pdf.fonts import UnsupportedCharacters
 from app.modules.invoicing.pdf.document import source_sha256
+from app.modules.invoicing.pdf.labels import labels
 
 logger = logging.getLogger("app.invoicing.pdf")
 MAX_LISTED_CHARACTERS = 20
@@ -98,7 +99,12 @@ def render_reminder_pdf(db: Session, ctx: TenantContext, invoice_id: uuid.UUID, 
         content = render.render_pdf(document)
     except (UnsupportedCharacters, DocumentTooLarge) as error:
         raise _refusal(error) from error
-    return StoredPdf(content, hashlib.sha256(content).hexdigest(), safe_filename(invoice.number_text, "reminder"), source_sha256(document))
+    return StoredPdf(content, hashlib.sha256(content).hexdigest(), download_name(invoice.issuer_snapshot, "file_reminder", invoice.number_text), source_sha256(document))
+
+
+def download_name(issuer_snapshot: dict, kind: str, number_text: str | None) -> str:
+    """"faktura-7.pdf": named in the language the document is written in. `kind` is a "file_..." label."""
+    return safe_filename(number_text, labels(issuer_snapshot.get("document_language") or "en")[kind])
 
 
 def get_or_create_pdf(db: Session, ctx: TenantContext, invoice_id: uuid.UUID) -> StoredPdf:
@@ -108,7 +114,7 @@ def get_or_create_pdf(db: Session, ctx: TenantContext, invoice_id: uuid.UUID) ->
             status.HTTP_409_CONFLICT,
             detail={"code": "invoice_not_issued", "message": "Only an issued invoice has a PDF. Issue the invoice first."},
         )
-    filename = safe_filename(invoice.number_text)
+    filename = download_name(invoice.issuer_snapshot, "file_invoice", invoice.number_text)
 
     existing = _stored(db, ctx, invoice.id)  # 2
     if existing is not None:
@@ -162,7 +168,7 @@ def _stored_credit(db: Session, ctx: TenantContext, credit_note_id: uuid.UUID) -
 def get_or_create_credit_note_pdf(db: Session, ctx: TenantContext, credit_note_id: uuid.UUID) -> StoredPdf:
     """Steps 1-6 above for a credit note (a credit note is issued from the start, so there is no state to check)."""
     note = credits.read_credit_note(db, ctx, credit_note_id)  # 1: a foreign or random id is the one 404
-    filename = safe_filename(note.number_text, "credit-note")
+    filename = download_name(note.issuer_snapshot, "file_credit", note.number_text)
     existing = _stored_credit(db, ctx, note.id)
     if existing is not None:
         return StoredPdf(existing.content, existing.sha256, filename)

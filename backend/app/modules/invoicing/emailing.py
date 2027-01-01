@@ -41,7 +41,8 @@ from app.modules.invoicing import sent as sent_mod
 from app.modules.invoicing.models import Invoice, InvoiceEmail, InvoiceReminderPdf, InvoiceStatus
 from app.modules.invoicing.pdf import render
 from app.modules.invoicing.pdf import service as pdf_service
-from app.core.pdf.filename import content_disposition, safe_filename
+from app.core.pdf.filename import content_disposition
+from app.modules.invoicing.pdf.service import download_name
 from app.schemas.money import MoneyIn, MoneyOut
 from app.schemas.organization import MAX_REMINDER_FEE
 
@@ -270,7 +271,7 @@ def download_reminder_pdf(invoice_id: uuid.UUID, email_id: uuid.UUID, ctx: Tenan
         content=stored.content,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": content_disposition(safe_filename(invoice.number_text, "reminder")),
+            "Content-Disposition": content_disposition(download_name(invoice.issuer_snapshot, "file_reminder", invoice.number_text)),
             "Content-Length": str(len(stored.content)),
             "ETag": f'"{stored.sha256}"',
             "X-Content-Type-Options": "nosniff",

@@ -4,7 +4,7 @@
 #
 #   docker build -t business-platform-backend backend
 #
-# What is in the final image: Python 3.13, the locked PRODUCTION dependencies (`uv sync --frozen --no-dev`), the
+# What is in the final image: Python 3.15, the locked PRODUCTION dependencies (`uv sync --frozen --no-dev`), the
 # application package (with the bundled, checksummed PDF fonts), and Alembic's files so that a SEPARATE one-shot
 # migration job can run from the same image. What is not: tests, the development dependencies, the host's virtual
 # environment, any .env file, the development seed and the test-database reset script (see .dockerignore), compilers
@@ -32,7 +32,7 @@
 
 FROM ghcr.io/astral-sh/uv:0.12.23@sha256:61d393e44e249f2e4b526b6c7ddcecce245946826e608e11c93ad4f5bba55b21 AS uv
 
-FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS builder
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS builder
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1
 WORKDIR /app
@@ -40,7 +40,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS runtime
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS runtime
 # The PostgreSQL 17 client programs (pg_dump, pg_restore) for the OPERATOR backup/restore tools (`python -m app.scripts.backup`,
 # `restore`), run as one-shot jobs from this same image. The web process never calls them. The client major version must be at
 # least the server's (backup.py refuses an older one).

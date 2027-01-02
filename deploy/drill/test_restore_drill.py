@@ -1,8 +1,8 @@
 """The restore drill (D4): a real backup of a real, representative database, restored into a SEPARATE database in a SEPARATE
 "recovery environment" with DIFFERENT role names, verified, and served by the real backend image as the restricted runtime role.
 
-Everything runs in throw-away containers (two PostgreSQL 17 servers on tmpfs, one Docker network and volume) with the production
-backend image, which carries the real PostgreSQL 17 client programs. No development or production database is involved; nothing
+Everything runs in throw-away containers (two PostgreSQL 19 servers on tmpfs, one Docker network and volume) with the production
+backend image, which carries the real PostgreSQL 19 client programs. No development or production database is involved; nothing
 here can reach one. The steps (docs/backup-restore.md, "The drill"):
 
    1  create the source database          2  migrate it with the real migration job (owner role, grants)
@@ -64,7 +64,7 @@ class PostgresServer:
         self.superuser_password = secrets.token_hex(12)
         docker(
             "run", "-d", "--name", self.name, "--network", NETWORK, "-e", "POSTGRES_USER=bp", "-e", f"POSTGRES_PASSWORD={self.superuser_password}",
-            "-e", "POSTGRES_DB=postgres", "--tmpfs", "/var/lib/postgresql/data", "-p", "127.0.0.1::5432", "postgres:17@sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3",
+            "-e", "POSTGRES_DB=postgres", "--tmpfs", "/var/lib/postgresql", "-p", "127.0.0.1::5432", "postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8",
         )
         for _ in range(60):
             if docker("exec", self.name, "pg_isready", "-U", "bp", "-d", "postgres", check=False).returncode == 0 and self.psql("select 1", "postgres", check=False) == "1":
@@ -250,7 +250,7 @@ def drill(backend_image):
 def test_the_backup_is_a_whole_database_custom_format_dump_with_a_manifest(drill):
     manifest = drill.manifest
     assert manifest["format"] == "bp-backup/1" and manifest["label"] == "drill" and manifest["git_revision"] == "drill"
-    assert manifest["pg_dump_major_version"] == 17 and manifest["postgres_server_version"].startswith("17")
+    assert manifest["pg_dump_major_version"] == 19 and manifest["postgres_server_version"].startswith("19")
     assert manifest["dump"]["bytes"] > 0 and len(manifest["dump"]["sha256"]) == 64
     for table in ("organizations", "users", "organization_users", "user_credentials", "user_mfa", "auth_sessions", "user_setup_tokens", "organization_invitations", "security_events", "customers", "items", "horses", "transactions", "invoices", "invoice_pdfs", "custom_field_values", "alembic_version"):
         assert manifest["table_counts"][table] > 0, table  # nothing is excluded, and the fixture is representative

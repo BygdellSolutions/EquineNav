@@ -53,7 +53,7 @@ def test_a_backup_writes_a_dump_and_a_manifest_that_describe_each_other(restore_
     assert manifest["table_counts"]["invoice_pdfs"] == manifest["invoice_pdfs"]["count"] == 2
     assert manifest["invoice_pdfs"]["bytes"] == sum(inv["pdf_bytes"] for inv in restore_world.facts["invoices"].values())
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00", manifest["created_at_utc"])
-    assert manifest["pg_dump_major_version"] == 17 and manifest["postgres_server_version"]
+    assert manifest["pg_dump_major_version"] == 19 and manifest["postgres_server_version"]
     assert manifest["duration_seconds"] >= 0 and manifest["database_bytes"] > 0
     assert "--no-password" not in manifest["dump_options"] and "--format=custom" in manifest["dump_options"]
 

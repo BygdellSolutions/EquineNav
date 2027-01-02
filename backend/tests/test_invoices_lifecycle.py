@@ -367,7 +367,7 @@ def test_sales_lines_and_customers_stay_protected_while_referenced(client, db_se
         "delete from transaction_lines where transaction_id = :t",
         "delete from transactions where id = :t",
     ):
-        with pytest.raises(Exception, match="violates foreign key"):
+        with pytest.raises(Exception, match="foreign key constraint"):
             with db_session.begin_nested():
                 db_session.execute(text(statement), {"t": tx.id})
 

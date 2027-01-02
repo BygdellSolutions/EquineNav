@@ -1,6 +1,6 @@
-name: Disposable PostgreSQL 17 test server
+name: Disposable PostgreSQL 19 test server
 description: >-
-  Starts the repository's own `postgres-test` service (root docker-compose.yml: PostgreSQL 17 on tmpfs, port 5433, loopback
+  Starts the repository's own `postgres-test` service (root docker-compose.yml: PostgreSQL 19 on tmpfs, port 5433, loopback
   only) with a freshly generated, masked password and a unique Compose project name, exports TEST_DATABASE_URL, and runs the CI
   database guard. The server and its data vanish with the job; nothing here is a repository or deployment secret.
 

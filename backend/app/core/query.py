@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.entity_registry import registry
 
-FOREIGN_KEY_VIOLATION = "23503"  # PostgreSQL SQLSTATE
+STILL_REFERENCED = ("23503", "23001")  # PostgreSQL SQLSTATE; 18 and later report ON DELETE RESTRICT as 23001
 
 T = TypeVar("T")
 IN_CHUNK = 60  # an id costs about 76 bytes on the wire (its place in the statement plus its value): 60 ids stay under 5 KB, clear of the stall seen at about 8 KB
@@ -74,7 +74,7 @@ def delete_or_409(db: Session, record: Any, detail: str, *, after_delete: Callab
             db.delete(record)
             db.flush()
     except IntegrityError as exc:
-        if getattr(exc.orig, "sqlstate", None) == FOREIGN_KEY_VIOLATION:
+        if getattr(exc.orig, "sqlstate", None) in STILL_REFERENCED:
             raise HTTPException(status.HTTP_409_CONFLICT, detail=detail)
         raise
     if after_delete is not None:

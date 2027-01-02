@@ -301,8 +301,8 @@ def test_customers_transactions_and_lines_cannot_be_deleted_while_an_invoice_ref
         "delete from transactions where id = :t",
         "delete from transaction_lines where transaction_id = :t",
     ):
-        refused(db, statement, "violates foreign key", c=world.sales.billing.id, t=world.issued_tx.id)
-        refused(db, statement, "violates foreign key", c=world.sales.billing.id, t=world.draft_tx.id)
+        refused(db, statement, "foreign key constraint", c=world.sales.billing.id, t=world.issued_tx.id)
+        refused(db, statement, "foreign key constraint", c=world.sales.billing.id, t=world.draft_tx.id)
 
 
 def test_invoicing_needs_no_item_horse_or_custom_field_records_to_exist(world):

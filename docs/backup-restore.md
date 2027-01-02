@@ -10,7 +10,7 @@ Deployment context: [deployment.md](deployment.md). Design background: [architec
 
 ## 1. What is protected, and how much can be lost
 
-* **Method:** nightly *logical* backups of the **whole database** with `pg_dump --format=custom` (PostgreSQL 17 client). The dump holds
+* **Method:** nightly *logical* backups of the **whole database** with `pg_dump --format=custom` (PostgreSQL 19 client). The dump holds
   every table, including authentication records (users, credentials, sessions, setup tokens, invitations, security events), the
   tenant data, and the frozen invoice PDFs (`invoice_pdfs.content`, `bytea`), plus triggers, functions, constraints, indexes, sequences
   and the `alembic_version` row. Nothing is selected or excluded.
@@ -23,7 +23,7 @@ Deployment context: [deployment.md](deployment.md). Design background: [architec
 
 ## 2. The commands
 
-All tools are `python -m app.scripts.<tool>` in the backend image (which carries the PostgreSQL 17 client programs). Each takes its
+All tools are `python -m app.scripts.<tool>` in the backend image (which carries the PostgreSQL 19 client programs). Each takes its
 database from **one explicitly named variable and never falls back to `DATABASE_URL`, `.env` or any other source**. The password reaches
 `pg_dump`/`pg_restore` only through `PGPASSWORD` in their environment, never on a command line. Output is one JSON log line per event
 and never contains a password, URL, token, hash or tenant data; the clients' error text is scrubbed before it is shown.

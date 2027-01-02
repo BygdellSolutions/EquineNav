@@ -12,14 +12,14 @@ depends on it. Architecture background: [architecture.md](architecture.md) (D1 c
 ```text
 Internet -> Coolify proxy (TLS ends here) -> frontend / BFF (the only public service)
                                              -> private FastAPI backend
-                                                -> private Coolify-managed PostgreSQL 17
+                                                -> private Coolify-managed PostgreSQL 19
 ```
 
 * The browser reaches only the frontend. The backend and the database are not published; the database is never exposed publicly.
 * Two images are built from this repository: `backend/Dockerfile` and `frontend/Dockerfile`. **One image per service for every
   environment**: nothing about an environment is baked in; it is read from the environment when the process starts.
 * The backend image also carries the **operator tools** (`python -m app.scripts.<tool>`): `migrate`, `bootstrap_roles`, `admin`,
-  `backup`, `restore`, `verify_restore`, `db_stats`, and the PostgreSQL 17 client programs (`pg_dump`, `pg_restore`) the backup tools
+  `backup`, `restore`, `verify_restore`, `db_stats`, and the PostgreSQL 19 client programs (`pg_dump`, `pg_restore`) the backup tools
   use. They run as one-shot jobs from the same image, with their own credentials, never inside the web process.
 
 ## 2. Production configuration
@@ -193,7 +193,7 @@ ports 80/443), otherwise a caller can write the header and pick their own thrott
 
 Everything below depends on the real platform and is **not verified**:
 
-* how Coolify provisions the managed PostgreSQL 17 and which administrator role the bootstrap step may use; whether the `pg_read_all_data`
+* how Coolify provisions the managed PostgreSQL 19 and which administrator role the bootstrap step may use; whether the `pg_read_all_data`
   backup role can be created there;
 * how a one-shot job (migration, backup, `admin`) is run in Coolify, and whether it can be ordered "backup, then migrate only on success";
 * which health probe Coolify uses for deployment gating versus restarts (readiness versus liveness);

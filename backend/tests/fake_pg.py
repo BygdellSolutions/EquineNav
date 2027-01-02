@@ -1,7 +1,7 @@
 """A stand-in for pg_dump and pg_restore, to test the backup and restore TOOLS' safety logic (guards, atomic publishing, scrubbing,
 exit codes) without the PostgreSQL clients. The real programs run in the container drill (deploy/tests/test_restore_drill.py).
 
-    python fake_pg.py dump    [pg_dump arguments]      FAKE_PG_DUMP_MODE:    ok | fail | partial_fail | version(prints 17.0)
+    python fake_pg.py dump    [pg_dump arguments]      FAKE_PG_DUMP_MODE:    ok | fail | partial_fail | version(prints 19.0)
     python fake_pg.py restore [pg_restore arguments]   FAKE_PG_RESTORE_MODE: ok | fail | unreadable
 
 It records what it was given (arguments, whether PGPASSWORD was in the environment, never the value) to FAKE_PG_LOG when set.
@@ -32,7 +32,7 @@ def main() -> int:
     role, arguments = sys.argv[1], sys.argv[2:]
     record(role, arguments)
     if "--version" in arguments:
-        print(f"pg_dump (PostgreSQL) {os.environ.get('FAKE_PG_VERSION', '17.0')}")
+        print(f"pg_dump (PostgreSQL) {os.environ.get('FAKE_PG_VERSION', '19.0')}")
         return 0
     if role == "dump":
         mode = os.environ.get("FAKE_PG_DUMP_MODE", "ok")

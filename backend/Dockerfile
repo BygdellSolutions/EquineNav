@@ -41,11 +41,13 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS runtime
-# The PostgreSQL 17 client programs (pg_dump, pg_restore) for the OPERATOR backup/restore tools (`python -m app.scripts.backup`,
+# The PostgreSQL 19 client programs (pg_dump, pg_restore) for the OPERATOR backup/restore tools (`python -m app.scripts.backup`,
 # `restore`), run as one-shot jobs from this same image. The web process never calls them. The client major version must be at
 # least the server's (backup.py refuses an older one).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends postgresql-client-17 \
+ && apt-get install -y --no-install-recommends postgresql-common \
+ && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+ && apt-get install -y --no-install-recommends postgresql-client-19 \
  && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin app

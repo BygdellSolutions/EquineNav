@@ -28,7 +28,7 @@ def test_every_image_in_the_deployment_files_names_a_digest_unless_it_is_built_h
 
 
 def test_the_restore_drill_database_image_is_pinned_too():
-    assert DIGEST.search((ROOT / "deploy/drill/test_restore_drill.py").read_text(encoding="utf-8").split('"postgres:17', 1)[1].split('"', 1)[0])
+    assert DIGEST.search((ROOT / "deploy/drill/test_restore_drill.py").read_text(encoding="utf-8").split('"postgres:19', 1)[1].split('"', 1)[0])
 
 
 def test_the_pins_are_found_in_the_files_this_test_scans():

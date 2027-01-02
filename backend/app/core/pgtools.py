@@ -130,7 +130,7 @@ def run_client(command: list[str], arguments: list[str], target: Target | None, 
     try:
         result = subprocess.run([*command, *arguments], env=environment, capture_output=True, text=True, timeout=timeout, check=False, encoding="utf-8", errors="replace")
     except FileNotFoundError:
-        raise ToolRefused(f"the PostgreSQL client program {Path(command[0]).name!r} was not found (install the PostgreSQL 17 client or set {DUMP_ENV}/{RESTORE_ENV})") from None
+        raise ToolRefused(f"the PostgreSQL client program {Path(command[0]).name!r} was not found (install the PostgreSQL 19 client or set {DUMP_ENV}/{RESTORE_ENV})") from None
     except subprocess.TimeoutExpired:
         return Completed(124, "", "the client program timed out")
     return Completed(result.returncode, result.stdout, result.stderr)

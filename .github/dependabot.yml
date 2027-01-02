@@ -19,6 +19,10 @@ updates:
       # Follows the Node version of the runtime image.
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
+      # TypeScript 7: typescript-eslint does not support it yet, and lib/i18n/no-hardcoded-text.test.ts uses the
+      # JavaScript compiler API that 7 removed.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
